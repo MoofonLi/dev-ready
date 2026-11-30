@@ -23,6 +23,31 @@ Governed by [ADR-032](docs/decisions/adr-032-v1-simplification-and-copier-free-u
 and specified in [docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md](docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md).
 Where this file and ADR-032 disagree, ADR-032 wins; FR-61 rewrites this file.
 
+**Moofon does not read code and does not approve individual commits.** Do not
+ask him to review diffs or to confirm a commit; report progress in plain
+Traditional Chinese. This overrides "Git authority" below for the v1.0 work.
+
+- **If you are asked to implement v1.0** (e.g. "實作 v1.0"): work on branch
+  `v1.0-simplify`. Read ADR-032, then the spec. Do the spec's six
+  "Implementation order" steps in order, test-first. After each step,
+  `uv run pytest` and `uv run ruff check .` must be green (step 4 also needs
+  `uv run pytest -m network` and one real generation plus a Docker start). Then
+  commit the step yourself with its Conventional Commit message, without
+  asking. Never modify vendored files (FR-16), never relax a guard to get green,
+  and never push or touch `main`. If you hit a bug you cannot resolve, or the
+  spec contradicts the code, stop and tell Moofon in one plain paragraph what
+  is blocked. When all six steps are committed, tell Moofon: "v1.0 實作完成，
+  請開新的 Claude Code session 說「審查 v1.0」。"
+- **If you are asked to review v1.0** (e.g. "審查 v1.0"): run `code-review` on
+  branch `v1.0-simplify` against the commit "docs(v1.0): decide and spec the
+  v1.0 simplification and upstream migration". Check the Spec axis against the
+  spec and ADR-032, and tick every item of the spec's "Review checklist".
+  Generate one real project into a scratch directory and inspect it. Fix what
+  you find yourself, committing each fix. When the checklist passes, merge the
+  branch into `main`, push, and watch CI. When CI is green, ask Moofon once
+  whether to publish v1.0.0 to PyPI. That is the only question to ask him. On
+  yes, run the `release` skill, then `gh workflow enable upstream-bump.yml`.
+
 **Process note:** v0.9 stopped *generating* the Handoff Protocol into user projects (ADR-020), and ADR-021 retires it here too — this repo now develops on the Spec Loop and nothing else. See "How this repo is developed" below.
 
 The v0.13 release surface is fixed: three selectable Engineering Flows

@@ -217,7 +217,7 @@ dev-ready becomes **a skill that drives a small non-interactive CLI**, and the p
 
 ## Implementation order
 
-Each step ends with `uv run pytest` and `uv run ruff check .` green and is one Conventional Commit on `v1.0-simplify`, made with Moofon's permission.
+Each step ends with `uv run pytest` and `uv run ruff check .` green and is one Conventional Commit on `v1.0-simplify`, made by the implementer without asking (Moofon's standing instruction, 2026-12-01). The implementer never pushes or touches `main`; the reviewing session merges and pushes after review (see the v1.0 block in `AGENTS.md`).
 
 1. **FR-56** — remove `check` / `upgrade` and the lifecycle machinery; stamp v6. `refactor!: remove check and upgrade commands`
 2. **FR-55 + FR-58** — non-interactive CLI, `--with`, removed-flag errors, flat catalog, Token Optimize removal. `feat!: non-interactive CLI with a flat --with catalog`
