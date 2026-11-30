@@ -10,7 +10,6 @@ from typing import Literal, NamedTuple
 
 import pytest
 
-from dev_ready import __version__
 from dev_ready.cli import build_answers, build_parser
 from dev_ready.errors import InvalidArgumentsError
 from dev_ready.manifest import load_default_manifest
@@ -19,23 +18,6 @@ from dev_ready.intent import Answers, ProjectSelection
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILL_PATH = REPO_ROOT / "skills" / "dev-ready" / "SKILL.md"
-SUBMISSION_PATH = REPO_ROOT / "docs" / "plugin-directory-submission.md"
-CLAUDE_PLUGIN_MANIFEST = REPO_ROOT / ".claude-plugin" / "plugin.json"
-CLAUDE_MARKETPLACE = REPO_ROOT / ".claude-plugin" / "marketplace.json"
-CODEX_PLUGIN_MANIFEST = REPO_ROOT / ".codex-plugin" / "plugin.json"
-CODEX_MARKETPLACE = REPO_ROOT / ".agents" / "plugins" / "marketplace.json"
-PLUGIN_COMPONENT_NAMES = frozenset(
-    {
-        "agents",
-        "commands",
-        "hooks",
-        "bin",
-        "monitors",
-        ".mcp.json",
-        ".lsp.json",
-        "settings.json",
-    }
-)
 README_PATHS = (REPO_ROOT / "README.md", REPO_ROOT / "README-pypi.md")
 ZH_README_PATH = REPO_ROOT / "README.zh-TW.md"
 INSTALL_COMMAND = "npx skills add MoofonLi/dev-ready --skill dev-ready"
@@ -78,7 +60,6 @@ REPEATED_FLOW_SURFACES = (
     RepeatedFlowSurface(README_PATHS[1], "superpowers", "choose_when", None, 1),
     RepeatedFlowSurface(README_PATHS[1], "addyosmani", "description", None, 1),
     RepeatedFlowSurface(README_PATHS[1], "addyosmani", "choose_when", None, 1),
-    RepeatedFlowSurface(SUBMISSION_PATH, "superpowers", "choose_when", 0, 1),
 )
 
 
@@ -536,78 +517,7 @@ def test_distribution_skill_is_not_a_catalog_or_generated_overlay_asset(tmp_path
     }
 
 
-def _load_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _declared_skill_paths(declared: str | list[str]) -> list[str]:
-    if isinstance(declared, str):
-        return [declared]
-    return list(declared)
-
-
-def _contains_distributed_skill(location: Path) -> bool:
-    return (location / "SKILL.md").is_file() or (
-        location / "dev-ready" / "SKILL.md"
-    ).is_file()
-
-
-def _catalog_source_path(source: str | dict) -> str:
-    if isinstance(source, str):
-        return source
-    return source["path"]
-
-
-def test_plugin_distribution_files_resolve_to_the_distributed_skill() -> None:
-    claude_plugin = _load_json(CLAUDE_PLUGIN_MANIFEST)
-    claude_marketplace = _load_json(CLAUDE_MARKETPLACE)
-    codex_plugin = _load_json(CODEX_PLUGIN_MANIFEST)
-    codex_marketplace = _load_json(CODEX_MARKETPLACE)
-
-    assert claude_plugin["name"] == "dev-ready"
-    assert claude_plugin["skills"] == ["./skills/dev-ready"]
-    assert claude_marketplace["name"] == "dev-ready"
-    assert claude_marketplace["owner"]["name"]
-    assert codex_plugin["name"] == "dev-ready"
-    assert codex_plugin["description"]
-    assert codex_marketplace["name"] == "dev-ready"
-    assert codex_marketplace["interface"]["displayName"]
-
-    assert len(claude_marketplace["plugins"]) == 1
-    claude_entry = claude_marketplace["plugins"][0]
-    assert claude_entry["name"] == "dev-ready"
-    assert claude_entry["skills"] == ["./skills/dev-ready"]
-    assert (REPO_ROOT / _catalog_source_path(claude_entry["source"])).resolve() == (
-        REPO_ROOT.resolve()
-    )
-
-    assert len(codex_marketplace["plugins"]) == 1
-    codex_entry = codex_marketplace["plugins"][0]
-    assert codex_entry["name"] == "dev-ready"
-    assert codex_entry["policy"]["installation"]
-    assert codex_entry["policy"]["authentication"]
-    assert codex_entry["category"]
-    assert (REPO_ROOT / _catalog_source_path(codex_entry["source"])).resolve() == (
-        REPO_ROOT.resolve()
-    )
-
-    for declared in (
-        claude_plugin["skills"],
-        claude_entry["skills"],
-        codex_plugin["skills"],
-    ):
-        for relative in _declared_skill_paths(declared):
-            assert _contains_distributed_skill(REPO_ROOT / relative)
-
-
-def test_plugin_manifest_versions_match_the_package() -> None:
-    for path in (CLAUDE_PLUGIN_MANIFEST, CODEX_PLUGIN_MANIFEST):
-        assert _load_json(path)["version"] == __version__
-
-
-def test_repository_root_ships_only_the_distributed_skill() -> None:
-    root_names = {path.name for path in REPO_ROOT.iterdir()}
-    assert root_names & PLUGIN_COMPONENT_NAMES == set()
+def test_skills_directory_ships_only_the_distributed_skill() -> None:
     skill_entries = sorted(
         path.name
         for path in (REPO_ROOT / "skills").iterdir()
@@ -617,15 +527,3 @@ def test_repository_root_ships_only_the_distributed_skill() -> None:
     assert SKILL_PATH.is_file()
 
 
-def test_submission_positive_cases_parse_through_the_real_cli() -> None:
-    submission = SUBMISSION_PATH.read_text(encoding="utf-8")
-    commands = _init_examples(submission)
-    assert len(commands) == 6
-    assert any("--flow superpowers" in command for command in commands)
-    superpowers = next(item for item in CATALOG.loops() if item.id == "superpowers")
-    assert superpowers.choose_when[0] in submission
-    for command in commands:
-        tokens = shlex.split(command)
-        assert tokens[:2] == ["uvx", "dev-ready"]
-        args = build_parser().parse_args(tokens[2:])
-        build_answers(args, CATALOG)

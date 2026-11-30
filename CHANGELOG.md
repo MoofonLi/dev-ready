@@ -2,6 +2,15 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+### Removed
+
+- **The Claude Code and Codex plugin files are gone.** dev-ready is no longer
+  installable with `/plugin marketplace add` or `codex plugin marketplace add`.
+  Install the agent skill with `npx skills add MoofonLi/dev-ready --skill
+  dev-ready`, which asks which coding agents to install it into.
+
 ## [0.13.0] — 2026-08-30
 
 ### Added

@@ -65,7 +65,7 @@ dev = [
 requires-dist = [
     { name = "copier", specifier = ">=9.4,<10" },
     { name = "questionary", specifier = ">=2.1,<3" },
-    { name = "rich", specifier = ">=13,<15" },
+    { name = "rich", specifier = ">=13,<16" },
 ]
 
 [package.metadata.requires-dev]

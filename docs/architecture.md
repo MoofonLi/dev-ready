@@ -58,7 +58,7 @@ ADRs live in `docs/decisions/`, one file per decision (moved out of this file by
 | [ADR-024](decisions/adr-024-engineering-flow-selection-spine.md) | Engineering Flow is the user-facing selection spine, named after its source (v0.11) | Accepted (2026-08-12), amends ADR-012/017/018 |
 | [ADR-025](decisions/adr-025-skill-delivery-mode.md) | Agent Targets receive a chosen Skill Delivery Mode — symlink or copy — replacing Pointer Stubs (v0.12) | Superseded in full by ADR-028 (2026-08-18), before implementation |
 | [ADR-026](decisions/adr-026-setup-project-is-project-infrastructure.md) | `setup-project` is unconditional project infrastructure, not a catalog item (v0.11) | Accepted (2026-08-14) |
-| [ADR-027](decisions/adr-027-repository-is-the-plugin.md) | The repository root is the Claude and Codex plugin; manifests describe, catalogs publish, directories sell (v0.11) | Accepted (2026-08-17) |
+| [ADR-027](decisions/adr-027-repository-is-the-plugin.md) | The repository root is the Claude and Codex plugin; manifests describe, catalogs publish, directories sell (v0.11) | Withdrawn (2026-12-01) — plugin files removed |
 | [ADR-028](decisions/adr-028-skill-links-replace-pointer-stubs.md) | Agent Targets receive one Skill Link per skill — no copy mode, no Pointer Stub (v0.12) | Accepted (2026-08-18), supersedes ADR-025 |
 | [ADR-029](decisions/adr-029-a-flow-declares-its-own-shape.md) | An Engineering Flow declares its own chain and its own mount roles (v0.12) | Accepted (2026-08-20), amends ADR-018 |
 | [ADR-030](decisions/adr-030-executable-vendored-content.md) | Vendored skills may ship executable files, and dev-ready carries the executable bit (v0.12) | Accepted (2026-08-20) |

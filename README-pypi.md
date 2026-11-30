@@ -71,7 +71,7 @@ The source is [skills/dev-ready/SKILL.md](https://github.com/MoofonLi/dev-ready/
 npx skills add MoofonLi/dev-ready --list
 ```
 
-Then ask your agent: “Scaffold a FastAPI project with dev-ready named my-app.” Also as a plugin: `/plugin marketplace add MoofonLi/dev-ready` then `/plugin install dev-ready@dev-ready`, or `codex plugin marketplace add MoofonLi/dev-ready`. Problems: [open an issue](https://github.com/MoofonLi/dev-ready/issues).
+Then ask your agent: “Scaffold a FastAPI project with dev-ready named my-app.” Problems: [open an issue](https://github.com/MoofonLi/dev-ready/issues).
 
 ## Development
 
