@@ -197,13 +197,33 @@ composes one `dev-ready init` command from the answers (FR-24, rewritten as an
 interview by FR-34). It is defined by three things it is not: never a
 [[Catalog Item]], never part of a generated project's overlay, and not one of
 this repository's own process skills. Singular by construction — the repository
-distributes exactly one, from one source path, however many channels carry it:
-the cross-agent installer reaches every agent, and the Claude and Codex
-[[Plugin Manifest]] files describe that same directory to two more ecosystems,
-never as second copies. From v0.12 the interview also recommends an [[Engineering Flow]], which
+distributes exactly one, from one source path, installed by the cross-agent
+installer. From v0.12 the interview also recommends an [[Engineering Flow]], which
 is why no second interviewing skill may exist — two would question the user
-twice.
+twice. From v1.0 (ADR-032) it is dev-ready's only entry point: after generating
+it writes the [[Project Context]], sets up the superuser and the selected flow,
+and offers the first commit; its [[Update Mode]] refreshes an existing project's
+skills.
 _Avoid_: setup skill, init skill, the dev-ready skill, bootstrap skill, generate skill
+
+**Project Context**:
+The section at the end of a generated `AGENTS.md` that records what this
+particular project is — what is being built, for whom, whether it handles
+sensitive data, which [[Engineering Flow]] was chosen and why, the design
+direction, and the language to talk to the user in. Written by the
+[[Generation Skill]] from its interview, then kept current by whichever agent
+changes the project's configuration. Everything above it in `AGENTS.md` is
+fixed content rendered by the CLI. Never holds a secret value.
+_Avoid_: project profile, project memory, user settings, custom section
+
+**Update Mode**:
+The [[Generation Skill]]'s procedure for bringing an existing generated
+project's `.agents/skills/` up to the skill's own dev-ready version: regenerate
+at the recorded selection into a scratch directory, replace what the user never
+edited, and show a diff for what they did. Person-in-the-loop by design; it is
+not a CLI command and never touches application code, `.env`, or the
+[[Project Context]].
+_Avoid_: upgrade (the retired command), sync, migrate, refresh command
 
 **Must-Ask**:
 One of the fixed set of things the [[Generation Skill]]'s interview must resolve

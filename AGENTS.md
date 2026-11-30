@@ -18,6 +18,11 @@ real-users evidence defined in `docs/version-plan.md`, which the 2026-08-09
 amendment narrowed to Branch A alone. Per-version plans live in
 `docs/handoff/<version>/<version>-plan.md`; the domain glossary is `CONTEXT.md`.
 
+**In progress (2026-12-01): v1.0 simplification on branch `v1.0-simplify`.**
+Governed by [ADR-032](docs/decisions/adr-032-v1-simplification-and-copier-free-upstream.md)
+and specified in [docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md](docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md).
+Where this file and ADR-032 disagree, ADR-032 wins; FR-61 rewrites this file.
+
 **Process note:** v0.9 stopped *generating* the Handoff Protocol into user projects (ADR-020), and ADR-021 retires it here too — this repo now develops on the Spec Loop and nothing else. See "How this repo is developed" below.
 
 The v0.13 release surface is fixed: three selectable Engineering Flows

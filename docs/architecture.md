@@ -63,6 +63,7 @@ ADRs live in `docs/decisions/`, one file per decision (moved out of this file by
 | [ADR-029](decisions/adr-029-a-flow-declares-its-own-shape.md) | An Engineering Flow declares its own chain and its own mount roles (v0.12) | Accepted (2026-08-20), amends ADR-018 |
 | [ADR-030](decisions/adr-030-executable-vendored-content.md) | Vendored skills may ship executable files, and dev-ready carries the executable bit (v0.12) | Accepted (2026-08-20) |
 | [ADR-031](decisions/adr-031-occupied-target-directory.md) | `init` may generate into an occupied directory when nothing collides at the top level (v0.13) | Accepted (2026-08-23) |
+| [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, and a Copier-free upstream | Accepted (2026-12-01) |
 
 ## Module Boundary
 

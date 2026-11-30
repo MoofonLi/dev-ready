@@ -113,6 +113,18 @@ Agreed 2026-07-17. Full detail, rationale, and per-version grouping live in
 
 - FR-54 (v0.13, shipped). **README rewrite** (ADR-016's language boundary; the zh-TW rule unchanged). `README.md` is 305 lines and 12.5 KB with no image, opening on a 60-line bullet wall before a reader sees what the tool does, and duplicating the flag table, exit codes, and `upgrade` semantics that `docs/cli-spec.md` already owns — two copies with no drift guard. It is cut to roughly 90 lines: one sentence, the command, a **recorded** terminal capture, a five-row table of what a project receives, a three-line quickstart, FR-50's flow comparison, and links out for everything else. The capture is produced by a committed VHS tape running the real CLI, not hand-drawn — a hand-authored screenshot is precisely the artifact this repository's drift guards exist to prevent, and the tape makes the image regenerable at a pin bump. `README.zh-TW.md` receives the same treatment and the same capture: `--dir .` changes a product fact it states (how to run the tool once), which is what ADR-016 requires before it is touched at all, and an image carries across the language boundary because it is not authored Chinese. The zh-TW file remains a focused overview and does not acquire the flag tables or exit codes the English file is shedding.
 
+## Functional Requirements — v1.0
+
+Decided 2026-12-01 ([ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md)); full detail in [fr-55-fr-61-simplify-and-migrate.md](specs/v1.0/fr-55-fr-61-simplify-and-migrate.md). In progress on branch `v1.0-simplify`.
+
+- FR-55. One entry point: the CLI is non-interactive (`init [NAME] --dir --flow --with`); removed flags and commands exit 2 with a reinstall message.
+- FR-56. No `check` / `upgrade`; `.dev-ready.json` becomes a write-only stamp v6.
+- FR-57. Every project gets `.agents/skills/` plus one committed `.claude/skills -> ../.agents/skills` symlink; Agent Targets and Windows junctions are removed.
+- FR-58. A flat catalog behind `--with`; Categories and the Token Optimize items are removed.
+- FR-59. Copier-free tarball fetch at upstream `77e550a`; `.env` follows upstream's tracked local-defaults model.
+- FR-60. The Generation Skill becomes a package that also sets up the project, writes Project Context into `AGENTS.md`, and offers an Update Mode; `setup-project` leaves generated projects.
+- FR-61. This repository's process, docs, release, and CI are simplified.
+
 ## Non-functional Requirements
 
 NFR-1. Reproducibility: two runs of the same dev-ready version produce identical output (modulo user inputs).
