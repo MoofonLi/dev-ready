@@ -39,7 +39,6 @@ def check_flow_selection_criteria_counts(loops: Iterable[CatalogItem]) -> None:
 def _loop(*criteria: str) -> CatalogItem:
     return CatalogItem(
         id="test-flow",
-        category="dev",
         kind="development-loop",
         description="Test flow.",
         mode="builtin",

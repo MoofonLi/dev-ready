@@ -83,7 +83,6 @@ def test_superpowers_shipped_skills_satisfy_model_invocation_invariant() -> None
     )
     loop = CatalogItem(
         id="superpowers",
-        category="dev",
         kind="development-loop",
         description="Obra's Superpowers.",
         mode="vendor",
@@ -124,7 +123,6 @@ def test_user_invoked_flow_fails_when_chain_entry_is_missing_flag(
 
     loop = CatalogItem(
         id="test-loop",
-        category="dev",
         kind="development-loop",
         description="Test loop.",
         mode="builtin",
@@ -155,7 +153,6 @@ def test_user_invoked_flow_ignores_non_chain_step_missing_flag(
 
     loop = CatalogItem(
         id="test-loop",
-        category="dev",
         kind="development-loop",
         description="Test loop.",
         mode="builtin",
@@ -182,7 +179,6 @@ def test_flow_resolves_step_source_from_its_paths_entry(tmp_path: Path) -> None:
 
     loop = CatalogItem(
         id="test-loop",
-        category="dev",
         kind="development-loop",
         description="Test loop.",
         mode="builtin",
@@ -207,7 +203,6 @@ def test_flow_fails_loudly_when_declared_step_source_is_missing(
     missing_source = "claude/skills/missing-step-source"
     loop = CatalogItem(
         id="test-loop",
-        category="dev",
         kind="development-loop",
         description="Test loop.",
         mode="builtin",
@@ -236,7 +231,6 @@ def test_model_invoked_flow_fails_when_any_step_carries_flag(
 
     loop = CatalogItem(
         id="test-loop",
-        category="dev",
         kind="development-loop",
         description="Test loop.",
         mode="builtin",

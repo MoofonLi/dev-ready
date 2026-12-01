@@ -58,8 +58,7 @@ def _answers(target_dir: Path, *, project_name: str = "my-app") -> Answers:
         target_dir=target_dir,
         selection=ProjectSelection.from_items(
             CATALOG,
-            skills=frozenset({"caveman"}),
-            mcp=frozenset({"code-memory"}),
+            skills=frozenset({"security-audit"}),
         ),
     )
 
@@ -108,13 +107,13 @@ def test_generate_happy_path_merges_upstream_and_overlay(
     assert (target_dir / "backend" / "main.py").exists()
     assert (target_dir / "AGENTS.md").is_file()
     assert (target_dir / "CLAUDE.md").exists()
-    canonical_skill = target_dir / ".agents" / "skills" / "caveman" / "SKILL.md"
-    claude_link = target_dir / ".claude" / "skills" / "caveman"
+    canonical_skill = target_dir / ".agents" / "skills" / "security-audit" / "SKILL.md"
+    claude_link = target_dir / ".claude" / "skills" / "security-audit"
     assert canonical_skill.is_file()
     assert claude_link.is_symlink() or claude_link.is_junction()
     assert claude_link.resolve() == canonical_skill.parent.resolve()
-    assert not (target_dir / ".claude" / "skills" / "caveman" / "SKILL.md").is_symlink()
-    assert (target_dir / ".mcp.json").exists()
+    assert not (target_dir / ".claude" / "skills" / "security-audit" / "SKILL.md").is_symlink()
+    assert not (target_dir / ".mcp.json").exists()
     assert Path("AGENTS.md") in written
     assert Path("CLAUDE.md") in written
 

@@ -16,13 +16,6 @@ dev-ready does not ship a copy of this template inside the wheel. At generation 
 - Source: https://github.com/vercel-labs/skills
 - Integration: Agent Target Map and standard-compliant agent identifiers are derived data; no files are copied from this repository.
 
-## JuliusBrussee/caveman
-
-- License: MIT
-- Pinned Commit: 0d95a81d35a9f2d123a5e9430d1cfc43d55f1bb0
-- Source: https://github.com/JuliusBrussee/caveman
-- Subset: `skills/caveman` (token-discipline skill) vendored into `src/dev_ready/templates/claude/skills/caveman`; the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
-
 ## mattpocock/skills
 
 - License: MIT
@@ -50,14 +43,6 @@ Copies of these skills written into generated projects may be modified by dev-re
 - Source: https://github.com/addyosmani/agent-skills
 - Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
 - Notice paths: the upstream `LICENSE` is vendored into each of those twenty skill directories and travels with each generated copy.
-
-## ayghri/i-have-adhd
-
-- License: MIT
-- Pinned Commit: cbe69fb83c08a37cf54d5ec9ec6bb88c8bc9973c
-- Source: https://github.com/ayghri/i-have-adhd
-- Subset: the whole `skills/i-have-adhd` directory, including its `agents/` runtime configuration files, vendored into `src/dev_ready/templates/claude/skills/i-have-adhd`.
-- Notice path: the upstream `LICENSE` is vendored into that skill directory and travels with the generated copy.
 
 ## cloudflare/security-audit-skill
 

@@ -84,15 +84,7 @@ automatically retry after a target conflict.
 ## Map the interview to the catalog
 
 Use the developer's words to choose from these authored triggers. The id at the
-start of each line is the value to place in the corresponding selection flag.
-
-### Categories
-
-- `dev`: You want planning, implementation, and review practices.
-- `security`: You need help finding and reducing security risks.
-- `quality`: You want stronger testing and implementation review.
-- `design`: You care about polished interfaces and design systems.
-- `token-optimize`: Tools that reduce agent context use, keep output legible, and improve codebase recall.
+start of each line is the value to place in `--with` (or `--flow` for Engineering Flows).
 
 ### Engineering Flows
 
@@ -113,18 +105,12 @@ start of each line is the value to place in the corresponding selection flag.
 An unknown `--flow` id exits 2 with `unknown Engineering Flow id '<id>'; valid ids: ['addyosmani', 'mattpocock', 'superpowers']`.
 Surface the failure and stop; do not guess a replacement.
 
-### dev items
-
-- (none)
-
-### security items
+### Optional skill items
 
 - `security-audit`: You handle accounts, payments, personal data, or other sensitive behavior.
-
-### quality items
-
 - `react-doctor`: You want automated React health checks.
 - `webapp-testing`: You want browser-level tests for the web app.
+- `frontend-design`: You want a distinctive, polished frontend rather than a generic interface.
 
 ### design items
 
@@ -203,12 +189,6 @@ Surface the failure and stop; do not guess a replacement.
 - `design-wise`: You want Wise's design language as a reference.
 - `design-xai`: You want xAI's design language as a reference.
 - `design-zapier`: You want Zapier's design language as a reference.
-
-### token-optimize items
-
-- `caveman`: You want short, token-conscious agent responses.
-- `i-have-adhd`: You want structured, scannable answers whose important actions stay findable; this skill is invoked by the user.
-- `code-memory`: You want the agent to preserve and retrieve concise codebase context.
 
 ### Agent Targets
 
@@ -295,42 +275,28 @@ Canonical Content already lives, so they need no Agent Target:
 - `promptscript`: You use PromptScript.
 - `universal`: You use a standard-compliant agent with a project skills directory.
 
-Always use `--yes` for agent-driven, non-interactive generation.
+The CLI is non-interactive (`-y` / `--yes` is accepted as a no-op).
 
-With no selection flags, `--yes` accepts the lean Default Set: the mandatory
-Engineering Flow with no optional Enhancements. Every project also receives
-architecture and requirements skeletons as generation infrastructure. Every
-generated project receives the chain `setup-project` → `grill-with-docs` →
-`to-spec` → `to-tickets` → `implement` → `improve-codebase-architecture`.
-Select user-facing Categories with `--categories IDS`. Narrow Enhancements
-within each selected Category with `--dev`, `--security`, `--quality`,
-`--design`, or `--token-optimize`. Choose the Engineering Flow with `--flow ID`
-if the manifest offers more than one. Select native Agent Target configuration
-independently with `--agents IDS`.
+With no flags, `init` installs the Default Set: the mandatory Engineering Flow (`mattpocock`)
+with no optional items. Every project also receives architecture and requirements
+skeletons as generation infrastructure. Every generated project receives the chain
+`setup-project` → `grill-with-docs` → `to-spec` → `to-tickets` → `implement` →
+`improve-codebase-architecture`. Choose the Engineering Flow with `--flow ID`,
+select optional enhancements or design references with `--with IDS` (comma-separated,
+no `all` or `none`), and set destination with `--dir PATH`.
 
-Every selection flag accepts:
+The former selectable ids `spec-loop`, `tdd`, `diagnosing-bugs`, `code-review`,
+and `setup-all` now exit 2, because their content is part of the mandatory
+Engineering Flow. Treat the resolved selection shown in the report and stamp as
+authoritative.
 
-- `all` selects every current Enhancement on that flag.
-- `none` selects no Category, item, or Agent Target on that flag.
-- A comma-separated list selects those ids. Do not add spaces inside the list.
+Unknown item ids and unknown Engineering Flow ids are exit 2 failures; surface
+the error instead of guessing a replacement.
 
-Every generated project resolves its Engineering Flow, which cannot be
-declined; `--categories none` and `--dev none` decline Enhancements without
-removing it. The former selectable ids `spec-loop`, `tdd`, `diagnosing-bugs`,
-`code-review`, and `setup-all` now exit 2 when passed to `--dev`, because
-their content is part of the mandatory Engineering Flow. Treat the resolved
-selection shown in the report and stamp as authoritative.
-
-Unknown Category ids, unknown item ids, unknown Agent Target ids, unknown
-Engineering Flow ids, and conflicting flags are exit 2 failures; surface the
-error instead of guessing a replacement.
-For example, `--design design-stripe` conflicts with `--categories dev` because
-Design was not selected.
-
-The Component-shaped flags `--skills`, `--mcp`, `--no-skills`, `--no-mcp`, and
-`--no-docs` were removed. Use the Category flags instead. `--no-handoff` and
-`--no-agents` were also removed because dev-ready no longer generates the
-Handoff Protocol. Passing any removed flag exits 2; do not retry with an alias.
+The removed flags `--categories`, `--dev`, `--security`, `--quality`, `--design`,
+`--token-optimize`, `--agents`, `--development-loop`, `--skills`, `--mcp`,
+`--no-docs`, `--no-handoff`, and `--no-agents` all exit 2 with a reinstall
+guidance message; do not retry with them.
 
 ## Form one command
 
@@ -339,25 +305,25 @@ worked example as a one-line answer followed by the command it produces.
 
 A developer says, "I want a lean FastAPI app with the mandatory workflow."
 ```shell
-uvx dev-ready init my-app --yes --dir ./my-app
+uvx dev-ready init my-app --dir ./my-app
 ```
 
-A developer says, "I want every available Category, Enhancement, and Agent Target."
+A developer says, "I want security audit, React quality checks, browser testing, and a polished design."
 
 ```shell
-uvx dev-ready init full-app --yes --categories all --agents all --dir ./full-app
+uvx dev-ready init full-app --with security-audit,react-doctor,webapp-testing,frontend-design,design-stripe --dir ./full-app
 ```
 
-A developer says, "I want the mandatory workflow and infrastructure, with no optional Categories, Enhancements, or Agent Targets."
+A developer says, "I want the mandatory workflow with Superpowers and no optional extras."
 
 ```shell
-uvx dev-ready init minimal-app --yes --categories none --agents none --dir ./minimal-app
+uvx dev-ready init minimal-app --flow superpowers --dir ./minimal-app
 ```
 
-A developer says, "I am building a polished design-focused app and want token-conscious agents with Claude."
+A developer says, "I am building a polished design-focused app with Matt Pocock's flow."
 
 ```shell
-uvx dev-ready init focused-app --yes --flow mattpocock --categories dev,design,token-optimize --dev none --design frontend-design,design-stripe --token-optimize code-memory --agents claude --dir ./focused-app
+uvx dev-ready init focused-app --flow mattpocock --with frontend-design,design-stripe --dir ./focused-app
 ```
 
 Run exactly one selected command. Do not invent flags for language, overwriting, or cleanup.

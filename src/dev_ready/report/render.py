@@ -161,10 +161,6 @@ def _render_agent_targets(
             artifacts.append(f"rules pointer {target.rules_file}")
         if answers.include_skills:
             artifacts.append(f"skill links in {target.skills_dir}")
-        if answers.include_mcp and target.mcp_file is not None:
-            artifacts.append(f"MCP configuration {target.mcp_file}")
         received = ", ".join(artifacts) if artifacts else "no target-specific files"
         lines.append(f"  {target_id}: {received}")
-        if target.mcp_file is None:
-            lines.append("    MCP configuration must be set up manually (user-global configuration).")
     return lines

@@ -1,25 +1,7 @@
 {
   "manifest_version": 1,
   "default_set": {
-    "development_loop": "mattpocock",
-    "enhancements": []
-  },
-  "categories": {
-    "dev": {
-      "description": "Development methods for planning, implementation, and review."
-    },
-    "security": {
-      "description": "Tools for finding and reducing security risks."
-    },
-    "quality": {
-      "description": "Tools for testing behavior and reviewing implementation quality."
-    },
-    "design": {
-      "description": "Tools and references for polished interfaces and design systems."
-    },
-    "token-optimize": {
-      "description": "Tools that reduce agent context use, keep output legible, and improve codebase recall."
-    }
+    "development_loop": "mattpocock"
   },
   "agent_targets": {
     "aider-desk": {
@@ -39,8 +21,7 @@
     },
     "claude": {
       "skills_dir": ".claude/skills",
-      "rules_file": "CLAUDE.md",
-      "mcp_file": ".mcp.json"
+      "rules_file": "CLAUDE.md"
     },
     "openclaw": {
       "skills_dir": "skills"
@@ -237,21 +218,6 @@
       "repo": "vercel-labs/skills",
       "commit": "1164afa5f0e21ebd01e6fc11249759353f494ad1",
       "license": "MIT"
-    },
-    {
-      "repo": "JuliusBrussee/caveman",
-      "commit": "0d95a81d35a9f2d123a5e9430d1cfc43d55f1bb0",
-      "license": "MIT",
-      "paths": [
-        {
-          "src": "skills/caveman",
-          "dest": "src/dev_ready/templates/claude/skills/caveman"
-        },
-        {
-          "src": "LICENSE",
-          "dest": "src/dev_ready/templates/claude/skills/caveman/LICENSE"
-        }
-      ]
     },
     {
       "repo": "mattpocock/skills",
@@ -970,21 +936,6 @@
           "dest": "src/dev_ready/templates/claude/skills/addyosmani-test-driven-development/LICENSE"
         }
       ]
-    },
-    {
-      "repo": "ayghri/i-have-adhd",
-      "commit": "cbe69fb83c08a37cf54d5ec9ec6bb88c8bc9973c",
-      "license": "MIT",
-      "paths": [
-        {
-          "src": "skills/i-have-adhd",
-          "dest": "src/dev_ready/templates/claude/skills/i-have-adhd"
-        },
-        {
-          "src": "LICENSE",
-          "dest": "src/dev_ready/templates/claude/skills/i-have-adhd/LICENSE"
-        }
-      ]
     }
   ],
   "components": {
@@ -992,7 +943,6 @@
       "items": [
         {
           "id": "react-doctor",
-          "category": "quality",
           "mount": "review",
           "description": "Wrapper skill teaching the agent when to run react-doctor on the frontend and how to act on its findings.",
           "mode": "pinned-dependency",
@@ -1014,36 +964,7 @@
           }
         },
         {
-          "id": "caveman",
-          "category": "token-optimize",
-          "description": "Token-discipline and concise response guidance for AI coding agents.",
-          "mode": "vendor",
-          "license": "MIT",
-          "vendored_repo": "JuliusBrussee/caveman",
-          "paths": [
-            {
-              "src": "claude/skills/caveman",
-              "dest": ".agents/skills/caveman"
-            }
-          ]
-        },
-        {
-          "id": "i-have-adhd",
-          "category": "token-optimize",
-          "description": "Answer-formatting guidance that keeps agent output structured, scannable, and actionable.",
-          "mode": "vendor",
-          "license": "MIT",
-          "vendored_repo": "ayghri/i-have-adhd",
-          "paths": [
-            {
-              "src": "claude/skills/i-have-adhd",
-              "dest": ".agents/skills/i-have-adhd"
-            }
-          ]
-        },
-        {
           "id": "security-audit",
-          "category": "security",
           "mount": "review",
           "description": "Multi-phase security auditing skill for vulnerability scanning and risk assessment.",
           "mode": "vendor",
@@ -1060,7 +981,6 @@
           "id": "mattpocock",
           "title": "Matt Pocock's skills",
           "kind": "development-loop",
-          "category": "dev",
           "description": "A user-driven Engineering Flow whose steps stay in one working session.",
           "choose_when": [
             "Choose this flow when you want to start each `chain` entry yourself.",
@@ -1164,7 +1084,6 @@
           "id": "superpowers",
           "title": "Superpowers",
           "kind": "development-loop",
-          "category": "dev",
           "description": "A model-driven Engineering Flow whose implementation can fan out across fresh subagents.",
           "choose_when": [
             "Choose this flow when its model-driven `invocation` should start each chain entry after setup.",
@@ -1273,7 +1192,6 @@
           "id": "addyosmani",
           "title": "Addy Osmani's Agent Skills",
           "kind": "development-loop",
-          "category": "dev",
           "description": "A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping.",
           "choose_when": [
             "Choose this flow when `spec-driven-development` should produce a written spec before any code exists.",
@@ -1415,7 +1333,6 @@
         },
         {
           "id": "webapp-testing",
-          "category": "quality",
           "mount": "test",
           "description": "Browser-automation skill for testing web apps end-to-end \u2014 drives a headless browser to exercise UI flows, capture console logs, and discover elements. Vendored from anthropics/skills (Apache-2.0).",
           "mode": "vendor",
@@ -1430,7 +1347,6 @@
         },
         {
           "id": "frontend-design",
-          "category": "design",
           "mount": "build",
           "description": "Methodology skill for how to build high-quality frontend UI \u2014 layout, spacing, visual hierarchy, and interaction polish. Distinct from the awesome-design-md DESIGN.md reference templates in the docs component (which show what good design systems like Stripe and Linear look like): this is the how-to process, those are the what-good-looks-like references. Vendored from anthropics/skills (Apache-2.0).",
           "mode": "vendor",
@@ -1445,31 +1361,11 @@
         }
       ]
     },
-    "mcp": {
-      "items": [
-        {
-          "id": "code-memory",
-          "category": "token-optimize",
-          "description": "Codebase-memory MCP server (DeusData/codebase-memory-mcp), launched on demand via uvx.",
-          "mode": "pinned-dependency",
-          "license": "MIT",
-          "pin": "0.9.0",
-          "inject": {
-            "kind": "mcp-server",
-            "target": ".mcp.json",
-            "server_name": "codebase-memory",
-            "command": "uvx",
-            "package": "codebase-memory-mcp"
-          }
-        }
-      ]
-    },
     "docs": {
       "items": [
         {
           "id": "design-airbnb",
           "title": "Airbnb",
-          "category": "design",
           "mount": "build",
           "description": "Airbnb-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1485,7 +1381,6 @@
         {
           "id": "design-airtable",
           "title": "Airtable",
-          "category": "design",
           "mount": "build",
           "description": "Airtable-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1501,7 +1396,6 @@
         {
           "id": "design-apple",
           "title": "Apple",
-          "category": "design",
           "mount": "build",
           "description": "Apple-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1517,7 +1411,6 @@
         {
           "id": "design-binance",
           "title": "Binance",
-          "category": "design",
           "mount": "build",
           "description": "Binance-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1533,7 +1426,6 @@
         {
           "id": "design-bmw",
           "title": "Bmw",
-          "category": "design",
           "mount": "build",
           "description": "Bmw-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1549,7 +1441,6 @@
         {
           "id": "design-bmw-m",
           "title": "BMW M",
-          "category": "design",
           "mount": "build",
           "description": "BMW M-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1565,7 +1456,6 @@
         {
           "id": "design-bugatti",
           "title": "Bugatti",
-          "category": "design",
           "mount": "build",
           "description": "Bugatti-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1581,7 +1471,6 @@
         {
           "id": "design-cal",
           "title": "Cal",
-          "category": "design",
           "mount": "build",
           "description": "Cal-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1597,7 +1486,6 @@
         {
           "id": "design-claude",
           "title": "Claude",
-          "category": "design",
           "mount": "build",
           "description": "Claude-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1613,7 +1501,6 @@
         {
           "id": "design-clay",
           "title": "Clay",
-          "category": "design",
           "mount": "build",
           "description": "Clay-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1629,7 +1516,6 @@
         {
           "id": "design-clickhouse",
           "title": "ClickHouse",
-          "category": "design",
           "mount": "build",
           "description": "ClickHouse-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1645,7 +1531,6 @@
         {
           "id": "design-cohere",
           "title": "Cohere",
-          "category": "design",
           "mount": "build",
           "description": "Cohere-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1661,7 +1546,6 @@
         {
           "id": "design-coinbase",
           "title": "Coinbase",
-          "category": "design",
           "mount": "build",
           "description": "Coinbase-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1677,7 +1561,6 @@
         {
           "id": "design-composio",
           "title": "Composio",
-          "category": "design",
           "mount": "build",
           "description": "Composio-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1693,7 +1576,6 @@
         {
           "id": "design-cursor",
           "title": "Cursor",
-          "category": "design",
           "mount": "build",
           "description": "Cursor-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1709,7 +1591,6 @@
         {
           "id": "design-dell-1996",
           "title": "Dell (1996)",
-          "category": "design",
           "mount": "build",
           "description": "Dell (1996)-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1725,7 +1606,6 @@
         {
           "id": "design-elevenlabs",
           "title": "Elevenlabs",
-          "category": "design",
           "mount": "build",
           "description": "Elevenlabs-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1741,7 +1621,6 @@
         {
           "id": "design-expo",
           "title": "Expo",
-          "category": "design",
           "mount": "build",
           "description": "Expo-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1757,7 +1636,6 @@
         {
           "id": "design-ferrari",
           "title": "Ferrari",
-          "category": "design",
           "mount": "build",
           "description": "Ferrari-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1773,7 +1651,6 @@
         {
           "id": "design-figma",
           "title": "Figma",
-          "category": "design",
           "mount": "build",
           "description": "Figma-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1789,7 +1666,6 @@
         {
           "id": "design-framer",
           "title": "Framer",
-          "category": "design",
           "mount": "build",
           "description": "Framer-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1805,7 +1681,6 @@
         {
           "id": "design-hashicorp",
           "title": "HashiCorp",
-          "category": "design",
           "mount": "build",
           "description": "HashiCorp-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1821,7 +1696,6 @@
         {
           "id": "design-hp",
           "title": "HP",
-          "category": "design",
           "mount": "build",
           "description": "HP-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1837,7 +1711,6 @@
         {
           "id": "design-ibm",
           "title": "IBM",
-          "category": "design",
           "mount": "build",
           "description": "IBM-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1853,7 +1726,6 @@
         {
           "id": "design-intercom",
           "title": "Intercom",
-          "category": "design",
           "mount": "build",
           "description": "Intercom-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1869,7 +1741,6 @@
         {
           "id": "design-kraken",
           "title": "Kraken",
-          "category": "design",
           "mount": "build",
           "description": "Kraken-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1885,7 +1756,6 @@
         {
           "id": "design-lamborghini",
           "title": "Lamborghini",
-          "category": "design",
           "mount": "build",
           "description": "Lamborghini-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1901,7 +1771,6 @@
         {
           "id": "design-linear",
           "title": "Linear",
-          "category": "design",
           "mount": "build",
           "description": "Linear-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1917,7 +1786,6 @@
         {
           "id": "design-lovable",
           "title": "Lovable",
-          "category": "design",
           "mount": "build",
           "description": "Lovable-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1933,7 +1801,6 @@
         {
           "id": "design-mastercard",
           "title": "Mastercard",
-          "category": "design",
           "mount": "build",
           "description": "Mastercard-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1949,7 +1816,6 @@
         {
           "id": "design-meta",
           "title": "Meta",
-          "category": "design",
           "mount": "build",
           "description": "Meta-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1965,7 +1831,6 @@
         {
           "id": "design-minimax",
           "title": "Minimax",
-          "category": "design",
           "mount": "build",
           "description": "Minimax-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1981,7 +1846,6 @@
         {
           "id": "design-mintlify",
           "title": "Mintlify",
-          "category": "design",
           "mount": "build",
           "description": "Mintlify-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -1997,7 +1861,6 @@
         {
           "id": "design-miro",
           "title": "Miro",
-          "category": "design",
           "mount": "build",
           "description": "Miro-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2013,7 +1876,6 @@
         {
           "id": "design-mistral",
           "title": "Mistral AI",
-          "category": "design",
           "mount": "build",
           "description": "Mistral AI-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2029,7 +1891,6 @@
         {
           "id": "design-mongodb",
           "title": "Mongodb",
-          "category": "design",
           "mount": "build",
           "description": "Mongodb-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2045,7 +1906,6 @@
         {
           "id": "design-nike",
           "title": "Nike",
-          "category": "design",
           "mount": "build",
           "description": "Nike-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2061,7 +1921,6 @@
         {
           "id": "design-nintendo-2001",
           "title": "Nintendo.com (2001)",
-          "category": "design",
           "mount": "build",
           "description": "Nintendo.com (2001)-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2077,7 +1936,6 @@
         {
           "id": "design-notion",
           "title": "Notion",
-          "category": "design",
           "mount": "build",
           "description": "Notion-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2093,7 +1951,6 @@
         {
           "id": "design-nvidia",
           "title": "NVIDIA",
-          "category": "design",
           "mount": "build",
           "description": "NVIDIA-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2109,7 +1966,6 @@
         {
           "id": "design-ollama",
           "title": "Ollama",
-          "category": "design",
           "mount": "build",
           "description": "Ollama-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2125,7 +1981,6 @@
         {
           "id": "design-opencode",
           "title": "OpenCode AI",
-          "category": "design",
           "mount": "build",
           "description": "OpenCode AI-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2141,7 +1996,6 @@
         {
           "id": "design-pinterest",
           "title": "Pinterest",
-          "category": "design",
           "mount": "build",
           "description": "Pinterest-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2157,7 +2011,6 @@
         {
           "id": "design-playstation",
           "title": "Playstation",
-          "category": "design",
           "mount": "build",
           "description": "Playstation-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2173,7 +2026,6 @@
         {
           "id": "design-posthog",
           "title": "Posthog",
-          "category": "design",
           "mount": "build",
           "description": "Posthog-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2189,7 +2041,6 @@
         {
           "id": "design-raycast",
           "title": "Raycast",
-          "category": "design",
           "mount": "build",
           "description": "Raycast-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2205,7 +2056,6 @@
         {
           "id": "design-renault",
           "title": "Renault",
-          "category": "design",
           "mount": "build",
           "description": "Renault-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2221,7 +2071,6 @@
         {
           "id": "design-replicate",
           "title": "Replicate",
-          "category": "design",
           "mount": "build",
           "description": "Replicate-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2237,7 +2086,6 @@
         {
           "id": "design-resend",
           "title": "Resend",
-          "category": "design",
           "mount": "build",
           "description": "Resend-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2253,7 +2101,6 @@
         {
           "id": "design-revolut",
           "title": "Revolut",
-          "category": "design",
           "mount": "build",
           "description": "Revolut-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2269,7 +2116,6 @@
         {
           "id": "design-runwayml",
           "title": "RunwayML",
-          "category": "design",
           "mount": "build",
           "description": "RunwayML-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2285,7 +2131,6 @@
         {
           "id": "design-sanity",
           "title": "Sanity",
-          "category": "design",
           "mount": "build",
           "description": "Sanity-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2301,7 +2146,6 @@
         {
           "id": "design-sentry",
           "title": "Sentry",
-          "category": "design",
           "mount": "build",
           "description": "Sentry-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2317,7 +2161,6 @@
         {
           "id": "design-shopify",
           "title": "Shopify",
-          "category": "design",
           "mount": "build",
           "description": "Shopify-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2333,7 +2176,6 @@
         {
           "id": "design-slack",
           "title": "Slack",
-          "category": "design",
           "mount": "build",
           "description": "Slack-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2349,7 +2191,6 @@
         {
           "id": "design-spacex",
           "title": "Spacex",
-          "category": "design",
           "mount": "build",
           "description": "Spacex-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2365,7 +2206,6 @@
         {
           "id": "design-spotify",
           "title": "Spotify",
-          "category": "design",
           "mount": "build",
           "description": "Spotify-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2381,7 +2221,6 @@
         {
           "id": "design-starbucks",
           "title": "Starbucks",
-          "category": "design",
           "mount": "build",
           "description": "Starbucks-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2397,7 +2236,6 @@
         {
           "id": "design-stripe",
           "title": "Stripe",
-          "category": "design",
           "mount": "build",
           "description": "Stripe-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2413,7 +2251,6 @@
         {
           "id": "design-supabase",
           "title": "Supabase",
-          "category": "design",
           "mount": "build",
           "description": "Supabase-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2429,7 +2266,6 @@
         {
           "id": "design-superhuman",
           "title": "Superhuman",
-          "category": "design",
           "mount": "build",
           "description": "Superhuman-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2445,7 +2281,6 @@
         {
           "id": "design-tesla",
           "title": "Tesla",
-          "category": "design",
           "mount": "build",
           "description": "Tesla-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2461,7 +2296,6 @@
         {
           "id": "design-theverge",
           "title": "The Verge",
-          "category": "design",
           "mount": "build",
           "description": "The Verge-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2477,7 +2311,6 @@
         {
           "id": "design-together",
           "title": "Together AI",
-          "category": "design",
           "mount": "build",
           "description": "Together AI-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2493,7 +2326,6 @@
         {
           "id": "design-uber",
           "title": "Uber",
-          "category": "design",
           "mount": "build",
           "description": "Uber-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2509,7 +2341,6 @@
         {
           "id": "design-vercel",
           "title": "Vercel",
-          "category": "design",
           "mount": "build",
           "description": "Vercel-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2525,7 +2356,6 @@
         {
           "id": "design-vodafone",
           "title": "Vodafone",
-          "category": "design",
           "mount": "build",
           "description": "Vodafone-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2541,7 +2371,6 @@
         {
           "id": "design-voltagent",
           "title": "VoltAgent",
-          "category": "design",
           "mount": "build",
           "description": "VoltAgent-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2557,7 +2386,6 @@
         {
           "id": "design-warp",
           "title": "Warp",
-          "category": "design",
           "mount": "build",
           "description": "Warp-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2573,7 +2401,6 @@
         {
           "id": "design-webflow",
           "title": "Webflow",
-          "category": "design",
           "mount": "build",
           "description": "Webflow-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2589,7 +2416,6 @@
         {
           "id": "design-wired",
           "title": "Wired",
-          "category": "design",
           "mount": "build",
           "description": "Wired-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2605,7 +2431,6 @@
         {
           "id": "design-wise",
           "title": "Wise",
-          "category": "design",
           "mount": "build",
           "description": "Wise-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2621,7 +2446,6 @@
         {
           "id": "design-xai",
           "title": "xAI",
-          "category": "design",
           "mount": "build",
           "description": "xAI-inspired DESIGN.md reference.",
           "mode": "vendor",
@@ -2637,7 +2461,6 @@
         {
           "id": "design-zapier",
           "title": "Zapier",
-          "category": "design",
           "mount": "build",
           "description": "Zapier-inspired DESIGN.md reference.",
           "mode": "vendor",

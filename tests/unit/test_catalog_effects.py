@@ -11,32 +11,20 @@ from dev_ready.catalog_effects import (
 )
 
 
-def test_mcp_effect_applies_and_observes_through_one_interface(tmp_path: Path) -> None:
-    target = tmp_path / ".mcp.json"
-    target.write_text('{"mcpServers": {"existing": {"command": "x"}}}', encoding="utf-8")
-    effect = parse_catalog_effect(
-        {
-            "kind": "mcp-server",
-            "target": ".mcp.json",
-            "package": "codebase-memory-mcp",
-            "server_name": "codebase-memory",
-            "command": "uvx",
-        },
-        mode="pinned-dependency",
-        pin="0.9.0",
-        location="manifest item 'code-memory'",
-    )
-
-    assert effect is not None
-    effect.apply(tmp_path)
-
-    assert effect.is_present(tmp_path) is True
-    data = json.loads(target.read_text(encoding="utf-8"))
-    assert data["mcpServers"]["existing"] == {"command": "x"}
-    assert data["mcpServers"]["codebase-memory"] == {
-        "command": "uvx",
-        "args": ["codebase-memory-mcp==0.9.0"],
-    }
+def test_mcp_server_inject_kind_is_rejected() -> None:
+    with pytest.raises(CatalogEffectError, match="inject field 'kind'"):
+        parse_catalog_effect(
+            {
+                "kind": "mcp-server",
+                "target": ".mcp.json",
+                "package": "codebase-memory-mcp",
+                "server_name": "codebase-memory",
+                "command": "uvx",
+            },
+            mode="pinned-dependency",
+            pin="0.9.0",
+            location="manifest item 'code-memory'",
+        )
 
 
 def test_npm_effect_applies_and_observes_through_one_interface(tmp_path: Path) -> None:
@@ -65,48 +53,24 @@ def test_npm_effect_applies_and_observes_through_one_interface(tmp_path: Path) -
 
 
 def test_effect_reports_malformed_shared_target_at_the_same_seam(tmp_path: Path) -> None:
-    target = tmp_path / ".mcp.json"
+    target = tmp_path / "frontend" / "package.json"
+    target.parent.mkdir()
     target.write_text("[]", encoding="utf-8")
     effect = parse_catalog_effect(
         {
-            "kind": "mcp-server",
-            "target": ".mcp.json",
-            "package": "codebase-memory-mcp",
-            "server_name": "codebase-memory",
-            "command": "uvx",
+            "kind": "npm-dev-dependency",
+            "target": "frontend/package.json",
+            "package": "react-doctor",
+            "scripts": {"doctor": "react-doctor"},
         },
         mode="pinned-dependency",
-        pin="0.9.0",
-        location="manifest item 'code-memory'",
+        pin="1.2.3",
+        location="manifest item 'react-doctor'",
     )
 
     assert effect is not None
     with pytest.raises(CatalogEffectError, match="root must be a JSON object"):
         effect.is_present(tmp_path)
-
-
-def test_effect_presence_requires_exact_configured_values(tmp_path: Path) -> None:
-    target = tmp_path / ".mcp.json"
-    target.write_text("{}", encoding="utf-8")
-    effect = parse_catalog_effect(
-        {
-            "kind": "mcp-server",
-            "target": ".mcp.json",
-            "package": "codebase-memory-mcp",
-            "server_name": "codebase-memory",
-            "command": "uvx",
-        },
-        mode="pinned-dependency",
-        pin="0.9.0",
-        location="manifest item 'code-memory'",
-    )
-    assert effect is not None
-    effect.apply(tmp_path)
-    data = json.loads(target.read_text(encoding="utf-8"))
-    data["mcpServers"]["codebase-memory"]["args"] = ["codebase-memory-mcp==latest"]
-    target.write_text(json.dumps(data), encoding="utf-8")
-
-    assert effect.is_present(tmp_path) is False
 
 
 def test_npm_effect_presence_requires_exact_pin_and_scripts(tmp_path: Path) -> None:
@@ -171,23 +135,6 @@ def test_effects_write_lf_line_endings_on_every_platform(tmp_path: Path) -> None
     dev-ready version emits CRLF on Windows and LF elsewhere, which NFR-1
     forbids.
     """
-    mcp_target = tmp_path / ".mcp.json"
-    mcp_target.write_text('{"mcpServers": {}}', encoding="utf-8")
-    mcp_effect = parse_catalog_effect(
-        {
-            "kind": "mcp-server",
-            "target": ".mcp.json",
-            "package": "codebase-memory-mcp",
-            "server_name": "codebase-memory",
-            "command": "uvx",
-        },
-        mode="pinned-dependency",
-        pin="0.9.0",
-        location="manifest item 'code-memory'",
-    )
-    assert mcp_effect is not None
-    mcp_effect.apply(tmp_path)
-
     npm_target = tmp_path / "package.json"
     npm_target.write_text('{"devDependencies": {}}', encoding="utf-8")
     npm_effect = parse_catalog_effect(
@@ -204,7 +151,6 @@ def test_effects_write_lf_line_endings_on_every_platform(tmp_path: Path) -> None
     assert npm_effect is not None
     npm_effect.apply(tmp_path)
 
-    for written in (mcp_target, npm_target):
-        raw = written.read_bytes()
-        assert b"\r\n" not in raw, f"{written.name} was written with CRLF"
-        assert raw.endswith(b"\n")
+    raw = npm_target.read_bytes()
+    assert b"\r\n" not in raw, f"{npm_target.name} was written with CRLF"
+    assert raw.endswith(b"\n")

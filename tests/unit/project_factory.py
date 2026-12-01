@@ -66,12 +66,7 @@ def materialize_project_structure(
         for item in catalog.get(name, ()):
             if item.id not in selected:
                 continue
-            materialized = (
-                tuple(retargeted for _, retargeted in projection.retarget_mcp(item))
-                if name == "mcp"
-                else (item,)
-            )
-            for entry in materialized:
+            for entry in (item,):
                 for item_path in entry.paths:
                     source = resources.files("dev_ready").joinpath(
                         "templates", *item_path.src.split("/")

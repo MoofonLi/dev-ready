@@ -83,9 +83,6 @@ def build_overlay_content(
     # dropped by a build backend's default exclusions.
     add(templates_root.joinpath("gitignore", "gitignore"), Path(".gitignore"))
 
-    for target_path in projection.base_mcp_config_paths(catalog, answers.items("mcp")):
-        collect(templates_root.joinpath("mcp", "mcp.json"), target_path)
-
     selected_vendored_repos: set[str] = set()
     for component in CATALOG_COMPONENTS:
         selected = answers.items(component)
@@ -94,17 +91,11 @@ def build_overlay_content(
                 continue
             if item.vendored_repo is not None:
                 selected_vendored_repos.add(item.vendored_repo)
-            written_items = (
-                tuple(retargeted for _, retargeted in projection.retarget_mcp(item))
-                if component == "mcp"
-                else (item,)
-            )
-            for written_item in written_items:
-                for item_path in written_item.paths:
-                    collect(
-                        templates_root.joinpath(*item_path.src.split("/")),
-                        Path(item_path.dest),
-                    )
+            for item_path in item.paths:
+                collect(
+                    templates_root.joinpath(*item_path.src.split("/")),
+                    Path(item_path.dest),
+                )
 
     if _DESIGN_REFERENCE_REPO in selected_vendored_repos:
         add(
@@ -163,7 +154,6 @@ def apply_overlay(
 ) -> list[Path]:
     """Apply selected overlay content and return paths written relative to the project."""
     content = build_overlay_content(answers, catalog)
-    projection = project_targets(catalog, answers.agent_targets)
     written: list[Path] = []
     for path, data in content.items():
         dest_rel = Path(path)
@@ -182,25 +172,15 @@ def apply_overlay(
         declared_executable_paths(catalog, answers, vendored),
     )
 
-    for component in ("skills", "mcp"):
+    for component in ("skills",):
         selected = answers.items(component)
         for item in catalog.get(component, ()):
             if item.id not in selected or item.effect is None:
                 continue
-            effects = (
-                tuple(
-                    retargeted.effect
-                    for _, retargeted in projection.retarget_mcp(item)
-                    if retargeted.effect is not None
-                )
-                if component == "mcp"
-                else (item.effect,)
-            )
-            for effect in effects:
-                try:
-                    effect.apply(project_dir)
-                except CatalogEffectError as error:
-                    raise OverlayError(str(error)) from error
+            try:
+                item.effect.apply(project_dir)
+            except CatalogEffectError as error:
+                raise OverlayError(str(error)) from error
 
     stamp_path = project_dir / ".dev-ready.json"
     if stamp_path.exists() or stamp_path.is_symlink():

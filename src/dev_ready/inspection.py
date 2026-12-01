@@ -9,7 +9,6 @@ from pathlib import Path
 
 from dev_ready.agent_targets import (
     CANONICAL_SKILLS_ROOT,
-    TargetProjection,
     canonical_skill_names,
     project_targets,
     skill_names_from_content,
@@ -84,9 +83,6 @@ def inspect_project(
     required_development_loop = expectation.selection.development_loop
     if expectation.exact_catalog_selection and not required_development_loop:
         required_development_loop = catalog.default_development_loop
-    # Every declared target, not only the selected ones: generation must also
-    # observe that an unselected Agent Target left nothing behind.
-    declared = project_targets(catalog, catalog.agent_target_ids)
     selected_catalog_assets = _selected_catalog_assets(
         catalog,
         expectation.selection,
@@ -153,16 +149,6 @@ def inspect_project(
     for name in CATALOG_COMPONENTS:
         selected = expectation.selection.items(name)
         for item in catalog.get(name, ()):
-            if name == "mcp":
-                _inspect_target_mcp_item(
-                    root,
-                    item,
-                    declared,
-                    expectation.selection,
-                    expectation.exact_catalog_selection,
-                    issues,
-                )
-                continue
             is_development_loop = item.kind == "development-loop"
             expected = item.id in selected or (
                 is_development_loop and item.id == required_development_loop
@@ -188,22 +174,6 @@ def inspect_project(
     )
 
     return tuple(issues)
-
-
-def _inspect_target_mcp_item(
-    root: Path,
-    item: CatalogItem,
-    declared: TargetProjection,
-    selection: ProjectSelection,
-    exact_catalog_selection: bool,
-    issues: list[ProjectIssue],
-) -> None:
-    for target, retargeted in declared.retarget_mcp(item):
-        expected = item.id in selection.mcp and target.id in selection.agent_targets
-        if not expected and not exact_catalog_selection:
-            continue
-        _inspect_item_paths(root, "mcp", retargeted, expected, issues)
-        _inspect_item_effect(root, "mcp", retargeted, expected, issues)
 
 
 def _desired_skill_names(
@@ -233,8 +203,6 @@ def _inspect_agent_target_artifacts(
         expected_files: list[Path] = []
         if target.rules_file is not None:
             expected_files.append(Path(target.rules_file))
-        if selection.mcp and target.mcp_file is not None:
-            expected_files.append(Path(target.mcp_file))
         for relative in expected_files:
             path_text = relative.as_posix()
             artifact = root / relative
@@ -524,8 +492,6 @@ def _selected_catalog_assets(
 ) -> frozenset[Path]:
     assets: set[Path] = set()
     for name in CATALOG_COMPONENTS:
-        if name == "mcp":
-            continue
         selected = selection.items(name)
         for item in catalog.get(name, ()):
             expected = item.id in selected or (

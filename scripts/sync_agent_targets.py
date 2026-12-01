@@ -110,7 +110,7 @@ def synchronize_manifest(
         existing = existing_targets.get(target_id, {})
         if not isinstance(existing, dict):
             raise ValueError(f"manifest Agent Target {target_id!r} must be an object")
-        for field in ("rules_file", "mcp_file"):
+        for field in ("rules_file",):
             value = existing.get(field)
             if value is not None:
                 target[field] = value

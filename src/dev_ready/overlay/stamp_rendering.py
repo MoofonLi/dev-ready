@@ -12,7 +12,6 @@ def render_stamp(answers: Answers, pin: UpstreamPin) -> str:
     flow = answers.selection.development_loop
     with_items = sorted(
         (answers.skills_items - {flow})
-        | answers.items("mcp")
         | answers.items("docs")
     )
     data = {

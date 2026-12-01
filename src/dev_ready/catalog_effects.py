@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-SUPPORTED_EFFECT_KINDS = ("mcp-server", "npm-dev-dependency")
+SUPPORTED_EFFECT_KINDS = ("npm-dev-dependency",)
 
 
 class CatalogEffectError(Exception):
@@ -76,44 +76,6 @@ class CatalogEffect(ABC):
             )
         except OSError as error:
             raise CatalogEffectError(f"failed to write {self.target}: {error}") from error
-
-
-@dataclass(frozen=True)
-class _McpServerEffect(CatalogEffect):
-    package: str
-    pin: str
-    server_name: str
-    command: str
-
-    def apply(self, project_dir: Path) -> None:
-        target_path, data = self._read_target(project_dir)
-        servers = data.setdefault("mcpServers", {})
-        if not isinstance(servers, dict):
-            raise CatalogEffectError(f"'mcpServers' field in {self.target} must be a JSON object")
-        if self.server_name in servers:
-            raise CatalogEffectError(
-                f"server {self.server_name!r} already exists in {self.target}"
-            )
-        servers[self.server_name] = {
-            "command": self.command,
-            "args": [f"{self.package}=={self.pin}"],
-        }
-        self._write_target(target_path, data)
-
-    def is_present(self, project_dir: Path) -> bool:
-        target_path = self._target_path(project_dir)
-        if not target_path.exists():
-            return False
-        _, data = self._read_target(project_dir)
-        servers = data.get("mcpServers")
-        if not isinstance(servers, dict):
-            return False
-        configured = servers.get(self.server_name)
-        return (
-            isinstance(configured, dict)
-            and configured.get("command") == self.command
-            and configured.get("args") == [f"{self.package}=={self.pin}"]
-        )
 
 
 @dataclass(frozen=True)
@@ -187,20 +149,6 @@ def parse_catalog_effect(
         )
     target = _relative_path(raw.get("target"), location, "target")
     package = _non_empty_string(raw.get("package"), location, "package")
-
-    if kind == "mcp-server":
-        if "scripts" in raw and raw.get("scripts") is not None:
-            raise CatalogEffectError(
-                f"{location} inject kind 'mcp-server' must not have 'scripts'"
-            )
-        return _McpServerEffect(
-            target=target,
-            _location=location,
-            package=package,
-            pin=pin,
-            server_name=_non_empty_string(raw.get("server_name"), location, "server_name"),
-            command=_non_empty_string(raw.get("command"), location, "command"),
-        )
 
     if ("server_name" in raw and raw.get("server_name") is not None) or (
         "command" in raw and raw.get("command") is not None

@@ -166,9 +166,8 @@ def test_sync_all_empty_vendored_returns_zero(tmp_path: Path) -> None:
     manifest_path.write_text(
         """{
   "manifest_version": 1,
-  "default_set": {"development_loop": "sample-loop", "documentation": ["architecture", "requirements"], "enhancements": []},
-  "categories": {"dev": {"description": "Development loop."}},
-  "agent_targets": {"claude": {"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md", "mcp_file": ".mcp.json"}},
+  "default_set": {"development_loop": "sample-loop"},
+  "agent_targets": {"claude": {"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md"}},
   "upstream": {
     "base_template": {
       "repo": "fastapi/full-stack-fastapi-template",
@@ -178,7 +177,7 @@ def test_sync_all_empty_vendored_returns_zero(tmp_path: Path) -> None:
     }
   },
   "vendored": [],
-  "components": {"skills": {"items": [{"id": "sample-loop", "kind": "development-loop", "steps": ["sample-step"], "choose_when": ["Use `steps`.", "Follow `chain`.", "Prefer `invocation`."], "invocation": "user", "chain": ["sample-step"], "roles": {"build": ["sample-step"]}, "category": "dev", "description": "Sample loop.", "mode": "builtin", "license": "MIT", "paths": [{"src": "sample", "dest": ".agents/skills/sample-step"}]}]}, "mcp": {"items": []}, "docs": {"items": []}},
+  "components": {"skills": {"items": [{"id": "sample-loop", "kind": "development-loop", "steps": ["sample-step"], "choose_when": ["Use `steps`.", "Follow `chain`.", "Prefer `invocation`."], "invocation": "user", "chain": ["sample-step"], "roles": {"build": ["sample-step"]}, "description": "Sample loop.", "mode": "builtin", "license": "MIT", "paths": [{"src": "sample", "dest": ".agents/skills/sample-step"}]}]}, "docs": {"items": []}},
   "overlay_version": "0.1.0"
 }"""
         % ("a" * 40),
@@ -325,25 +324,6 @@ def test_addyosmani_snapshot_declares_the_curated_skill_directories() -> None:
     assert skill_directories == expected_directories
     assert notice_paths == {f"{directory}/LICENSE" for directory in expected_directories}
     assert pin.executable == ()
-
-
-def test_i_have_adhd_snapshot_declares_the_whole_skill_directory() -> None:
-    manifest = load_default_manifest()
-    pin = next(
-        entry for entry in manifest.vendored if entry.repo == "ayghri/i-have-adhd"
-    )
-
-    assert pin.commit == "cbe69fb83c08a37cf54d5ec9ec6bb88c8bc9973c"
-    assert pin.paths == (
-        ItemPath(
-            src="skills/i-have-adhd",
-            dest="src/dev_ready/templates/claude/skills/i-have-adhd",
-        ),
-        ItemPath(
-            src="LICENSE",
-            dest="src/dev_ready/templates/claude/skills/i-have-adhd/LICENSE",
-        ),
-    )
 
 
 def test_compare_executable_modes_detects_drift(

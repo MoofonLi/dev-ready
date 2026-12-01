@@ -74,7 +74,6 @@ def derive_design_references(
                 {
                     "id": identifier,
                     "title": title,
-                    "category": "design",
                     "mount": "build",
                     "description": f"{title}-inspired DESIGN.md reference.",
                     "mode": "vendor",

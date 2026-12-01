@@ -8,7 +8,6 @@ import pytest
 from dev_ready.errors import ManifestError
 from dev_ready.manifest import (
     ComponentCatalog,
-    ItemPath,
     load_default_manifest,
     load_manifest,
     parse_manifest,
@@ -18,22 +17,12 @@ VALID = {
     "manifest_version": 1,
     "default_set": {
         "development_loop": "sample-skill",
-        "enhancements": [],
-    },
-    "categories": {
-        "dev": {
-            "description": "Development methods for planning, implementation, and review."
-        },
-        "token-optimize": {
-            "description": "Tools that reduce agent context use and improve codebase recall."
-        },
     },
     "agent_targets": {
         "claude": {
             "description": "Claude Code native project configuration.",
             "skills_dir": ".claude/skills",
             "rules_file": "CLAUDE.md",
-            "mcp_file": ".mcp.json",
         }
     },
     "upstream": {
@@ -60,7 +49,6 @@ VALID = {
                     "invocation": "user",
                     "chain": ["sample-step"],
                     "roles": {"build": ["sample-step"]},
-                    "category": "dev",
                     "description": "Sample skill for manifest parsing.",
                     "mode": "builtin",
                     "license": "MIT",
@@ -70,19 +58,19 @@ VALID = {
                             "dest": ".agents/skills/sample-step",
                         }
                     ],
-                }
-            ]
-        },
-        "mcp": {
-            "items": [
+                },
                 {
-                    "id": "mcp-config",
-                    "category": "token-optimize",
-                    "description": "Base .mcp.json MCP server configuration for the generated project.",
+                    "id": "sample-addon",
+                    "description": "Sample enhancement skill for manifest parsing.",
                     "mode": "builtin",
                     "license": "MIT",
-                    "paths": [{"src": "mcp/mcp.json", "dest": ".mcp.json"}],
-                }
+                    "paths": [
+                        {
+                            "src": "claude/skills/sample-addon",
+                            "dest": ".agents/skills/sample-addon",
+                        }
+                    ],
+                },
             ]
         },
         "docs": {"items": []},
@@ -95,22 +83,18 @@ def test_parse_valid_manifest() -> None:
     manifest = parse_manifest(json.dumps(VALID))
     assert manifest.manifest_version == 1
     assert manifest.overlay_version == "0.1.0"
-    assert set(manifest.categories) == {"dev", "token-optimize"}
-    assert manifest.categories["dev"].id == "dev"
-    assert manifest.categories["dev"].description.startswith("Development methods")
+    assert not hasattr(manifest, "categories")
     claude = manifest.agent_targets["claude"]
     assert claude.skills_dir == ".claude/skills"
     assert claude.rules_file == "CLAUDE.md"
-    assert claude.mcp_file == ".mcp.json"
     pin = manifest.upstream["base_template"]
     assert pin.repo == "fastapi/full-stack-fastapi-template"
     assert pin.commit == "4cd0d9e51aebd1af6f82d91ad0df4c9e41f4dea2"
     assert pin.verified_at == "2026-07-04"
     assert pin.license == "MIT"
-    assert len(manifest.components["skills"]) == 1
+    assert len(manifest.components["skills"]) == 2
     skill = manifest.components["skills"][0]
     assert skill.id == "sample-skill"
-    assert skill.category == "dev"
     assert skill.mode == "builtin"
     assert skill.license == "MIT"
     assert skill.paths[0].src == "claude/skills/sample-skill"
@@ -123,14 +107,7 @@ def test_parse_valid_manifest() -> None:
     assert skill.invocation == "user"
     assert skill.chain == ("sample-step",)
     assert skill.roles == {"build": ("sample-step",)}
-    assert len(manifest.components["mcp"]) == 1
-    mcp = manifest.components["mcp"][0]
-    assert mcp.id == "mcp-config"
-    assert mcp.category == "token-optimize"
-    assert mcp.mode == "builtin"
-    assert mcp.license == "MIT"
-    assert mcp.paths[0].src == "mcp/mcp.json"
-    assert mcp.paths[0].dest == ".mcp.json"
+    assert "mcp" not in manifest.components
 
 
 def test_catalog_item_display_name_falls_back_to_its_id() -> None:
@@ -151,7 +128,6 @@ def test_announced_flow_is_partitioned_out_of_every_selectable_catalog_view() ->
         {
             "id": "future-flow",
             "kind": "development-loop",
-            "category": "dev",
             "title": "Future Flow",
             "status": "coming-soon",
             "description": "An Engineering Flow that has been announced but not shipped.",
@@ -166,7 +142,6 @@ def test_announced_flow_is_partitioned_out_of_every_selectable_catalog_view() ->
     assert "future-flow" not in {item.id for item in catalog.all_items()}
     assert "future-flow" not in catalog.item_ids("skills")
     assert "future-flow" not in catalog.by_component({"future-flow"})["skills"]
-    assert "future-flow" not in catalog.ids_in_category("dev")
     assert "future-flow" not in catalog.development_loop_ids
 
 
@@ -228,53 +203,7 @@ def test_bundled_manifest_loads_three_selectable_flows_and_no_announcements() ->
     assert all(item.status is None for item in catalog.all_items())
 
 
-def test_catalog_item_requires_a_category() -> None:
-    data = json.loads(json.dumps(VALID))
-    del data["components"]["skills"]["items"][0]["category"]
-
-    with pytest.raises(ManifestError, match="item 'sample-skill'.*category"):
-        parse_manifest(json.dumps(data))
-
-    data["components"]["skills"]["items"][0]["category"] = "dev"
-    assert parse_manifest(json.dumps(data)).components["skills"][0].category == "dev"
-
-
-def test_catalog_item_category_must_be_declared() -> None:
-    data = json.loads(json.dumps(VALID))
-    data["components"]["skills"]["items"][0]["category"] = "unknown"
-
-    with pytest.raises(ManifestError, match="item 'sample-skill'.*unknown category"):
-        parse_manifest(json.dumps(data))
-
-    data["components"]["skills"]["items"][0]["category"] = "dev"
-    assert parse_manifest(json.dumps(data)).components["skills"][0].category == "dev"
-
-
-def test_declared_category_must_contain_an_item() -> None:
-    data = json.loads(json.dumps(VALID))
-    data["categories"]["security"] = {
-        "description": "Tools for finding and reducing security risks."
-    }
-
-    with pytest.raises(ManifestError, match="category 'security'.*no catalog items"):
-        parse_manifest(json.dumps(data))
-
-    security_item = json.loads(
-        json.dumps(data["components"]["skills"]["items"][0])
-    )
-    security_item["id"] = "security-item"
-    security_item["kind"] = "enhancement"
-    security_item.pop("steps")
-    security_item.pop("choose_when")
-    security_item.pop("invocation")
-    security_item.pop("chain")
-    security_item.pop("roles")
-    security_item["category"] = "security"
-    data["components"]["skills"]["items"].append(security_item)
-    assert "security" in parse_manifest(json.dumps(data)).categories
-
-
-def test_dev_category_must_declare_a_development_loop() -> None:
+def test_catalog_must_declare_a_development_loop() -> None:
     data = json.loads(json.dumps(VALID))
     del data["components"]["skills"]["items"][0]["kind"]
     del data["components"]["skills"]["items"][0]["steps"]
@@ -283,7 +212,7 @@ def test_dev_category_must_declare_a_development_loop() -> None:
     del data["components"]["skills"]["items"][0]["chain"]
     del data["components"]["skills"]["items"][0]["roles"]
 
-    with pytest.raises(ManifestError, match="Dev Category.*development loop"):
+    with pytest.raises(ManifestError, match="development loop"):
         parse_manifest(json.dumps(data))
 
     data["components"]["skills"]["items"][0]["kind"] = "development-loop"
@@ -319,9 +248,9 @@ def test_second_development_loop_is_valid_manifest_data() -> None:
 def test_enhancement_mount_is_parsed_as_a_development_loop_role() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
-    data["components"]["mcp"]["items"][0]["mount"] = "build"
+    data["components"]["skills"]["items"][1]["mount"] = "build"
 
-    item = parse_manifest(json.dumps(data)).components["mcp"][0]
+    item = parse_manifest(json.dumps(data)).components["skills"][1]
 
     assert item.mount == "build"
 
@@ -329,16 +258,16 @@ def test_enhancement_mount_is_parsed_as_a_development_loop_role() -> None:
 @pytest.mark.parametrize("mount", [None, "", 42])
 def test_declared_mount_must_be_a_non_empty_string(mount: object) -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"][0]["mount"] = mount
+    data["components"]["skills"]["items"][1]["mount"] = mount
 
-    with pytest.raises(ManifestError, match="item 'mcp-config'.*mount.*non-empty string"):
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*non-empty string"):
         parse_manifest(json.dumps(data))
 
 
 def test_mount_must_name_a_role_of_the_development_loop() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
-    data["components"]["mcp"]["items"][0]["mount"] = "unknown-role"
+    data["components"]["skills"]["items"][1]["mount"] = "unknown-role"
 
     with pytest.raises(ManifestError, match="mount 'unknown-role'.*every development loop"):
         parse_manifest(json.dumps(data))
@@ -347,7 +276,7 @@ def test_mount_must_name_a_role_of_the_development_loop() -> None:
 def test_mount_must_name_a_role_shared_by_every_development_loop() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
-    data["components"]["mcp"]["items"][0]["mount"] = "build"
+    data["components"]["skills"]["items"][1]["mount"] = "build"
     alternate = json.loads(json.dumps(data["components"]["skills"]["items"][0]))
     alternate["id"] = "alternate-loop"
     alternate["steps"] = ["alternate-step"]
@@ -371,33 +300,32 @@ def test_development_loop_cannot_declare_a_mount() -> None:
 def test_mounted_enhancement_must_declare_one_content_path() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
-    item = data["components"]["mcp"]["items"][0]
+    item = data["components"]["skills"]["items"][1]
     item["mount"] = "build"
     item["mode"] = "pinned-dependency"
     item["pin"] = "1.2.3"
     item.pop("paths")
     item["inject"] = {
-        "kind": "mcp-server",
-        "target": ".mcp.json",
-        "server_name": "sample",
-        "command": "uvx",
+        "kind": "npm-dev-dependency",
+        "target": "frontend/package.json",
         "package": "sample-package",
+        "scripts": {"doctor": "sample-package"},
     }
 
-    with pytest.raises(ManifestError, match="item 'mcp-config'.*mount.*exactly one path"):
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*exactly one path"):
         parse_manifest(json.dumps(data))
 
 
 def test_mounted_enhancement_cannot_declare_two_content_paths() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
-    item = data["components"]["mcp"]["items"][0]
+    item = data["components"]["skills"]["items"][1]
     item["mount"] = "build"
     item["paths"].append(
-        {"src": "mcp/other.json", "dest": ".config/other.json"}
+        {"src": "claude/skills/other", "dest": ".agents/skills/other"}
     )
 
-    with pytest.raises(ManifestError, match="item 'mcp-config'.*mount.*exactly one path"):
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*exactly one path"):
         parse_manifest(json.dumps(data))
 
 
@@ -431,38 +359,12 @@ def test_catalog_item_cannot_duplicate_a_development_loop_step() -> None:
     assert parse_manifest(json.dumps(data)).components["skills"][-1].id == "new-enhancement"
 
 
-def test_default_set_cannot_exceed_its_declared_size_budget() -> None:
+def test_default_set_declares_the_default_flow() -> None:
     data = json.loads(json.dumps(VALID))
-    for item_id in ("first-extra", "second-extra", "third-extra"):
-        _add_required_skill(data, item_id=item_id)
-    data["default_set"]["enhancements"] = [
-        "first-extra",
-        "second-extra",
-        "third-extra",
-    ]
-
-    with pytest.raises(
-        ManifestError,
-        match=r"Default Set size 4 exceeds limit 3.*DEFAULT_SET_SIZE_LIMIT",
-    ):
-        parse_manifest(json.dumps(data))
-
-    data["default_set"]["enhancements"] = ["first-extra", "second-extra"]
-    default_set = parse_manifest(json.dumps(data)).default_set
-    assert default_set.development_loop == "sample-skill"
-    assert default_set.enhancements == ("first-extra", "second-extra")
-    assert not hasattr(default_set, "documentation")
-
-
-def test_default_set_ignores_the_retired_documentation_field() -> None:
-    data = json.loads(json.dumps(VALID))
-    data["default_set"]["documentation"] = ["architecture", "requirements"]
 
     default_set = parse_manifest(json.dumps(data)).default_set
 
     assert default_set.development_loop == "sample-skill"
-    assert default_set.enhancements == ()
-    assert not hasattr(default_set, "documentation")
 
 
 def test_default_manifest_declares_verified_claude_and_windsurf_targets() -> None:
@@ -471,10 +373,8 @@ def test_default_manifest_declares_verified_claude_and_windsurf_targets() -> Non
     assert {"claude", "windsurf"} <= set(targets)
     assert targets["claude"].skills_dir == ".claude/skills"
     assert targets["claude"].rules_file == "CLAUDE.md"
-    assert targets["claude"].mcp_file == ".mcp.json"
     assert targets["windsurf"].skills_dir == ".windsurf/skills"
     assert targets["windsurf"].rules_file is None
-    assert targets["windsurf"].mcp_file is None
     assert all(target.description is None for target in targets.values())
 
 
@@ -524,7 +424,7 @@ def test_agent_target_description_is_optional_but_skills_directory_is_not() -> N
         parse_manifest(json.dumps(data))
 
 
-def test_default_manifest_declares_category_assignments() -> None:
+def test_default_manifest_declares_flat_enhancement_ids_without_token_optimize() -> None:
     manifest = load_default_manifest()
     items = {
         item.id: item
@@ -532,33 +432,10 @@ def test_default_manifest_declares_category_assignments() -> None:
         for item in component_items
     }
 
-    assert set(manifest.categories) == {
-        "dev",
-        "security",
-        "quality",
-        "design",
-        "token-optimize",
-    }
-    assert items["mattpocock"].category == "dev"
-    assert items["security-audit"].category == "security"
-    assert items["react-doctor"].category == "quality"
-    assert items["webapp-testing"].category == "quality"
-    assert items["frontend-design"].category == "design"
-    assert items["caveman"].category == "token-optimize"
-    assert items["i-have-adhd"].category == "token-optimize"
-    assert items["i-have-adhd"].vendored_repo == "ayghri/i-have-adhd"
-    assert items["i-have-adhd"].paths == (
-        ItemPath(
-            src="claude/skills/i-have-adhd",
-            dest=".agents/skills/i-have-adhd",
-        ),
-    )
-    assert items["code-memory"].category == "token-optimize"
-    assert manifest.categories["token-optimize"].description == (
-        "Tools that reduce agent context use, keep output legible, and improve "
-        "codebase recall."
-    )
-    assert "i-have-adhd" not in manifest.default_set.enhancements
+    assert not hasattr(manifest, "categories")
+    assert {"security-audit", "react-doctor", "webapp-testing", "frontend-design"}.issubset(items)
+    assert {"caveman", "i-have-adhd", "code-memory"}.isdisjoint(items)
+    assert "mcp" not in manifest.components
 
 
 def test_default_manifest_mounts_every_design_reference_and_keeps_skill_mounts() -> None:
@@ -576,12 +453,9 @@ def test_default_manifest_mounts_every_design_reference_and_keeps_skill_mounts()
     }
     assert len(docs_mounts) == 74
     assert set(docs_mounts.values()) == {"build"}
-    assert next(item for item in catalog["skills"] if item.id == "caveman").mount is None
-    assert next(item for item in catalog["skills"] if item.id == "i-have-adhd").mount is None
-    assert next(item for item in catalog["mcp"] if item.id == "code-memory").mount is None
 
 
-@pytest.mark.parametrize("field", ["skills_dir", "rules_file", "mcp_file"])
+@pytest.mark.parametrize("field", ["skills_dir", "rules_file"])
 def test_agent_target_paths_must_stay_inside_project(field: str) -> None:
     data = json.loads(json.dumps(VALID))
     data["agent_targets"]["claude"][field] = "../escape"
@@ -590,7 +464,7 @@ def test_agent_target_paths_must_stay_inside_project(field: str) -> None:
         parse_manifest(json.dumps(data))
 
 
-@pytest.mark.parametrize("field", ["skills_dir", "rules_file", "mcp_file"])
+@pytest.mark.parametrize("field", ["skills_dir", "rules_file"])
 def test_agent_target_paths_reject_windows_drive_paths(field: str) -> None:
     data = json.loads(json.dumps(VALID))
     data["agent_targets"]["claude"][field] = "C:/outside"
@@ -629,7 +503,6 @@ def _add_required_skill(
     assert isinstance(items, list)
     item: dict[str, object] = {
         "id": item_id,
-        "category": "dev",
         "description": f"{item_id} skill",
         "mode": "builtin",
         "license": "MIT",
@@ -669,7 +542,16 @@ def test_catalog_item_requirements_reject_invalid_references(
 
 def test_catalog_item_requirements_reject_cross_component_reference() -> None:
     data = json.loads(json.dumps(VALID))
-    _add_required_skill(data, item_id="bundle", requires=["mcp-config"])
+    data["components"]["docs"]["items"].append(
+        {
+            "id": "sample-doc",
+            "description": "Sample doc",
+            "mode": "builtin",
+            "license": "MIT",
+            "paths": [{"src": "docs/sample.md", "dest": "docs/sample.md"}],
+        }
+    )
+    _add_required_skill(data, item_id="bundle", requires=["sample-doc"])
 
     with pytest.raises(ManifestError, match="same component"):
         parse_manifest(json.dumps(data))
@@ -688,7 +570,8 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
     manifest = load_default_manifest()
     skills = {item.id: item for item in manifest.components["skills"]}
 
-    assert len(skills) == 9
+    assert len(skills) == 7
+    assert {"caveman", "i-have-adhd"}.isdisjoint(skills)
     assert "project-orientation" not in skills
     assert {"tdd", "diagnosing-bugs", "code-review", "setup-all"}.isdisjoint(skills)
     assert skills["mattpocock"].vendored_repo == "mattpocock/skills"
@@ -972,7 +855,7 @@ def test_unknown_component_key_rejected() -> None:
 
 def test_missing_required_component_rejected() -> None:
     data = json.loads(json.dumps(VALID))
-    del data["components"]["mcp"]
+    del data["components"]["docs"]
     with pytest.raises(ManifestError, match="missing required component"):
         parse_manifest(json.dumps(data))
 
@@ -1029,43 +912,15 @@ def test_invalid_item_path_rejected(bad_path: str) -> None:
         parse_manifest(json.dumps(data))
 
 
-def test_valid_pinned_dependency_mcp_server() -> None:
-    data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"].append({
-        "id": "code-memory",
-        "category": "token-optimize",
-        "description": "Codebase memory server",
-        "mode": "pinned-dependency",
-        "license": "MIT",
-        "pin": "0.9.0",
-        "inject": {
-            "kind": "mcp-server",
-            "target": ".mcp.json",
-            "server_name": "codebase-memory",
-            "command": "uvx",
-            "package": "codebase-memory-mcp",
-        },
-    })
-    manifest = parse_manifest(json.dumps(data))
-    item = manifest.components["mcp"][1]
-    assert item.id == "code-memory"
-    assert item.mode == "pinned-dependency"
-    assert item.pin == "0.9.0"
-    assert item.paths == ()
-    assert item.effect is not None
-    assert item.effect.target == ".mcp.json"
-
-
 def test_valid_pinned_dependency_npm_dev_dependency() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"].append({
         "id": "react-doctor",
-        "category": "dev",
         "description": "React doctor skill",
         "mode": "pinned-dependency",
         "license": "MIT",
         "pin": "0.8.1",
-        "paths": [{"src": "claude/skills/react-doctor", "dest": ".claude/skills/react-doctor"}],
+        "paths": [{"src": "claude/skills/react-doctor", "dest": ".agents/skills/react-doctor"}],
         "inject": {
             "kind": "npm-dev-dependency",
             "target": "frontend/package.json",
@@ -1074,7 +929,7 @@ def test_valid_pinned_dependency_npm_dev_dependency() -> None:
         },
     })
     manifest = parse_manifest(json.dumps(data))
-    item = manifest.components["skills"][1]
+    item = manifest.components["skills"][2]
     assert item.id == "react-doctor"
     assert item.pin == "0.8.1"
     assert item.effect is not None
@@ -1084,19 +939,17 @@ def test_valid_pinned_dependency_npm_dev_dependency() -> None:
 @pytest.mark.parametrize("bad_pin", ["", "latest", "^1.2.3", "1.2", "1.2.3 "])
 def test_malformed_pin_rejected(bad_pin: str) -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"].append({
-        "id": "code-memory",
-        "category": "token-optimize",
-        "description": "Codebase memory server",
+    data["components"]["skills"]["items"].append({
+        "id": "react-doctor",
+        "description": "React doctor skill",
         "mode": "pinned-dependency",
         "license": "MIT",
         "pin": bad_pin,
         "inject": {
-            "kind": "mcp-server",
-            "target": ".mcp.json",
-            "server_name": "codebase-memory",
-            "command": "uvx",
-            "package": "codebase-memory-mcp",
+            "kind": "npm-dev-dependency",
+            "target": "frontend/package.json",
+            "package": "react-doctor",
+            "scripts": {"doctor": "react-doctor"},
         },
     })
     with pytest.raises(ManifestError, match="pin"):
@@ -1105,18 +958,16 @@ def test_malformed_pin_rejected(bad_pin: str) -> None:
 
 def test_pinned_dependency_without_pin_rejected() -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"].append({
-        "id": "code-memory",
-        "category": "token-optimize",
-        "description": "Codebase memory server",
+    data["components"]["skills"]["items"].append({
+        "id": "react-doctor",
+        "description": "React doctor skill",
         "mode": "pinned-dependency",
         "license": "MIT",
         "inject": {
-            "kind": "mcp-server",
-            "target": ".mcp.json",
-            "server_name": "codebase-memory",
-            "command": "uvx",
-            "package": "codebase-memory-mcp",
+            "kind": "npm-dev-dependency",
+            "target": "frontend/package.json",
+            "package": "react-doctor",
+            "scripts": {"doctor": "react-doctor"},
         },
     })
     with pytest.raises(ManifestError, match="pin"):
@@ -1133,11 +984,10 @@ def test_pin_on_builtin_item_rejected() -> None:
 def test_inject_on_builtin_item_rejected() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0]["inject"] = {
-        "kind": "mcp-server",
-        "target": ".mcp.json",
-        "server_name": "foo",
-        "command": "bar",
-        "package": "baz",
+        "kind": "npm-dev-dependency",
+        "target": "frontend/package.json",
+        "package": "foo",
+        "scripts": {"foo": "foo"},
     }
     with pytest.raises(ManifestError, match="inject.*only allowed for pinned-dependency"):
         parse_manifest(json.dumps(data))
@@ -1145,16 +995,15 @@ def test_inject_on_builtin_item_rejected() -> None:
 
 def test_unknown_inject_kind_rejected() -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"].append({
-        "id": "code-memory",
-        "category": "token-optimize",
-        "description": "Codebase memory server",
+    data["components"]["skills"]["items"].append({
+        "id": "react-doctor",
+        "description": "React doctor skill",
         "mode": "pinned-dependency",
         "license": "MIT",
-        "pin": "0.9.0",
+        "pin": "0.8.1",
         "inject": {
             "kind": "unknown-kind",
-            "target": ".mcp.json",
+            "target": "frontend/package.json",
             "package": "pkg",
         },
     })
@@ -1162,11 +1011,10 @@ def test_unknown_inject_kind_rejected() -> None:
         parse_manifest(json.dumps(data))
 
 
-def test_mcp_server_missing_server_name_rejected() -> None:
+def test_mcp_server_inject_kind_rejected() -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"].append({
+    data["components"]["skills"]["items"].append({
         "id": "code-memory",
-        "category": "token-optimize",
         "description": "Codebase memory server",
         "mode": "pinned-dependency",
         "license": "MIT",
@@ -1174,11 +1022,12 @@ def test_mcp_server_missing_server_name_rejected() -> None:
         "inject": {
             "kind": "mcp-server",
             "target": ".mcp.json",
+            "server_name": "codebase-memory",
             "command": "uvx",
             "package": "codebase-memory-mcp",
         },
     })
-    with pytest.raises(ManifestError, match="server_name"):
+    with pytest.raises(ManifestError, match="inject field 'kind'"):
         parse_manifest(json.dumps(data))
 
 
@@ -1186,12 +1035,11 @@ def test_npm_dev_dependency_missing_scripts_rejected() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"].append({
         "id": "react-doctor",
-        "category": "dev",
         "description": "React doctor skill",
         "mode": "pinned-dependency",
         "license": "MIT",
         "pin": "0.8.1",
-        "paths": [{"src": "claude/skills/react-doctor", "dest": ".claude/skills/react-doctor"}],
+        "paths": [{"src": "claude/skills/react-doctor", "dest": ".agents/skills/react-doctor"}],
         "inject": {
             "kind": "npm-dev-dependency",
             "target": "frontend/package.json",
@@ -1204,19 +1052,17 @@ def test_npm_dev_dependency_missing_scripts_rejected() -> None:
 
 def test_inject_target_traversal_rejected() -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"].append({
-        "id": "code-memory",
-        "category": "token-optimize",
-        "description": "Codebase memory server",
+    data["components"]["skills"]["items"].append({
+        "id": "react-doctor",
+        "description": "React doctor skill",
         "mode": "pinned-dependency",
         "license": "MIT",
-        "pin": "0.9.0",
+        "pin": "0.8.1",
         "inject": {
-            "kind": "mcp-server",
+            "kind": "npm-dev-dependency",
             "target": "../outside.json",
-            "server_name": "codebase-memory",
-            "command": "uvx",
-            "package": "codebase-memory-mcp",
+            "package": "react-doctor",
+            "scripts": {"doctor": "react-doctor"},
         },
     })
     with pytest.raises(ManifestError, match="target"):
@@ -1225,9 +1071,8 @@ def test_inject_target_traversal_rejected() -> None:
 
 def test_item_with_neither_paths_nor_inject_rejected() -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"].append({
+    data["components"]["skills"]["items"].append({
         "id": "empty-item",
-        "category": "token-optimize",
         "description": "Empty item",
         "mode": "pinned-dependency",
         "license": "MIT",
@@ -1237,21 +1082,17 @@ def test_item_with_neither_paths_nor_inject_rejected() -> None:
         parse_manifest(json.dumps(data))
 
 
-def test_default_catalog_excludes_mcp_infrastructure_and_loads_design_references() -> None:
+def test_default_catalog_excludes_mcp_and_token_optimize_and_loads_design_references() -> None:
     manifest = load_default_manifest()
-    mcp_items = {item.id: item for item in manifest.components["mcp"]}
-    assert "code-memory" in mcp_items
-    assert mcp_items["code-memory"].pin == "0.9.0"
-    assert "mcp-config" not in mcp_items
+    assert "mcp" not in manifest.components
     docs_items = {item.id: item for item in manifest.components["docs"]}
     assert len(docs_items) == 74
     assert all(re.fullmatch(r"[a-z0-9][a-z0-9-]*", item_id) for item_id in docs_items)
-    assert docs_items["design-stripe"].category == "design"
     assert docs_items["design-stripe"].paths[0].dest == "docs/design-stripe.md"
-    assert docs_items["design-linear"].category == "design"
     assert docs_items["design-linear"].paths[0].dest == "docs/design-linear.md"
     assert docs_items["design-xai"].title == "xAI"
     skills_items = {item.id: item for item in manifest.components["skills"]}
+    assert {"caveman", "i-have-adhd", "code-memory"}.isdisjoint(skills_items)
     assert "react-doctor" in skills_items
     assert skills_items["react-doctor"].pin == "0.8.1"
     assert skills_items["react-doctor"].effect is not None
@@ -1259,10 +1100,15 @@ def test_default_catalog_excludes_mcp_infrastructure_and_loads_design_references
 
 
 VALID_VENDORED_ENTRY = {
-    "repo": "JuliusBrussee/caveman",
+    "repo": "cloudflare/security-audit-skill",
     "commit": "a" * 40,
     "license": "MIT",
-    "paths": [{"src": "SKILL.md", "dest": "templates/claude/skills/caveman/SKILL.md"}],
+    "paths": [
+        {
+            "src": "SKILL.md",
+            "dest": "templates/claude/skills/security-audit/SKILL.md",
+        }
+    ],
 }
 
 
@@ -1286,12 +1132,12 @@ def test_parse_manifest_with_valid_vendored_entry() -> None:
     manifest = parse_manifest(json.dumps(data))
     assert len(manifest.vendored) == 1
     v = manifest.vendored[0]
-    assert v.repo == "JuliusBrussee/caveman"
+    assert v.repo == "cloudflare/security-audit-skill"
     assert v.commit == "a" * 40
     assert v.license == "MIT"
     assert len(v.paths) == 1
     assert v.paths[0].src == "SKILL.md"
-    assert v.paths[0].dest == "templates/claude/skills/caveman/SKILL.md"
+    assert v.paths[0].dest == "templates/claude/skills/security-audit/SKILL.md"
 
 
 def test_vendored_39hex_commit_rejected() -> None:
@@ -1359,12 +1205,11 @@ def test_vendor_mode_item_without_vendored_repo_rejected() -> None:
     data = json.loads(json.dumps(VALID))
     data["vendored"] = [VALID_VENDORED_ENTRY]
     data["components"]["skills"]["items"].append({
-        "id": "caveman",
-        "category": "dev",
-        "description": "Caveman skill",
+        "id": "security-audit",
+        "description": "Security audit skill",
         "mode": "vendor",
         "license": "MIT",
-        "paths": [{"src": "SKILL.md", "dest": "templates/claude/skills/caveman/SKILL.md"}],
+        "paths": [{"src": "SKILL.md", "dest": "templates/claude/skills/security-audit/SKILL.md"}],
     })
     with pytest.raises(ManifestError, match="vendored_repo"):
         parse_manifest(json.dumps(data))
@@ -1374,13 +1219,12 @@ def test_vendor_mode_item_dangling_vendored_repo_rejected() -> None:
     data = json.loads(json.dumps(VALID))
     data["vendored"] = [VALID_VENDORED_ENTRY]
     data["components"]["skills"]["items"].append({
-        "id": "caveman",
-        "category": "dev",
-        "description": "Caveman skill",
+        "id": "security-audit",
+        "description": "Security audit skill",
         "mode": "vendor",
         "license": "MIT",
         "vendored_repo": "other/repo",
-        "paths": [{"src": "SKILL.md", "dest": "templates/claude/skills/caveman/SKILL.md"}],
+        "paths": [{"src": "SKILL.md", "dest": "templates/claude/skills/security-audit/SKILL.md"}],
     })
     with pytest.raises(ManifestError, match="not in the 'vendored' section"):
         parse_manifest(json.dumps(data))
@@ -1391,11 +1235,10 @@ def test_vendored_repo_on_non_vendor_item_rejected() -> None:
     data["vendored"] = [VALID_VENDORED_ENTRY]
     data["components"]["skills"]["items"].append({
         "id": "builtin-skill",
-        "category": "dev",
         "description": "Builtin skill with vendored_repo",
         "mode": "builtin",
         "license": "MIT",
-        "vendored_repo": "JuliusBrussee/caveman",
+        "vendored_repo": "cloudflare/security-audit-skill",
         "paths": [{"src": "claude/skills/foo", "dest": ".claude/skills/foo"}],
     })
     with pytest.raises(ManifestError, match="only allowed for mode 'vendor'"):
@@ -1491,7 +1334,7 @@ def test_announced_flow_cannot_declare_overlay_extras(field: str) -> None:
 )
 def test_enhancement_cannot_declare_loop_fields(field: str) -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["mcp"]["items"][0][field] = "user" if field == "invocation" else []
+    data["components"]["skills"]["items"][1][field] = "user" if field == "invocation" else []
     with pytest.raises(ManifestError, match=f"field '{field}' is only allowed for a development loop"):
         parse_manifest(json.dumps(data))
 
@@ -1515,7 +1358,6 @@ def test_announced_flow_cannot_declare_choose_when() -> None:
     data["components"]["skills"]["items"].append(
         {
             "id": "future-flow",
-            "category": "dev",
             "status": "coming-soon",
             "description": "A future Engineering Flow.",
             "choose_when": ["Use its `steps`."],
@@ -1600,7 +1442,6 @@ def test_component_catalog_replace_inherits_unspecified_axes_and_accepts_empty_o
 
     assert dict(replaced) == dict(catalog)
     assert replaced.agent_targets == catalog.agent_targets
-    assert replaced.categories == catalog.categories
     assert replaced.default_set == catalog.default_set
     assert replaced.standard_compliant_agents == ()
     assert replaced.announced_loops == ()

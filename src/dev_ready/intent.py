@@ -7,10 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from dev_ready.errors import InvalidArgumentsError
-from dev_ready.manifest.models import (
-    CATALOG_COMPONENTS,
-    ComponentCatalog,
-)
+from dev_ready.manifest.models import ComponentCatalog
 
 _PROJECT_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")
 _DEFAULT_AGENT_TARGETS = frozenset({"claude"})
@@ -27,16 +24,10 @@ def validate_project_name(project_name: str) -> None:
 
 @dataclass(frozen=True, init=False)
 class ProjectSelection:
-    """Canonical catalog and optional-content selection.
-
-    Inclusion of skills and MCP is derived from the selected item sets, so
-    callers cannot construct contradictory boolean/item-set state.
-    """
+    """Canonical catalog and optional-content selection."""
 
     skills: frozenset[str] = frozenset()
-    mcp: frozenset[str] = frozenset()
     docs_items: frozenset[str] = frozenset()
-    categories: frozenset[str] = frozenset()
     development_loop: str = ""
     agent_targets: frozenset[str] = frozenset()
 
@@ -45,17 +36,13 @@ class ProjectSelection:
         cls,
         *,
         skills: frozenset[str],
-        mcp: frozenset[str],
         docs_items: frozenset[str],
-        categories: frozenset[str],
         development_loop: str,
         agent_targets: frozenset[str],
     ) -> ProjectSelection:
         selection = object.__new__(cls)
         object.__setattr__(selection, "skills", skills)
-        object.__setattr__(selection, "mcp", mcp)
         object.__setattr__(selection, "docs_items", docs_items)
-        object.__setattr__(selection, "categories", categories)
         object.__setattr__(selection, "development_loop", development_loop)
         object.__setattr__(selection, "agent_targets", agent_targets)
         return selection
@@ -65,9 +52,7 @@ class ProjectSelection:
         """Return unresolved fallback intent for callers that have no catalog."""
         return cls._create(
             skills=frozenset(),
-            mcp=frozenset(),
             docs_items=frozenset(),
-            categories=frozenset(),
             development_loop="",
             agent_targets=frozenset({"claude"}),
         )
@@ -75,30 +60,14 @@ class ProjectSelection:
     @classmethod
     def default_agent_targets(cls, catalog: ComponentCatalog) -> frozenset[str]:
         """Return the validated default Agent Target selection."""
-        return _default_agent_targets(catalog.agent_target_ids)
-
-    def with_agent_targets(
-        self,
-        catalog: ComponentCatalog,
-        agent_targets: frozenset[str],
-    ) -> ProjectSelection:
-        """Return this content selection with its Agent Target answer replaced."""
-        return self.from_items(
-            catalog,
-            skills=self.skills,
-            mcp=self.mcp,
-            docs_items=self.docs_items,
-            agent_targets=agent_targets,
-        )
+        return _DEFAULT_AGENT_TARGETS & catalog.agent_target_ids
 
     @classmethod
     def empty(cls) -> ProjectSelection:
-        """Return deliberately malformed intent for inspection and lifecycle tests."""
+        """Return empty intent for structural inspection and verification tests."""
         return cls._create(
             skills=frozenset(),
-            mcp=frozenset(),
             docs_items=frozenset(),
-            categories=frozenset(),
             development_loop="",
             agent_targets=frozenset(),
         )
@@ -109,65 +78,38 @@ class ProjectSelection:
         catalog: ComponentCatalog,
         *,
         skills: frozenset[str] = frozenset(),
-        mcp: frozenset[str] = frozenset(),
         docs_items: frozenset[str] = frozenset(),
+        development_loop: str | None = None,
         agent_targets: frozenset[str] | None = None,
         require_development_loop: bool = True,
-        handoff: bool = False,
     ) -> ProjectSelection:
-        """Build selection intent; ``None`` retains the lifecycle-fixture all-target sentinel.
+        """Build validated selection intent from item and flow ids."""
+        resolved_skills = skills
+        if development_loop is not None:
+            loop_ids = catalog.development_loop_ids
+            if development_loop not in loop_ids:
+                raise InvalidArgumentsError(
+                    f"unknown Engineering Flow id {development_loop!r}; valid ids: {sorted(loop_ids)!r}"
+                )
+            resolved_skills = resolved_skills | frozenset({development_loop})
 
-        Product construction paths must pass their Agent Target intent explicitly.
-        `recorded` reconstructs with ``require_development_loop=False``.
-        """
-        _ = handoff  # Compatibility for internal v0.8 lifecycle fixtures only.
-        return cls._from_items(
-            catalog,
-            skills=skills,
-            mcp=mcp,
-            docs_items=docs_items,
-            agent_targets=agent_targets,
-            require_development_loop=require_development_loop,
-        )
-
-    @classmethod
-    def _from_items(
-        cls,
-        catalog: ComponentCatalog,
-        *,
-        skills: frozenset[str],
-        mcp: frozenset[str],
-        docs_items: frozenset[str],
-        agent_targets: frozenset[str] | None,
-        require_development_loop: bool,
-    ) -> ProjectSelection:
-        _validate_items("skills", skills, catalog)
-        _validate_items("mcp", mcp, catalog)
+        _validate_items("skills", resolved_skills, catalog)
         _validate_items("docs", docs_items, catalog)
         resolved_targets = (
             catalog.agent_target_ids if agent_targets is None else agent_targets
         )
         _validate_agent_targets(resolved_targets, catalog)
-        resolved_skills, development_loop = _resolve_development_loop(
+        resolved_skills, resolved_loop = _resolve_development_loop(
             catalog,
-            skills,
+            resolved_skills,
             required=require_development_loop,
         )
         resolved_skills = _resolve_requirements("skills", resolved_skills, catalog)
-        resolved_mcp = _resolve_requirements("mcp", mcp, catalog)
         resolved_docs = _resolve_requirements("docs", docs_items, catalog)
-        resolved_categories = _categories_for_items(
-            catalog,
-            skills=resolved_skills,
-            mcp=resolved_mcp,
-            docs=resolved_docs,
-        )
         return cls._create(
             skills=resolved_skills,
-            mcp=resolved_mcp,
             docs_items=resolved_docs,
-            categories=resolved_categories,
-            development_loop=development_loop,
+            development_loop=resolved_loop,
             agent_targets=resolved_targets,
         )
 
@@ -190,34 +132,26 @@ class ProjectSelection:
                 for item in catalog.get("skills", ())
                 if item.kind != "development-loop" or item.id == chosen_loop
             ),
-            mcp=catalog.item_ids("mcp"),
             docs_items=catalog.item_ids("docs"),
             agent_targets=catalog.agent_target_ids,
         )
 
     @classmethod
     def default_set(cls, catalog: ComponentCatalog) -> ProjectSelection:
-        """Resolve the manifest-declared lean selection used by ``--yes``."""
+        """Resolve the manifest-declared default selection."""
         default_set = catalog.default_set
         if default_set is None:
             raise InvalidArgumentsError("catalog does not declare a Default Set")
-        selected_by_component = catalog.by_component(default_set.enhancements)
-        loop_skills = selected_by_component["skills"] | frozenset(
-            {default_set.development_loop}
-        )
         return cls.from_items(
             catalog,
-            skills=loop_skills,
-            mcp=selected_by_component["mcp"],
-            docs_items=selected_by_component["docs"],
+            skills=frozenset({default_set.development_loop}),
+            docs_items=frozenset(),
             agent_targets=cls.default_agent_targets(catalog),
         )
 
     def items(self, name: str) -> frozenset[str]:
         if name == "skills":
             return self.skills
-        if name == "mcp":
-            return self.mcp
         if name == "docs":
             return self.docs_items
         raise ValueError(f"unknown selection {name!r}")
@@ -268,10 +202,6 @@ def _resolve_development_loop(
     return selected_skills | frozenset({development_loop}), development_loop
 
 
-def _default_agent_targets(valid_ids: frozenset[str]) -> frozenset[str]:
-    return _DEFAULT_AGENT_TARGETS & valid_ids
-
-
 def _validate_agent_targets(
     selected: frozenset[str],
     catalog: ComponentCatalog,
@@ -287,7 +217,7 @@ def _validate_agent_targets(
     unknown = sorted(selected - valid)
     if unknown:
         raise InvalidArgumentsError(
-            f"unknown agent target ids: {unknown!r} (run interactively or pass valid targets)"
+            f"unknown agent target ids: {unknown!r}"
         )
 
 
@@ -306,23 +236,6 @@ def _resolve_requirements(
                 resolved.add(required_id)
                 pending.append(required_id)
     return frozenset(resolved)
-
-
-def _categories_for_items(
-    catalog: ComponentCatalog,
-    *,
-    skills: frozenset[str],
-    mcp: frozenset[str],
-    docs: frozenset[str],
-) -> frozenset[str]:
-    selected_by_component = dict(zip(CATALOG_COMPONENTS, (skills, mcp, docs)))
-    categories = {
-        item.category
-        for component, selected in selected_by_component.items()
-        for item in catalog.get(component, ())
-        if item.id in selected and item.category
-    }
-    return frozenset(categories)
 
 
 @dataclass(frozen=True)
@@ -348,16 +261,8 @@ class Answers:
         return self.items("skills")
 
     @property
-    def mcp_items(self) -> frozenset[str]:
-        return self.items("mcp")
-
-    @property
     def include_skills(self) -> bool:
         return self.includes("skills")
-
-    @property
-    def include_mcp(self) -> bool:
-        return self.includes("mcp")
 
     @property
     def include_docs(self) -> bool:
@@ -370,18 +275,3 @@ class Answers:
     @property
     def agent_targets(self) -> frozenset[str]:
         return self.selection.agent_targets
-
-
-@dataclass(frozen=True)
-class PartialAnswers:
-    """Generation intent whose selection and/or project name may need prompting."""
-
-    project_name: str | None
-    target_dir: Path | None
-    selection: ProjectSelection | None
-    agent_targets: frozenset[str] | None = None
-    assume_yes: bool = False
-
-    def __post_init__(self) -> None:
-        if self.project_name is not None:
-            validate_project_name(self.project_name)

@@ -82,14 +82,14 @@ def _init_examples(text: str) -> list[str]:
 
 
 def _documented_ids(text: str, label: str) -> set[str]:
-    if label == "Category":
-        heading = "Categories"
-    elif label == "Engineering Flow":
+    if label == "Engineering Flow":
         heading = "Engineering Flows"
     elif label == "Agent Target":
         heading = "Agent Targets"
     elif label == "standard-compliant agent":
         heading = "Standard-compliant agents"
+    elif label == "optional skill":
+        heading = "Optional skill items"
     else:
         assert label.endswith(" item")
         heading = f"{label.removesuffix(' item')} items"
@@ -146,16 +146,8 @@ def test_skill_uses_the_minimal_standard_frontmatter_and_layout() -> None:
 def test_skill_examples_cover_default_none_and_mixed_current_cli_contract() -> None:
     examples = _init_examples(_skill_text())
     assert len(examples) >= 3
-    assert any("--categories all" in command and "--agents all" in command for command in examples)
-    assert any("--categories none" in command and "--agents none" in command for command in examples)
-    assert any(
-        "--categories dev,design,token-optimize" in command
-        and "--flow mattpocock" in command
-        and "--dev none" in command
-        and "--design frontend-design,design-stripe" in command
-        and "--token-optimize code-memory" in command
-        for command in examples
-    )
+    assert any("--with " in command for command in examples)
+    assert any("--flow mattpocock" in command for command in examples)
 
     for command in examples:
         tokens = shlex.split(command)
@@ -192,14 +184,12 @@ def test_skill_points_existing_projects_to_check_and_upgrade() -> None:
 
 def test_skill_category_and_item_ids_match_the_current_manifest() -> None:
     text = _skill_text()
-    assert _documented_ids(text, "Category") == set(MANIFEST.categories)
-    for category in MANIFEST.categories:
-        assert _documented_ids(text, f"{category} item") == {
-            item.id
-            for component_items in CATALOG.values()
-            for item in component_items
-            if item.category == category and item.kind != "development-loop"
-        }
+    assert _documented_ids(text, "optional skill") == {
+        item.id for item in CATALOG["skills"] if item.kind != "development-loop"
+    }
+    assert _documented_ids(text, "design item") - {"frontend-design"} == {
+        item.id for item in CATALOG["docs"]
+    }
     assert _documented_ids(text, "Engineering Flow") == set(
         CATALOG.development_loop_ids
     )
@@ -211,9 +201,9 @@ def test_skill_category_and_item_ids_match_the_current_manifest() -> None:
     assert retired_ids == EXPECTED_RETIRED_DEV_IDS
     for retired_id in retired_ids:
         args = build_parser().parse_args(
-            ["init", "skill-test", "--yes", "--dev", retired_id]
+            ["init", "skill-test", "--with", retired_id]
         )
-        with pytest.raises(InvalidArgumentsError, match="mandatory Engineering Flow"):
+        with pytest.raises(InvalidArgumentsError, match="valid ids"):
             build_answers(args, CATALOG)
 
 
@@ -348,14 +338,9 @@ def test_skill_documents_safe_failure_and_verification_behavior() -> None:
     for required in (
         "--yes",
         "--dir",
-        "--categories",
         "--flow",
-        "--design",
-        "--token-optimize",
-        "--agents",
-        "unknown category",
+        "--with",
         "unknown item",
-        "conflicting flags",
         "nonzero",
         "exit 2",
         "exit 3",
@@ -367,13 +352,26 @@ def test_skill_documents_safe_failure_and_verification_behavior() -> None:
         "addyosmani",
     ):
         assert required in text
-    assert "--development-loop" not in original
     assert "Engineering Flow id 'spec-loop' was renamed to 'mattpocock'" in original
     assert "Engineering Flow 'addyosmani' is not yet available" not in original
     assert "unknown Engineering Flow id" in original
     assert "existing non-empty target" not in text
     assert "if it exists and is non-empty, stop" not in text
-    for removed in ("--skills", "--mcp", "--no-docs", "--no-handoff", "--no-agents"):
+    for removed in (
+        "--categories",
+        "--dev",
+        "--security",
+        "--quality",
+        "--design",
+        "--token-optimize",
+        "--agents",
+        "--development-loop",
+        "--skills",
+        "--mcp",
+        "--no-docs",
+        "--no-handoff",
+        "--no-agents",
+    ):
         assert removed in text
 
 
@@ -386,13 +384,7 @@ def test_skill_leads_with_interview_before_selection_flags() -> None:
     interview_start = body.index("## Interview")
     pre_interview = body[:interview_start]
     selection_flags = (
-        "--categories",
-        "--dev",
-        "--security",
-        "--quality",
-        "--design",
-        "--token-optimize",
-        "--agents",
+        "--with",
         "--flow",
     )
     assert not any(flag in pre_interview for flag in selection_flags)
@@ -460,32 +452,6 @@ def test_interview_keeps_design_answers_independent_and_never_guesses() -> None:
     assert "Match only a product name the developer states" in normalized
     assert "never guess a near-miss identifier" in normalized
     assert 'say "no matching Design Reference" out loud' in normalized
-
-
-def test_quality_must_asks_are_unconditional_but_stay_out_of_yes_defaults() -> None:
-    quality = _section(_skill_text(), "quality items", 3)
-    triggers = dict(
-        re.findall(r"^- `([^`]+)`:\s*(\S.*)$", quality, flags=re.MULTILINE)
-    )
-
-    assert triggers["react-doctor"] == "You want automated React health checks."
-    assert triggers["webapp-testing"] == "You want browser-level tests for the web app."
-
-    args = build_parser().parse_args(["init", "skill-test", "--yes"])
-    answers = build_answers(args, CATALOG)
-    assert {"react-doctor", "webapp-testing"}.isdisjoint(answers.skills_items)
-
-
-def test_token_optimize_skill_text_tracks_the_catalog_and_user_invocation() -> None:
-    section = _section(_skill_text(), "token-optimize items", 3)
-    description = MANIFEST.categories["token-optimize"].description
-
-    assert description in _skill_text()
-    assert "`i-have-adhd`" in section
-    assert "invoked by the user" in section
-
-    answers = build_answers(build_parser().parse_args(["init", "skill-test", "--yes"]), CATALOG)
-    assert "i-have-adhd" not in answers.skills_items
 
 
 def test_distribution_skill_is_not_a_catalog_or_generated_overlay_asset(tmp_path: Path) -> None:

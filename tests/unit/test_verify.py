@@ -35,8 +35,7 @@ def verify_project(*args: object, **kwargs: object) -> None:
 def _answers(
     tmp_path: Path,
     *,
-    skills_items: frozenset[str] = frozenset({"caveman"}),
-    mcp_items: frozenset[str] = frozenset({"code-memory"}),
+    skills_items: frozenset[str] = frozenset({"security-audit"}),
 ) -> Answers:
     return Answers(
         project_name="my-app",
@@ -44,7 +43,6 @@ def _answers(
         selection=ProjectSelection.from_items(
             CATALOG,
             skills=skills_items,
-            mcp=mcp_items,
         ),
     )
 
@@ -124,18 +122,18 @@ def test_verify_raises_when_stamp_file_is_missing(tmp_path: Path) -> None:
 
 
 def test_verify_raises_when_selected_item_path_is_missing(tmp_path: Path) -> None:
-    ans = _answers(tmp_path, skills_items=frozenset({"caveman"}))
+    ans = _answers(tmp_path, skills_items=frozenset({"security-audit"}))
     _make_complete_project(tmp_path, ans)
-    shutil.rmtree(tmp_path / ".agents" / "skills" / "caveman")
+    shutil.rmtree(tmp_path / ".agents" / "skills" / "security-audit")
 
-    with pytest.raises(VerificationError, match="selected skills item 'caveman' is missing"):
+    with pytest.raises(VerificationError, match="selected skills item 'security-audit' is missing"):
         verify_project(tmp_path, ans, CATALOG)
 
 
 def test_verify_rejects_a_real_occupant_at_a_skill_link_path(tmp_path: Path) -> None:
-    ans = _answers(tmp_path, skills_items=frozenset({"caveman"}))
+    ans = _answers(tmp_path, skills_items=frozenset({"security-audit"}))
     _make_complete_project(tmp_path, ans)
-    link = tmp_path / ".claude" / "skills" / "caveman"
+    link = tmp_path / ".claude" / "skills" / "security-audit"
     if link.is_symlink() or link.is_junction():
         link.unlink()
     elif link.exists():
@@ -155,24 +153,8 @@ def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
         verify_project(tmp_path, ans, CATALOG)
 
 
-def test_verify_raises_when_unselected_mcp_effect_is_present(tmp_path: Path) -> None:
-    ans = _answers(tmp_path, mcp_items=frozenset())
-    _make_complete_project(tmp_path, ans)
-    (tmp_path / ".mcp.json").write_text(
-        '{"mcpServers":{"codebase-memory":{"command":"uvx",'
-        '"args":["codebase-memory-mcp==0.9.0"]}}}',
-        encoding="utf-8",
-    )
-
-    with pytest.raises(
-        VerificationError,
-        match="unselected mcp item 'code-memory' left inject effect",
-    ):
-        verify_project(tmp_path, ans, CATALOG)
-
-
 def test_verify_always_applied_files_with_unselected_item_still_passes(tmp_path: Path) -> None:
-    ans = _answers(tmp_path, mcp_items=frozenset())
+    ans = _answers(tmp_path, skills_items=frozenset())
     _make_complete_project(tmp_path, ans)
     # create always applied file CLAUDE.md
     (tmp_path / "CLAUDE.md").write_text("stub", encoding="utf-8")
@@ -182,43 +164,25 @@ def test_verify_always_applied_files_with_unselected_item_still_passes(tmp_path:
 def test_verify_selection_matrix_all_on(tmp_path: Path) -> None:
     ans = _answers(
         tmp_path,
-        skills_items=frozenset({"caveman", "react-doctor"}),
-        mcp_items=frozenset({"code-memory"}),
+        skills_items=frozenset({"security-audit", "react-doctor"}),
     )
     _make_complete_project(tmp_path, ans)
     verify_project(tmp_path, ans, CATALOG)  # must not raise
 
 
 def test_verify_selection_matrix_all_off(tmp_path: Path) -> None:
-    ans = _answers(tmp_path, skills_items=frozenset(), mcp_items=frozenset())
+    ans = _answers(tmp_path, skills_items=frozenset())
     _make_complete_project(tmp_path, ans)
     verify_project(tmp_path, ans, CATALOG)  # must not raise
 
 
 def test_verify_selection_matrix_mixed_and_negative(tmp_path: Path) -> None:
-    import json
-
     ans = _answers(
         tmp_path,
         skills_items=frozenset({"react-doctor"}),
-        mcp_items=frozenset(),
     )
     _make_complete_project(tmp_path, ans)
     verify_project(tmp_path, ans, CATALOG)  # passes
-
-    # Leaked code-memory server entry while code-memory is unselected -> raises
-    mcp_json: dict[str, object] = {}
-    mcp_json.setdefault("mcpServers", {})["codebase-memory"] = {
-        "command": "uvx",
-        "args": ["codebase-memory-mcp==0.9.0"],
-    }
-    (tmp_path / ".mcp.json").write_text(json.dumps(mcp_json), encoding="utf-8")
-    with pytest.raises(VerificationError, match="unselected mcp item 'code-memory' left inject effect"):
-        verify_project(tmp_path, ans, CATALOG)
-
-    # Clean up code-memory from .mcp.json
-    del mcp_json["mcpServers"]["codebase-memory"]
-    (tmp_path / ".mcp.json").write_text(json.dumps(mcp_json), encoding="utf-8")
 
     # Missing react-doctor devDependency while selected -> raises
     (tmp_path / "frontend" / "package.json").write_text("{}", encoding="utf-8")
@@ -227,7 +191,7 @@ def test_verify_selection_matrix_mixed_and_negative(tmp_path: Path) -> None:
 
 
 def test_verify_rejects_missing_selected_spec_loop_configuration(tmp_path: Path) -> None:
-    ans = _answers(tmp_path, skills_items=frozenset({"mattpocock"}), mcp_items=frozenset())
+    ans = _answers(tmp_path, skills_items=frozenset({"mattpocock"}))
     _make_complete_project(tmp_path, ans)
     shutil.rmtree(tmp_path / "docs" / "agents")
 
@@ -264,7 +228,7 @@ def _make_generated_project(root: Path, answers: Answers) -> None:
 
 
 def test_verify_detects_a_missing_nested_spec_loop_asset(tmp_path: Path) -> None:
-    ans = _answers(tmp_path, skills_items=frozenset({"mattpocock"}), mcp_items=frozenset())
+    ans = _answers(tmp_path, skills_items=frozenset({"mattpocock"}))
     _make_generated_project(tmp_path, ans)
     (tmp_path / ".agents" / "skills" / "domain-modeling" / "ADR-FORMAT.md").unlink()
 
@@ -283,7 +247,6 @@ def test_verify_detects_a_missing_declared_executable_mode(
     ans = _answers(
         tmp_path,
         skills_items=frozenset({"superpowers"}),
-        mcp_items=frozenset(),
     )
     _make_generated_project(tmp_path, ans)
     script = (

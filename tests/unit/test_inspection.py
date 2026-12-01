@@ -58,7 +58,6 @@ def _catalog_with_second_loop() -> ComponentCatalog:
     return ComponentCatalog(
         components,
         CATALOG.agent_targets,
-        CATALOG.categories,
         CATALOG.default_set,
     )
 
@@ -97,7 +96,7 @@ def test_generation_inspection_requires_documentation_infrastructure(
 
 
 def test_generation_inspection_rejects_unselected_catalog_paths(tmp_path: Path) -> None:
-    leaked = tmp_path / ".agents" / "skills" / "caveman" / "SKILL.md"
+    leaked = tmp_path / ".agents" / "skills" / "security-audit" / "SKILL.md"
     leaked.parent.mkdir(parents=True)
     leaked.write_text("leak", encoding="utf-8")
 
@@ -108,7 +107,7 @@ def test_generation_inspection_rejects_unselected_catalog_paths(tmp_path: Path) 
     )
 
     assert any(
-        issue.category == "unexpected item path" and "caveman" in issue.detail
+        issue.category == "unexpected item path" and "security-audit" in issue.detail
         for issue in issues
     )
 
@@ -203,11 +202,12 @@ def test_generation_inspection_rejects_unselected_assets_inside_a_shared_destina
 
 
 def test_inspection_reports_malformed_effect_target_as_a_fact(tmp_path: Path) -> None:
-    target = tmp_path / ".mcp.json"
+    target = tmp_path / "frontend" / "package.json"
+    target.parent.mkdir(parents=True)
     target.write_text("[]", encoding="utf-8")
     selection = ProjectSelection.from_items(
         CATALOG,
-        mcp=frozenset({"code-memory"}),
+        skills=frozenset({"react-doctor"}),
     )
 
     issues = inspect_project(
@@ -267,12 +267,11 @@ def test_inspection_requires_the_selected_design_reference(tmp_path: Path) -> No
 def test_inspection_requires_only_selected_agent_target_artifacts(tmp_path: Path) -> None:
     selection = ProjectSelection.from_items(
         CATALOG,
-        skills=frozenset({"caveman"}),
-        mcp=frozenset({"code-memory"}),
+        skills=frozenset({"security-audit"}),
         agent_targets=frozenset({"windsurf"}),
     )
     materialize_project_structure(tmp_path, CATALOG, selection)
-    missing_link = tmp_path / ".windsurf/skills/caveman"
+    missing_link = tmp_path / ".windsurf/skills/security-audit"
     if missing_link.is_symlink() or missing_link.is_junction():
         missing_link.unlink()
     elif missing_link.exists():
@@ -287,7 +286,7 @@ def test_inspection_requires_only_selected_agent_target_artifacts(tmp_path: Path
     assert any(
         issue.category == "missing agent target artifact"
         and "windsurf" in issue.detail
-        and ".windsurf/skills/caveman" in issue.detail
+        and ".windsurf/skills/security-audit" in issue.detail
         for issue in issues
     )
     assert not any("claude" in issue.detail for issue in issues)
@@ -299,8 +298,7 @@ def test_inspection_reports_incomplete_ignore_anchor_against_the_full_projection
 ) -> None:
     selection = ProjectSelection.from_items(
         CATALOG,
-        skills=frozenset({"caveman"}),
-        mcp=frozenset(),
+        skills=frozenset({"security-audit"}),
         agent_targets=frozenset({"claude"}),
     )
     materialize_project_structure(tmp_path, CATALOG, selection)
@@ -317,7 +315,7 @@ def test_inspection_reports_incomplete_ignore_anchor_against_the_full_projection
 
     assert any(
         ".claude/skills/.gitignore" in issue.detail
-        and "caveman" in issue.detail
+        and "security-audit" in issue.detail
         for issue in issues
     )
 
@@ -329,8 +327,7 @@ def test_inspection_reports_redirected_skills_directory_without_traversing(
 
     selection = ProjectSelection.from_items(
         CATALOG,
-        skills=frozenset({"caveman"}),
-        mcp=frozenset(),
+        skills=frozenset({"security-audit"}),
         agent_targets=frozenset({"claude"}),
     )
     materialize_project_structure(tmp_path, CATALOG, selection)
@@ -350,7 +347,7 @@ def test_inspection_reports_redirected_skills_directory_without_traversing(
         "claude" in detail and ".claude/skills" in detail and "must not be a link" in detail
         for detail in details
     )
-    assert not any("caveman" in detail for detail in details)
+    assert not any("security-audit" in detail for detail in details)
     assert not any(".gitignore" in detail for detail in details)
 
 
@@ -362,15 +359,14 @@ def test_inspection_reports_stale_links_and_extra_anchor_names(
 
     selection = ProjectSelection.from_items(
         CATALOG,
-        skills=frozenset({"caveman"}),
-        mcp=frozenset(),
+        skills=frozenset({"security-audit"}),
         agent_targets=frozenset({"claude"}),
     )
     materialize_project_structure(tmp_path, CATALOG, selection)
-    canonical = tmp_path / ".agents" / "skills" / "caveman"
+    canonical = tmp_path / ".agents" / "skills" / "security-audit"
     stale = tmp_path / ".claude" / "skills" / "retired-skill"
     create_skill_link(stale, canonical)
-    names = ["setup-project", "caveman", "retired-skill"]
+    names = ["setup-project", "security-audit", "retired-skill"]
     (tmp_path / ".claude" / "skills" / ".gitignore").write_bytes(
         render_ignore_anchor(names)
     )
@@ -390,15 +386,13 @@ def test_inspection_reports_an_obsolete_unselected_nested_anchor(
 ) -> None:
     selection = ProjectSelection.from_items(
         CATALOG,
-        skills=frozenset({"caveman"}),
-        mcp=frozenset(),
+        skills=frozenset({"security-audit"}),
         agent_targets=frozenset({"claude", "windsurf"}),
     )
     materialize_project_structure(tmp_path, CATALOG, selection)
     claude_only = ProjectSelection.from_items(
         CATALOG,
-        skills=frozenset({"caveman"}),
-        mcp=frozenset(),
+        skills=frozenset({"security-audit"}),
         agent_targets=frozenset({"claude"}),
     )
 

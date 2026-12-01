@@ -13,10 +13,10 @@ Does not import `intent`: callers hand over the selected target ids, not a
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
-from dev_ready.manifest import AgentTarget, CatalogItem, ComponentCatalog
+from dev_ready.manifest import AgentTarget, ComponentCatalog
 
 __all__ = [
     "CANONICAL_SKILLS_ROOT",
@@ -28,10 +28,6 @@ __all__ = [
 
 # Where Canonical Content for a skill lives, regardless of Agent Target.
 CANONICAL_SKILLS_ROOT: tuple[str, ...] = (".agents", "skills")
-
-# The manifest-declared target of an MCP effect before it is retargeted onto an
-# Agent Target's own MCP file.
-_BASE_MCP_CONFIG = ".mcp.json"
 
 
 @dataclass(frozen=True)
@@ -48,13 +44,6 @@ class TargetProjection:
         )
 
     @property
-    def mcp_targets(self) -> tuple[AgentTarget, ...]:
-        """One representative target for each declared native MCP destination."""
-        return _unique_targets_by_path(
-            self.selected_targets, lambda target: target.mcp_file
-        )
-
-    @property
     def rules_files(self) -> tuple[str, ...]:
         """Native rules-file paths that need a pointer to `AGENTS.md`."""
         return tuple(
@@ -63,42 +52,6 @@ class TargetProjection:
                 self.selected_targets, lambda target: target.rules_file
             )
             if target.rules_file is not None
-        )
-
-    @property
-    def mcp_files(self) -> tuple[str, ...]:
-        """Native MCP configuration paths, for targets that declare one."""
-        return tuple(
-            target.mcp_file for target in self.mcp_targets
-            if target.mcp_file is not None
-        )
-
-    def retarget_mcp(
-        self, item: CatalogItem
-    ) -> tuple[tuple[AgentTarget, CatalogItem], ...]:
-        """Rewrite one MCP item onto each target that declares an MCP file.
-
-        Both the item's destination paths and its injected effect move to the
-        target's native file — an MCP item is only ever materialized there.
-        """
-        return tuple(
-            (
-                target,
-                replace(
-                    item,
-                    paths=tuple(
-                        replace(item_path, dest=target.mcp_file)
-                        for item_path in item.paths
-                    ),
-                    effect=(
-                        replace(item.effect, target=target.mcp_file)
-                        if item.effect is not None
-                        else None
-                    ),
-                ),
-            )
-            for target in self.mcp_targets
-            if target.mcp_file is not None
         )
 
     def stub_path(self, target: AgentTarget, skill_name: str) -> Path:
@@ -112,20 +65,6 @@ class TargetProjection:
     def ignore_anchor_path(self, target: AgentTarget) -> Path:
         """Where one target's nested Git safety-anchor file is written."""
         return Path(target.skills_dir) / ".gitignore"
-
-    def base_mcp_config_paths(
-        self, catalog: ComponentCatalog, selected_mcp_items: Collection[str]
-    ) -> tuple[Path, ...]:
-        """Native MCP paths needing the base config file a selected effect injects into."""
-        needs_base_config = any(
-            item.id in selected_mcp_items
-            and item.effect is not None
-            and item.effect.target == _BASE_MCP_CONFIG
-            for item in catalog.get("mcp", ())
-        )
-        if not needs_base_config:
-            return ()
-        return tuple(Path(mcp_file) for mcp_file in self.mcp_files)
 
 
 def _unique_targets_by_path(

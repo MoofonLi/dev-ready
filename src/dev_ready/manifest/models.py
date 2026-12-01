@@ -16,7 +16,7 @@ RETIRED_LOOP_ITEM_IDS = frozenset(
 # The Components a Catalog Item can be written under, in manifest order. The
 # loader rejects any other key, so this tuple is the complete set — iterate it
 # instead of restating the literal at a call site.
-CATALOG_COMPONENTS: tuple[str, ...] = ("skills", "mcp", "docs")
+CATALOG_COMPONENTS: tuple[str, ...] = ("skills", "docs")
 _UNSET = object()
 
 
@@ -70,19 +70,10 @@ class VendoredPin:
 
 
 @dataclass(frozen=True)
-class Category:
-    """One user-facing catalog grouping."""
-
-    id: str
-    description: str
-
-
-@dataclass(frozen=True)
 class DefaultSet:
-    """Manifest-declared content produced when the user accepts defaults."""
+    """Manifest-declared default selection produced when no selection flags are passed."""
 
     development_loop: str
-    enhancements: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -93,7 +84,6 @@ class CatalogItem:
     license: str
     title: str | None = None
     status: str | None = None
-    category: str = ""
     mount: str | None = None
     kind: str = "enhancement"
     steps: tuple[str, ...] = ()
@@ -128,11 +118,10 @@ class AgentTarget:
     description: str | None
     skills_dir: str
     rules_file: str | None
-    mcp_file: str | None
 
 
 class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
-    """The catalog every module queries: items, Categories, Agent Targets.
+    """The catalog every module queries: items, default set, Agent Targets.
 
     Callers take this type, not the bare mapping it subclasses — the extra axes
     are part of the interface, and every question they get asked is answered
@@ -143,14 +132,12 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
         self,
         components: Mapping[str, tuple[CatalogItem, ...]],
         agent_targets: Mapping[str, AgentTarget],
-        categories: Mapping[str, Category] | None = None,
         default_set: DefaultSet | None = None,
         standard_compliant_agents: Iterable[str] = (),
         announced_loops: Iterable[CatalogItem] = (),
     ) -> None:
         super().__init__(components)
         self.agent_targets = dict(agent_targets)
-        self.categories = dict(categories or {})
         self.default_set = default_set
         self.standard_compliant_agents = tuple(standard_compliant_agents)
         self.announced_loops = tuple(announced_loops)
@@ -167,7 +154,6 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
         *,
         components: Mapping[str, tuple[CatalogItem, ...]] | None = None,
         agent_targets: Mapping[str, AgentTarget] | None = None,
-        categories: Mapping[str, Category] | None = None,
         default_set: DefaultSet | None | object = _UNSET,
         standard_compliant_agents: Iterable[str] | None = None,
         announced_loops: Iterable[CatalogItem] | None = None,
@@ -181,7 +167,6 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
         return cls(
             components if components is not None else catalog,
             agent_targets if agent_targets is not None else catalog.agent_targets,
-            categories if categories is not None else catalog.categories,
             resolved_default_set,
             (
                 standard_compliant_agents
@@ -213,21 +198,11 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
             for component in CATALOG_COMPONENTS
         }
 
-    def ids_in_category(self, category_id: str) -> frozenset[str]:
-        """Every item id presented under one Category, across Components."""
-        return frozenset(
-            item.id for item in self.all_items() if item.category == category_id
-        )
-
     def loops(self) -> tuple[CatalogItem, ...]:
-        """Every development loop the Dev Category declares."""
+        """Every Engineering Flow declared in the catalog."""
         return tuple(
             item for item in self.all_items() if item.kind == "development-loop"
         )
-
-    @property
-    def category_ids(self) -> frozenset[str]:
-        return frozenset(self.categories)
 
     @property
     def agent_target_ids(self) -> frozenset[str]:
@@ -248,7 +223,6 @@ class Manifest:
     overlay_version: str
     components: ComponentCatalog
     agent_targets: dict[str, AgentTarget]
-    categories: dict[str, Category]
     default_set: DefaultSet
     standard_compliant_agents: tuple[str, ...]
     vendored: tuple[VendoredPin, ...] = ()

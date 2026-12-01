@@ -110,7 +110,6 @@ def test_regenerate_preserves_hand_declared_paths_and_check_detects_drift(
                     "claude": {
                         "skills_dir": ".old/skills",
                         "rules_file": "CLAUDE.md",
-                        "mcp_file": ".mcp.json",
                     }
                 },
                 "standard_compliant_agents": [],
@@ -126,7 +125,6 @@ def test_regenerate_preserves_hand_declared_paths_and_check_detects_drift(
     assert data["agent_targets"]["claude"] == {
         "skills_dir": ".claude/skills",
         "rules_file": "CLAUDE.md",
-        "mcp_file": ".mcp.json",
     }
     assert data["standard_compliant_agents"] == ["codex"]
     assert sync_agent_targets.synchronize_manifest(manifest_path, SOURCE, check=True) is False
