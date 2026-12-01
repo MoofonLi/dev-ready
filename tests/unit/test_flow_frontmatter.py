@@ -107,9 +107,8 @@ def test_superpowers_shipped_skills_satisfy_model_invocation_invariant() -> None
     check_flow_invocation(loop)
 
 
-def test_setup_project_remains_user_invoked() -> None:
-    source = _TEMPLATES_ROOT / "skills" / "setup-project" / "SKILL.md.tmpl"
-    assert "disable-model-invocation: true" in _frontmatter(source).splitlines()
+def test_setup_project_is_absent_from_templates() -> None:
+    assert not (_TEMPLATES_ROOT / "skills" / "setup-project").exists()
 
 
 def test_user_invoked_flow_fails_when_chain_entry_is_missing_flag(

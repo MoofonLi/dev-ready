@@ -27,6 +27,10 @@ The backend creates one superuser on first start via `prestart.sh`.
 
 The superuser is looked up by email and created only when no user has that address, so **editing `FIRST_SUPERUSER_PASSWORD` after the first start changes nothing** — the row already exists and the create is skipped. To pick your own password, edit it before the first `prestart.sh`, or reset the database afterwards with `docker compose down -v`.
 
+## Deployment configuration
+
+Local Compose captures email with Mailpit (`http://localhost:8025`). For production email and error reporting, configure `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAILS_FROM_EMAIL` (transport defaults: `SMTP_PORT=587`, `SMTP_TLS=True`, `SMTP_SSL=False`; local `.env` overrides `SMTP_PORT=1025` and `SMTP_TLS=False`), and `SENTRY_DSN` (active outside `FASTAPI_ENV=development`) through `deployment.md` (FastAPI Cloud) or `deployment-docker-compose.md` rather than storing live secrets in the tracked `.env`.{{engineering_flow_readme}}
+
 ## Documentation
 
 - `development.md` — local development workflow with Docker Compose, Vite, and Mailpit.

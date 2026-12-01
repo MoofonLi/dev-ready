@@ -409,6 +409,12 @@ def _parse_components(
                     "'title' must be a non-empty string or null"
                 )
 
+            if "setup_contribution" in item_entry:
+                raise ManifestError(
+                    f"{source}: component '{comp_name}' item '{item_id}' field "
+                    "'setup_contribution' was removed in v1.0"
+                )
+
             status = item_entry.get("status")
             if "status" in item_entry:
                 if status != ANNOUNCED_FLOW_STATUS:
@@ -442,7 +448,6 @@ def _parse_components(
                         "pin",
                         "requires",
                         "roles",
-                        "setup_contribution",
                         "steps",
                         "vendored_repo",
                     }
@@ -579,7 +584,6 @@ def _parse_components(
                     "choose_when",
                     "roles",
                     "convention",
-                    "setup_contribution",
                 ):
                     if prohibited in item_entry:
                         raise ManifestError(
@@ -591,7 +595,6 @@ def _parse_components(
                 choose_when = ()
                 roles = ()
                 convention = None
-                setup_contribution = None
             else:
                 invocation = _parse_loop_invocation(comp_name, item_id, item_entry, source)
                 chain = _parse_loop_chain(comp_name, item_id, item_entry, steps, source)
@@ -601,9 +604,6 @@ def _parse_components(
                 roles = _parse_loop_roles(comp_name, item_id, item_entry, steps, source)
                 convention = _parse_optional_overlay_src(
                     comp_name, item_id, "convention", item_entry, source
-                )
-                setup_contribution = _parse_optional_overlay_src(
-                    comp_name, item_id, "setup_contribution", item_entry, source
                 )
                 dest_leaves = {Path(p.dest).name for p in parsed_paths}
                 for step in steps:
@@ -633,7 +633,6 @@ def _parse_components(
                     chain=chain,
                     role_bindings=roles,
                     convention=convention,
-                    setup_contribution=setup_contribution,
                 )
             )
 

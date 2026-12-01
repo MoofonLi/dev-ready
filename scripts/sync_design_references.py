@@ -12,6 +12,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_ITEMS_DOC_PATH = _REPO_ROOT / "skills" / "dev-ready" / "references" / "items.md"
 _REFERENCE_REPO = "VoltAgent/awesome-design-md"
 _REFERENCE_ROOT = Path("design-md")
 _IDENTIFIER = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -153,8 +154,8 @@ def synchronize_outputs(
     )
     if check or not drifted:
         return drifted
-    manifest_path.write_text(rendered_manifest, encoding="utf-8", newline="\n")
-    skill_path.write_text(rendered_skill, encoding="utf-8", newline="\n")
+    manifest_path.write_bytes(rendered_manifest.encode("utf-8"))
+    skill_path.write_bytes(rendered_skill.encode("utf-8"))
     return True
 
 
@@ -225,7 +226,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     manifest_path = _REPO_ROOT / "src" / "dev_ready" / "manifest.json"
-    skill_path = _REPO_ROOT / "skills" / "dev-ready" / "SKILL.md"
+    skill_path = DEFAULT_ITEMS_DOC_PATH
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
         repo, commit = _reference_pin(data)

@@ -37,22 +37,18 @@ deployment.md deployment-docker-compose.md FastAPI Cloud
 
 
 _UPSTREAM_SUPERUSER_EMAIL = "admin@example.com"
-_SETUP_PROJECT = """\
-The backend creates the superuser on first start and looks it up by email.
-Prestart initializes the database before the backend starts.
-FIRST_SUPERUSER and FIRST_SUPERUSER_PASSWORD are required settings and cannot simply be deleted.
-Do not ask for the deployment domain, frontend host, environment name, or container image variables.
-Local defaults come from the backend and Compose configuration.
-Container image variables are not present in this template's `.env`.
-Point deployment work to `deployment.md` or `deployment-docker-compose.md` instead.
+_CHANGING_CONFIGURATION = """\
+## Changing configuration
+
+`.env` is tracked by git and holds local-development defaults only (`FASTAPI_ENV=development`).
+The backend creates the superuser on first start and the user is looked up by email.
+Local Compose captures email in Mailpit.
+Keep deployment secrets where `deployment.md` and `deployment-docker-compose.md` specify, never in `.env`.
 """
-_EMAIL_AND_ERROR_REPORTING = """\
-SMTP_HOST SMTP_USER SMTP_PASSWORD EMAILS_FROM_EMAIL SENTRY_DSN
-SMTP_PORT=587 SMTP_TLS=True SMTP_SSL=False
-SMTP_PORT=1025 SMTP_TLS=False
-Local Compose captures email with Mailpit.
-Base Compose does not forward these three transport settings.
-Email and error-reporting changes take effect after an application restart.
+_DEPLOYMENT_CONFIGURATION = """\
+## Deployment configuration
+
+Local Compose captures email with Mailpit. For production email and error reporting, configure `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAILS_FROM_EMAIL`, and `SENTRY_DSN` through `deployment.md` or `deployment-docker-compose.md` rather than storing live secrets in `.env`.
 """
 
 _FIXED_STACK_FACTS = """\
@@ -98,12 +94,15 @@ def _write_project(
     (project / "backend" / "tests").mkdir()
     (project / "frontend" / "src" / "client").mkdir(parents=True)
     (project / ".github" / "workflows").mkdir(parents=True)
-    (project / ".agents" / "skills" / "setup-project").mkdir(parents=True)
 
-    (project / "AGENTS.md").write_text(agents, encoding="utf-8")
+    (project / "AGENTS.md").write_text(
+        agents + "\n" + _CHANGING_CONFIGURATION, encoding="utf-8"
+    )
     readme_login = f"- **Email**: `{readme_email}`\n" if readme_email else ""
     (project / "README.md").write_text(
-        "https://github.com/fastapi/full-stack-fastapi-template\n" + readme_login,
+        "https://github.com/fastapi/full-stack-fastapi-template\n"
+        + readme_login
+        + _DEPLOYMENT_CONFIGURATION,
         encoding="utf-8",
     )
     if env_email is not None:
@@ -115,17 +114,6 @@ def _write_project(
             "SMTP_TLS=False\nSMTP_PORT=1025\nFASTAPI_ENV=development\n",
             encoding="utf-8",
         )
-    (project / ".agents" / "skills" / "setup-project" / "SKILL.md").write_text(
-        _SETUP_PROJECT,
-        encoding="utf-8",
-    )
-    (
-        project
-        / ".agents"
-        / "skills"
-        / "setup-project"
-        / "email-and-error-reporting.md"
-    ).write_text(_EMAIL_AND_ERROR_REPORTING, encoding="utf-8")
     (project / "backend" / "pyproject.toml").write_text(
         """\
 dependencies = ["fastapi", "sqlmodel", "psycopg", "pydantic", "alembic"]
@@ -628,7 +616,7 @@ def test_env_without_the_superuser_key_is_reported(tmp_path: Path) -> None:
     assert "FIRST_SUPERUSER" in failures[0]
 
 
-def test_setup_project_smtp_defaults_drift_is_reported(tmp_path: Path) -> None:
+def test_readme_smtp_defaults_drift_is_reported(tmp_path: Path) -> None:
     project = _write_project(tmp_path)
     env_path = project / ".env"
     env_path.write_text(
@@ -637,31 +625,26 @@ def test_setup_project_smtp_defaults_drift_is_reported(tmp_path: Path) -> None:
     )
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project SMTP defaults: upstream evidence missing from .env"
+        "README deployment configuration: upstream evidence missing from .env"
     ]
 
 
-def test_setup_project_authored_smtp_claim_drift_is_reported(tmp_path: Path) -> None:
+def test_readme_authored_smtp_claim_drift_is_reported(tmp_path: Path) -> None:
     project = _write_project(tmp_path)
-    guidance = (
-        project
-        / ".agents"
-        / "skills"
-        / "setup-project"
-        / "email-and-error-reporting.md"
-    )
-    guidance.write_text(
-        guidance.read_text(encoding="utf-8").replace("SMTP_PORT=1025", "SMTP_PORT=465"),
+    readme = project / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8").replace("SMTP_HOST", "MAIL_SERVER"),
         encoding="utf-8",
     )
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project SMTP defaults: authored claim missing from "
-        ".agents/skills/setup-project/email-and-error-reporting.md"
+        "README deployment configuration: authored claim missing from README.md"
     ]
 
 
-def test_setup_project_superuser_initializer_drift_is_reported(tmp_path: Path) -> None:
+def test_changing_configuration_superuser_initializer_drift_is_reported(
+    tmp_path: Path,
+) -> None:
     project = _write_project(tmp_path)
     prestart = project / "backend" / "scripts" / "prestart.sh"
     prestart.write_text(
@@ -670,12 +653,12 @@ def test_setup_project_superuser_initializer_drift_is_reported(tmp_path: Path) -
     )
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project superuser lifecycle: upstream evidence missing from "
+        "AGENTS.md superuser lifecycle: upstream evidence missing from "
         "backend/scripts/prestart.sh"
     ]
 
 
-def test_setup_project_required_superuser_setting_drift_is_reported(
+def test_changing_configuration_required_superuser_setting_drift_is_reported(
     tmp_path: Path,
 ) -> None:
     project = _write_project(tmp_path)
@@ -688,12 +671,12 @@ def test_setup_project_required_superuser_setting_drift_is_reported(
     )
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project required superuser settings: upstream evidence missing from "
+        "AGENTS.md superuser lifecycle: upstream evidence missing from "
         "backend/app/core/config.py"
     ]
 
 
-def test_setup_project_error_reporting_setting_drift_is_reported(
+def test_readme_error_reporting_setting_drift_is_reported(
     tmp_path: Path,
 ) -> None:
     project = _write_project(tmp_path)
@@ -706,12 +689,11 @@ def test_setup_project_error_reporting_setting_drift_is_reported(
     )
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project email and error-reporting settings: upstream evidence missing "
-        "from compose.yml"
+        "README deployment configuration: upstream evidence missing from compose.yml"
     ]
 
 
-def test_setup_project_email_runtime_consumption_drift_is_reported(
+def test_readme_email_runtime_consumption_drift_is_reported(
     tmp_path: Path,
 ) -> None:
     project = _write_project(tmp_path)
@@ -724,12 +706,12 @@ def test_setup_project_email_runtime_consumption_drift_is_reported(
     )
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project email and error-reporting settings: upstream evidence missing "
-        "from backend/app/utils.py"
+        "README deployment configuration: upstream evidence missing from "
+        "backend/app/utils.py"
     ]
 
 
-def test_setup_project_sentry_runtime_consumption_drift_is_reported(
+def test_readme_sentry_runtime_consumption_drift_is_reported(
     tmp_path: Path,
 ) -> None:
     project = _write_project(tmp_path)
@@ -743,42 +725,27 @@ def test_setup_project_sentry_runtime_consumption_drift_is_reported(
     )
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project email and error-reporting settings: upstream evidence missing "
-        "from backend/app/main.py"
+        "README deployment configuration: upstream evidence missing from "
+        "backend/app/main.py"
     ]
 
 
-def test_setup_project_deployment_reference_drift_is_reported(tmp_path: Path) -> None:
+def test_changing_configuration_deployment_reference_drift_is_reported(
+    tmp_path: Path,
+) -> None:
     project = _write_project(tmp_path)
     (project / "deployment.md").unlink()
 
     assert check_stack_facts.check_stack_facts(project) == [
         "FastAPI Cloud",
         "deployment.md",
-        "setup-project deployment boundary: upstream source missing: deployment.md",
+        "AGENTS.md deployment boundary: upstream source missing: deployment.md",
     ]
 
 
-def test_setup_project_local_value_runtime_consumption_drift_is_reported(
+def test_changing_configuration_absent_image_variables_drift_is_reported(
     tmp_path: Path,
 ) -> None:
-    project = _write_project(tmp_path)
-    main = project / "backend" / "app" / "main.py"
-    main.write_text(
-        main.read_text(encoding="utf-8").replace(
-            "app.add_middleware(CORSMiddleware, allow_origins=[settings.FRONTEND_HOST])\n",
-            "",
-        ),
-        encoding="utf-8",
-    )
-
-    assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project deployment boundary: upstream evidence missing from "
-        "backend/app/main.py"
-    ]
-
-
-def test_setup_project_absent_image_variables_drift_is_reported(tmp_path: Path) -> None:
     project = _write_project(tmp_path)
     env_path = project / ".env"
     env_path.write_text(
@@ -787,7 +754,7 @@ def test_setup_project_absent_image_variables_drift_is_reported(tmp_path: Path) 
     )
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project deployment boundary: forbidden upstream evidence present in .env"
+        "AGENTS.md deployment boundary: forbidden upstream evidence present in .env"
     ]
 
 
@@ -796,7 +763,7 @@ def test_unreadable_generated_claim_file_has_an_accurate_diagnostic(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     project = _write_project(tmp_path)
-    target = project / ".agents" / "skills" / "setup-project" / "SKILL.md"
+    target = project / "README.md"
     original_read_text = Path.read_text
 
     def read_text(path: Path, *args: object, **kwargs: object) -> str:
@@ -808,33 +775,25 @@ def test_unreadable_generated_claim_file_has_an_accurate_diagnostic(
 
     failures = check_stack_facts.check_stack_facts(project)
 
-    assert failures == [
-        "setup-project superuser lifecycle: authored claim file unreadable: "
-        ".agents/skills/setup-project/SKILL.md",
-        "setup-project required superuser settings: authored claim file unreadable: "
-        ".agents/skills/setup-project/SKILL.md",
-        "setup-project deployment boundary: authored claim file unreadable: "
-        ".agents/skills/setup-project/SKILL.md",
-    ]
+    assert (
+        "README deployment configuration: authored claim file unreadable: README.md"
+        in failures
+    )
 
 
 def test_non_utf8_generated_claim_file_has_an_accurate_diagnostic(
     tmp_path: Path,
 ) -> None:
     project = _write_project(tmp_path)
-    target = project / ".agents" / "skills" / "setup-project" / "SKILL.md"
+    target = project / "README.md"
     target.write_bytes(b"\xff")
 
     failures = check_stack_facts.check_stack_facts(project)
 
-    assert failures == [
-        "setup-project superuser lifecycle: authored claim file unreadable: "
-        ".agents/skills/setup-project/SKILL.md",
-        "setup-project required superuser settings: authored claim file unreadable: "
-        ".agents/skills/setup-project/SKILL.md",
-        "setup-project deployment boundary: authored claim file unreadable: "
-        ".agents/skills/setup-project/SKILL.md",
-    ]
+    assert (
+        "README deployment configuration: authored claim file unreadable: README.md"
+        in failures
+    )
 
 
 def test_unreadable_forbidden_source_is_not_reported_as_forbidden_evidence(
@@ -855,7 +814,7 @@ def test_unreadable_forbidden_source_is_not_reported_as_forbidden_evidence(
     failures = check_stack_facts.check_stack_facts(project)
 
     assert (
-        "setup-project deployment boundary: forbidden-evidence source unreadable: .env"
+        "AGENTS.md deployment boundary: forbidden-evidence source unreadable: .env"
         in failures
     )
     assert not any("forbidden upstream evidence present" in failure for failure in failures)

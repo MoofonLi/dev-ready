@@ -5,9 +5,10 @@ from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
 
+from dev_ready import __version__
 from dev_ready.errors import OverlayError
-from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog
 from dev_ready.intent import Answers
+from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog
 from dev_ready.overlay.infrastructure import CANONICAL_SKILLS_ROOT
 
 TEMPLATE_SUFFIX = ".tmpl"
@@ -21,19 +22,25 @@ _DOCUMENTATION_GUIDANCE = """## Architecture documentation
 
 Read `docs/architecture.md` before structural changes; it records the system overview, module boundaries, and dependency rules."""
 
+_FLOW_README_PATHS: dict[str, str] = {
+    "mattpocock": "flows/mattpocock/readme.md",
+    "superpowers": "flows/superpowers/readme.md",
+    "addyosmani": "flows/addyosmani/readme.md",
+}
+
+
 @dataclass(frozen=True)
 class _AuthoredFlowGuidance:
     convention: str
-    setup_project: str
 
 
 @dataclass(frozen=True)
 class _FlowGuidance:
     rules: str
-    setup_project: str
+    readme: str
 
 
-_EMPTY_FLOW_GUIDANCE = _FlowGuidance(rules="", setup_project="")
+_EMPTY_FLOW_GUIDANCE = _FlowGuidance(rules="", readme="")
 
 
 def _render_chain_entry(entry: str | tuple[str, ...]) -> str:
@@ -44,12 +51,11 @@ def _render_chain_entry(entry: str | tuple[str, ...]) -> str:
 
 def render_chain_sentence(loop: CatalogItem) -> str:
     """Render the Flow Chain sentence from the loop's declared chain and invocation."""
-    elements = ["`setup-project`", *(_render_chain_entry(e) for e in loop.chain)]
-    chain_str = " → ".join(elements)
+    chain_str = " → ".join(_render_chain_entry(e) for e in loop.chain)
     if loop.invocation == "user":
         invocation_str = "Every step is user-invoked."
     elif loop.invocation == "model":
-        invocation_str = "`setup-project` is user-invoked; subsequent steps are model-invoked."
+        invocation_str = "Every step is model-invoked."
     else:
         invocation_str = ""
     if invocation_str:
@@ -89,10 +95,10 @@ def _selected_flow_guidance(
 
     guidance = _AuthoredFlowGuidance(
         convention=_read_authored_prose(loop.convention),
-        setup_project=_read_authored_prose(loop.setup_contribution),
     )
     rules = render_flow_rules(loop, guidance)
-    return _FlowGuidance(rules=rules, setup_project=guidance.setup_project)
+    readme = _read_authored_prose(_FLOW_README_PATHS.get(loop.id))
+    return _FlowGuidance(rules=rules, readme=readme)
 
 
 def _issue_tracker_configuration() -> str:
@@ -113,15 +119,12 @@ def template_values(
 ) -> dict[str, str]:
     """Return every supported template token for one resolved selection."""
     flow_guidance = _selected_flow_guidance(answers, catalog)
-    setup_snippet = (
-        f"\n{flow_guidance.setup_project}\n"
-        if flow_guidance.setup_project
-        else ""
-    )
+    readme_snippet = f"\n\n{flow_guidance.readme}" if flow_guidance.readme else ""
     return {
         "project_name": answers.project_name,
+        "dev_ready_version": __version__,
         "engineering_flow_guidance": flow_guidance.rules,
-        "engineering_flow_setup": setup_snippet,
+        "engineering_flow_readme": readme_snippet,
         "documentation_guidance": _DOCUMENTATION_GUIDANCE,
         "architecture_ownership": _ARCHITECTURE_OWNERSHIP,
         "issue_tracker_configuration": _issue_tracker_configuration(),

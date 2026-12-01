@@ -8,7 +8,6 @@ from pathlib import Path
 from dev_ready.inspection import CLAUDE_SKILL_LINK, REQUIRED_UPSTREAM_PATHS
 from dev_ready.intent import ProjectSelection
 from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog
-from dev_ready.overlay.infrastructure import skill_infrastructure_paths
 
 _DIRECTORY_ENTRIES = {"backend", "frontend"}
 
@@ -45,12 +44,6 @@ def materialize_project_structure(
 
     (root / "docs").mkdir(exist_ok=True)
     (root / ".agents" / "skills").mkdir(parents=True, exist_ok=True)
-
-    for source, destination in skill_infrastructure_paths():
-        _materialize_asset(
-            resources.files("dev_ready").joinpath("templates", *source.parts),
-            root / destination,
-        )
 
     for name in CATALOG_COMPONENTS:
         selected = selection.items(name)

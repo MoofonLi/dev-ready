@@ -185,11 +185,9 @@ def test_bundled_manifest_loads_three_selectable_flows_and_no_announcements() ->
     assert catalog.loops()[1].display_name == "Superpowers"
     assert catalog.loops()[2].display_name == "Addy Osmani's Agent Skills"
     assert catalog.loops()[0].convention == "flows/mattpocock/convention.md"
-    assert catalog.loops()[0].setup_contribution == "flows/mattpocock/setup.md"
+    assert not hasattr(catalog.loops()[0], "setup_contribution")
     assert catalog.loops()[1].convention == "flows/superpowers/convention.md"
-    assert catalog.loops()[1].setup_contribution is None
     assert catalog.loops()[2].convention == "flows/addyosmani/convention.md"
-    assert catalog.loops()[2].setup_contribution is None
     assert catalog.announced_loops == ()
     assert all(item.status is None for item in catalog.all_items())
 
@@ -1194,26 +1192,30 @@ def test_development_loop_rejects_illegal_invocation(bad_invocation: object) -> 
         parse_manifest(json.dumps(data))
 
 
-def test_development_loop_stores_optional_convention_and_setup_contribution() -> None:
+def test_development_loop_stores_optional_convention() -> None:
     data = json.loads(json.dumps(VALID))
     loop = data["components"]["skills"]["items"][0]
     loop["convention"] = "flows/sample-skill/convention.md"
-    loop["setup_contribution"] = "flows/sample-skill/setup.md"
 
     item = parse_manifest(json.dumps(data)).components["skills"][0]
 
     assert item.convention == "flows/sample-skill/convention.md"
-    assert item.setup_contribution == "flows/sample-skill/setup.md"
+
+
+def test_development_loop_rejects_removed_setup_contribution_field() -> None:
+    data = json.loads(json.dumps(VALID))
+    data["components"]["skills"]["items"][0]["setup_contribution"] = "flows/sample-skill/setup.md"
+    with pytest.raises(ManifestError):
+        parse_manifest(json.dumps(data))
 
 
 def test_development_loop_omits_optional_extras_when_undeclared() -> None:
     item = parse_manifest(json.dumps(VALID)).components["skills"][0]
 
     assert item.convention is None
-    assert item.setup_contribution is None
 
 
-@pytest.mark.parametrize("field", ["convention", "setup_contribution"])
+@pytest.mark.parametrize("field", ["convention"])
 def test_development_loop_rejects_empty_overlay_src(field: str) -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0][field] = ""
@@ -1222,7 +1224,7 @@ def test_development_loop_rejects_empty_overlay_src(field: str) -> None:
         parse_manifest(json.dumps(data))
 
 
-@pytest.mark.parametrize("field", ["convention", "setup_contribution"])
+@pytest.mark.parametrize("field", ["convention"])
 def test_development_loop_rejects_traversal_overlay_src(field: str) -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0][field] = "../secret.md"
@@ -1231,7 +1233,7 @@ def test_development_loop_rejects_traversal_overlay_src(field: str) -> None:
         parse_manifest(json.dumps(data))
 
 
-@pytest.mark.parametrize("field", ["convention", "setup_contribution"])
+@pytest.mark.parametrize("field", ["convention"])
 def test_announced_flow_cannot_declare_overlay_extras(field: str) -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"].append(
@@ -1250,7 +1252,7 @@ def test_announced_flow_cannot_declare_overlay_extras(field: str) -> None:
 
 @pytest.mark.parametrize(
     "field",
-    ["invocation", "chain", "choose_when", "roles", "convention", "setup_contribution"],
+    ["invocation", "chain", "choose_when", "roles", "convention"],
 )
 def test_enhancement_cannot_declare_loop_fields(field: str) -> None:
     data = json.loads(json.dumps(VALID))
@@ -1535,4 +1537,4 @@ def test_default_manifest_loads_superpowers_declarations() -> None:
         "review": ("requesting-code-review",),
     }
     assert len(superpowers.steps) == 12
-    assert len(superpowers.paths) == 13
+    assert len(superpowers.paths) == 12

@@ -61,10 +61,6 @@ def _render_next_steps(answers: Answers) -> ScreenBlock:
     actions.extend(
         (
             (
-                "ask your coding agent to run `/setup-project` before the first start",
-                "(the superuser is created on that first start)",
-            ),
-            (
                 "docker compose run --rm backend bash scripts/prestart.sh",
                 "docker compose watch   (see AGENTS.md for other commands)",
             ),

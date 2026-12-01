@@ -901,8 +901,7 @@
               "code-review"
             ]
           },
-          "convention": "flows/mattpocock/convention.md",
-          "setup_contribution": "flows/mattpocock/setup.md"
+          "convention": "flows/mattpocock/convention.md"
         },
         {
           "id": "superpowers",
@@ -979,10 +978,6 @@
             {
               "src": "claude/skills/writing-plans",
               "dest": ".agents/skills/writing-plans"
-            },
-            {
-              "src": "claude/superpowers",
-              "dest": "docs/agents"
             }
           ],
           "invocation": "model",
@@ -1127,10 +1122,6 @@
             {
               "src": "claude/skills/addyosmani-test-driven-development",
               "dest": ".agents/skills/test-driven-development"
-            },
-            {
-              "src": "claude/addyosmani",
-              "dest": "docs/agents"
             }
           ],
           "invocation": "model",
