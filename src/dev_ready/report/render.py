@@ -19,8 +19,9 @@ _CREDENTIAL_DISCLOSURE = ScreenBlock(
     lines=(
         ScreenLine(f"  email:    {_SUPERUSER_EMAIL}"),
         ScreenLine(
-            "  password: generated per project; it is the FIRST_SUPERUSER_PASSWORD value in .env"
+            "  password: changethis in .env (local development default; FIRST_SUPERUSER_PASSWORD)"
         ),
+        ScreenLine("  app url:  http://localhost:8000 (React frontend served by FastAPI)"),
         ScreenLine("  note:     the superuser is created on first start and is looked up by email,"),
         ScreenLine("            so editing FIRST_SUPERUSER_PASSWORD afterwards has no effect until"),
         ScreenLine("            the database is reset (docker compose down -v)."),
@@ -63,7 +64,10 @@ def _render_next_steps(answers: Answers) -> ScreenBlock:
                 "ask your coding agent to run `/setup-project` before the first start",
                 "(the superuser is created on that first start)",
             ),
-            ("docker compose watch   (see AGENTS.md for other commands)",),
+            (
+                "docker compose run --rm backend bash scripts/prestart.sh",
+                "docker compose watch   (see AGENTS.md for other commands)",
+            ),
             ("read AGENTS.md for the full picture",),
         )
     )

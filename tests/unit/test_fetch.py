@@ -1,14 +1,16 @@
-"""Unit tests for dev_ready.fetch (no network; Copier is mocked)."""
+"""Unit tests for dev_ready.fetch (no network; fixture tarballs built in memory/tmp_path)."""
 
+from __future__ import annotations
+
+import io
+import os
 import shutil
-import subprocess
+import tarfile
 import tempfile
+import urllib.error
 from pathlib import Path
-from typing import Any
 
-import copier
 import pytest
-from copier.errors import CopierError
 
 import dev_ready.fetch.snapshot as snapshot_module
 from dev_ready.errors import FetchError, TargetDirectoryError
@@ -18,140 +20,221 @@ from dev_ready.manifest import UpstreamPin
 PIN = UpstreamPin(
     repo="fastapi/full-stack-fastapi-template",
     ref="master",
-    commit="4cd0d9e51aebd1af6f82d91ad0df4c9e41f4dea2",
+    commit="77e550a73bb49dd2967622c5ed11bf7a49603c93",
     license="MIT",
-    exclude=(".agents/skills/fastapi", ".claude/skills/fastapi"),
+    exclude=(
+        ".git",
+        ".agents/skills/fastapi",
+        ".agents/skills/sqlmodel",
+        ".claude/skills/fastapi",
+        ".claude/skills/sqlmodel",
+    ),
 )
 
 
 @pytest.fixture(autouse=True)
 def _isolated_tempdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Force tempfile.mkdtemp() (dir=None) to land inside tmp_path.
-
-    fetch_snapshot uses tempfile.mkdtemp() directly, which otherwise writes
-    outside tmp_path; this keeps the whole test file filesystem-confined and
-    lets leak checks be deterministic.
-    """
+    """Force tempfile.mkdtemp() to land inside tmp_path so leak checks are deterministic."""
     temp_root = tmp_path / "_systmp"
     temp_root.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(temp_root))
     return temp_root
 
 
-@pytest.fixture(autouse=True)
-def _git_available(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Unit tests never shell out; pretend git exists unless a test overrides."""
-    monkeypatch.setattr(snapshot_module.shutil, "which", lambda _name: "/usr/bin/git")
+def _build_tarball(
+    entries: dict[str, bytes | str | tuple[str, str]],
+    *,
+    prefix: str = "full-stack-fastapi-template-77e550a73bb49dd2967622c5ed11bf7a49603c93",
+) -> bytes:
+    """Build a GitHub-shaped `.tar.gz` archive containing files, dirs, or symlinks."""
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        if prefix:
+            top = tarfile.TarInfo(name=prefix)
+            top.type = tarfile.DIRTYPE
+            top.mode = 0o755
+            tf.addfile(top)
+        for rel, spec in entries.items():
+            full_name = f"{prefix}/{rel}" if prefix else rel
+            if isinstance(spec, tuple) and spec[0] == "symlink":
+                info = tarfile.TarInfo(name=full_name)
+                info.type = tarfile.SYMTYPE
+                info.linkname = spec[1]
+                tf.addfile(info)
+            elif spec == "dir":
+                info = tarfile.TarInfo(name=full_name)
+                info.type = tarfile.DIRTYPE
+                info.mode = 0o755
+                tf.addfile(info)
+            else:
+                raw = spec.encode("utf-8") if isinstance(spec, str) else spec
+                info = tarfile.TarInfo(name=full_name)
+                info.size = len(raw)
+                info.mode = 0o644
+                tf.addfile(info, io.BytesIO(raw))
+    return buf.getvalue()
 
 
-def _install_fake_run_copy(
-    monkeypatch: pytest.MonkeyPatch, recorded: dict[str, Any]
+class _FakeResponse:
+    def __init__(self, payload: bytes) -> None:
+        self._stream = io.BytesIO(payload)
+
+    def __enter__(self) -> "_FakeResponse":
+        return self
+
+    def __exit__(self, *exc_info: object) -> bool:
+        return False
+
+    def read(self, size: int = -1) -> bytes:
+        return self._stream.read(size)
+
+
+def _patch_tarball_download(
+    monkeypatch: pytest.MonkeyPatch,
+    payload: bytes,
+    recorded: dict[str, object] | None = None,
 ) -> None:
-    def _fake_run_copy(
-        src_path: str, dst_path: Path | str, data: dict[str, Any] | None = None, **kwargs: Any
-    ) -> None:
-        recorded["src_path"] = src_path
-        recorded["dst_path"] = Path(dst_path)
-        recorded["data"] = data
-        recorded["kwargs"] = kwargs
-        # Copier writes into an existing destination directory.
-        (Path(dst_path) / "README.md").write_text("upstream", encoding="utf-8")
-        (Path(dst_path) / "backend").mkdir()
+    def _fake_urlopen(request: object, timeout: float | None = None) -> _FakeResponse:
+        if recorded is not None:
+            url = getattr(request, "full_url", str(request))
+            recorded["url"] = url
+            recorded["timeout"] = timeout
+        return _FakeResponse(payload)
 
-    monkeypatch.setattr(copier, "run_copy", _fake_run_copy)
+    monkeypatch.setattr(snapshot_module.urllib.request, "urlopen", _fake_urlopen)
 
 
-def test_happy_path_populates_dest_and_pins_copier_call(
+def test_fetch_downloads_pinned_tarball_and_strips_single_top_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    recorded: dict[str, Any] = {}
-    _install_fake_run_copy(monkeypatch, recorded)
+    payload = _build_tarball(
+        {
+            "README.md": "upstream root readme",
+            "backend/README.md": "backend readme",
+            "backend/main.py": "print('ok')\n",
+            ".gitignore": ".venv/\n",
+        }
+    )
+    recorded: dict[str, object] = {}
+    _patch_tarball_download(monkeypatch, payload, recorded)
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
     dest = tmp_path / "snapshot"
-    data = {"project_name": "My App", "secret_key": "s3cret"}
 
-    result = fetch_snapshot(PIN, dest, data)
+    result = fetch_snapshot(PIN, dest)
 
     assert result == dest
-    assert (dest / "README.md").read_text(encoding="utf-8") == "upstream"
-    assert (dest / "backend").is_dir()
-    assert recorded["src_path"] == f"https://github.com/{PIN.repo}.git"
-    assert recorded["data"] == data
-    assert recorded["kwargs"]["vcs_ref"] == PIN.commit
-    assert recorded["kwargs"]["defaults"] is True
-    assert recorded["kwargs"]["unsafe"] is True
-    # The pin's exclude list must reach Copier: the pinned template ships
-    # dangling .venv symlinks that crash Copier if not skipped.
-    assert recorded["kwargs"]["exclude"] == PIN.exclude
-
-
-def test_pin_without_exclude_passes_empty_exclude(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    recorded: dict[str, Any] = {}
-    _install_fake_run_copy(monkeypatch, recorded)
-    bare_pin = UpstreamPin(
-        repo=PIN.repo, ref=PIN.ref, commit=PIN.commit, license=PIN.license
+    assert (
+        recorded["url"]
+        == f"https://codeload.github.com/{PIN.repo}/tar.gz/{PIN.commit}"
     )
+    assert isinstance(recorded["timeout"], (int, float)) and recorded["timeout"] > 0
+    assert (dest / "README.md").read_text(encoding="utf-8") == "upstream root readme"
+    assert (dest / "backend" / "README.md").read_text(encoding="utf-8") == "backend readme"
+    assert (dest / ".gitignore").read_text(encoding="utf-8") == ".venv/\n"
 
-    fetch_snapshot(bare_pin, tmp_path / "snapshot")
 
-    assert recorded["kwargs"]["exclude"] == ()
-
-
-def test_pin_with_exclude_and_prune_merges_them(
+def test_fetch_applies_exclude_and_prune_before_extraction(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    recorded: dict[str, Any] = {}
-    _install_fake_run_copy(monkeypatch, recorded)
+    payload = _build_tarball(
+        {
+            "README.md": "root readme to prune",
+            "backend/README.md": "backend readme kept",
+            "CONTRIBUTING.md": "prune me",
+            "img/architecture.png": b"\x89PNG",
+            ".github/workflows/test-backend.yml": "name: test\n",
+            ".github/workflows/issue-manager.yml": "name: issue\n",
+            ".claude/skills/fastapi": ("symlink", "../../.venv/lib/fastapi"),
+            ".claude/skills/library-skills/SKILL.md": "prune upstream claude",
+            ".agents/skills/fastapi": ("symlink", "../../.venv/lib/fastapi"),
+            ".agents/skills/library-skills/SKILL.md": "keep agents skill",
+            "hooks/post_gen_project.py": "dead hook",
+            ".env": 'PROJECT_NAME="Full Stack FastAPI Project"\n',
+        }
+    )
+    _patch_tarball_download(monkeypatch, payload)
     pin = UpstreamPin(
-        repo=PIN.repo, ref=PIN.ref, commit=PIN.commit, license=PIN.license,
-        exclude=(".agents/skills/fastapi",), prune=("CONTRIBUTING.md", "img")
+        repo=PIN.repo,
+        ref=PIN.ref,
+        commit=PIN.commit,
+        license=PIN.license,
+        exclude=(".git", ".agents/skills/fastapi", ".claude/skills/fastapi"),
+        prune=(
+            "/README.md",
+            "CONTRIBUTING.md",
+            "img/**",
+            ".claude/**",
+            ".github/workflows/issue-manager.yml",
+            "hooks/**",
+        ),
     )
+    dest = tmp_path / "snapshot"
 
-    fetch_snapshot(pin, tmp_path / "snapshot")
+    fetch_snapshot(pin, dest)
 
-    assert recorded["kwargs"]["exclude"] == pin.exclude + pin.prune
-
-
-def test_template_data_defaults_to_empty_dict(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    recorded: dict[str, Any] = {}
-    _install_fake_run_copy(monkeypatch, recorded)
-
-    fetch_snapshot(PIN, tmp_path / "snapshot")
-
-    assert recorded["data"] == {}
-
-
-def test_success_leaves_no_leaked_temp_dirs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
-) -> None:
-    _install_fake_run_copy(monkeypatch, {})
-
-    fetch_snapshot(PIN, tmp_path / "snapshot")
-
-    assert list(_isolated_tempdir.iterdir()) == []
+    assert not (dest / "README.md").exists()
+    assert (dest / "backend" / "README.md").read_text(encoding="utf-8") == "backend readme kept"
+    assert not (dest / "CONTRIBUTING.md").exists()
+    assert not (dest / "img").exists()
+    assert not (dest / ".claude").exists()
+    assert not (dest / "hooks").exists()
+    assert not (dest / ".github" / "workflows" / "issue-manager.yml").exists()
+    assert (dest / ".github" / "workflows" / "test-backend.yml").is_file()
+    assert not (dest / ".agents" / "skills" / "fastapi").is_symlink()
+    assert (dest / ".agents" / "skills" / "library-skills" / "SKILL.md").is_file()
 
 
 @pytest.mark.parametrize(
-    "raised",
+    "bad_member",
     [
-        CopierError("template broke"),
-        subprocess.CalledProcessError(returncode=128, cmd=["git", "clone"]),
-        OSError("disk full"),
+        "../outside.txt",
+        "subdir/../../outside.txt",
+        "/etc/passwd",
     ],
 )
-def test_copier_failure_maps_to_fetch_error_and_leaves_dest_untouched(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    _isolated_tempdir: Path,
-    raised: Exception,
+def test_fetch_rejects_path_traversal_members(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path, bad_member: str
 ) -> None:
-    def _failing_run_copy(*args: Any, **kwargs: Any) -> None:
-        raise raised
+    payload = _build_tarball(
+        {bad_member: "pwned"},
+        prefix="topdir",
+    )
+    _patch_tarball_download(monkeypatch, payload)
+    dest = tmp_path / "snapshot"
 
-    monkeypatch.setattr(copier, "run_copy", _failing_run_copy)
+    with pytest.raises(FetchError):
+        fetch_snapshot(PIN, dest)
+
+    assert not dest.exists()
+    assert not (tmp_path / "outside.txt").exists()
+    assert list(_isolated_tempdir.iterdir()) == []
+
+
+def test_fetch_rejects_symlink_escaping_destination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
+) -> None:
+    payload = _build_tarball(
+        {"escape": ("symlink", "/etc/passwd")},
+        prefix="topdir",
+    )
+    _patch_tarball_download(monkeypatch, payload)
+    bare_pin = UpstreamPin(
+        repo=PIN.repo, ref=PIN.ref, commit=PIN.commit, license=PIN.license
+    )
+    dest = tmp_path / "snapshot"
+
+    with pytest.raises(FetchError):
+        fetch_snapshot(bare_pin, dest)
+
+    assert not dest.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
+
+
+def test_fetch_rejects_archive_without_single_top_level_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
+) -> None:
+    payload = _build_tarball({"file.txt": "bare root"}, prefix="")
+    _patch_tarball_download(monkeypatch, payload)
     dest = tmp_path / "snapshot"
 
     with pytest.raises(FetchError):
@@ -161,18 +244,77 @@ def test_copier_failure_maps_to_fetch_error_and_leaves_dest_untouched(
     assert list(_isolated_tempdir.iterdir()) == []
 
 
-def test_missing_git_fails_before_copier_runs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_fetch_rejects_multiple_top_level_entries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
-    monkeypatch.setattr(snapshot_module.shutil, "which", lambda _name: None)
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for name in ("dir-a/a.txt", "dir-b/b.txt"):
+            info = tarfile.TarInfo(name=name)
+            info.size = 2
+            tf.addfile(info, io.BytesIO(b"hi"))
+    _patch_tarball_download(monkeypatch, buf.getvalue())
+    dest = tmp_path / "snapshot"
 
-    def _must_not_run(*args: Any, **kwargs: Any) -> None:
-        raise AssertionError("copier.run_copy must not be called when git is missing")
+    with pytest.raises(FetchError):
+        fetch_snapshot(PIN, dest)
 
-    monkeypatch.setattr(copier, "run_copy", _must_not_run)
+    assert not dest.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
 
-    with pytest.raises(FetchError, match="git"):
-        fetch_snapshot(PIN, tmp_path / "snapshot")
+
+@pytest.mark.parametrize(
+    "raised",
+    [
+        urllib.error.HTTPError("https://example.invalid", 404, "Not Found", None, None),
+        urllib.error.URLError("offline"),
+        OSError("connection reset"),
+    ],
+)
+def test_network_failure_raises_fetch_error_naming_url_and_leaves_dest_untouched(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    _isolated_tempdir: Path,
+    raised: Exception,
+) -> None:
+    def _fail(*args: object, **kwargs: object) -> object:
+        raise raised
+
+    monkeypatch.setattr(snapshot_module.urllib.request, "urlopen", _fail)
+    dest = tmp_path / "snapshot"
+
+    with pytest.raises(FetchError) as excinfo:
+        fetch_snapshot(PIN, dest)
+
+    expected_url = f"https://codeload.github.com/{PIN.repo}/tar.gz/{PIN.commit}"
+    assert expected_url in str(excinfo.value)
+    assert not dest.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
+
+
+def test_corrupt_tarball_raises_fetch_error_naming_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
+) -> None:
+    _patch_tarball_download(monkeypatch, b"not a valid gzip archive")
+    dest = tmp_path / "snapshot"
+
+    with pytest.raises(FetchError) as excinfo:
+        fetch_snapshot(PIN, dest)
+
+    expected_url = f"https://codeload.github.com/{PIN.repo}/tar.gz/{PIN.commit}"
+    assert expected_url in str(excinfo.value)
+    assert not dest.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
+
+
+def test_success_leaves_no_leaked_temp_dirs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
+) -> None:
+    _patch_tarball_download(monkeypatch, _build_tarball({"README.md": "ok"}))
+
+    fetch_snapshot(PIN, tmp_path / "snapshot")
+
+    assert list(_isolated_tempdir.iterdir()) == []
 
 
 def test_rejects_dest_that_is_a_file(tmp_path: Path) -> None:
@@ -199,11 +341,12 @@ def test_rejects_non_empty_dest_dir(tmp_path: Path) -> None:
 def test_finalize_failure_maps_to_fetch_error_and_cleans_temp(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
-    _install_fake_run_copy(monkeypatch, {})
+    _patch_tarball_download(monkeypatch, _build_tarball({"README.md": "ok"}))
 
     def _failing_move(src: str, dst: str) -> None:
         raise OSError("cross-device chaos")
 
+    monkeypatch.setattr(os, "replace", _failing_move)
     monkeypatch.setattr(shutil, "move", _failing_move)
     dest = tmp_path / "snapshot"
 

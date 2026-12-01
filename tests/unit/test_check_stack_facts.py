@@ -20,36 +20,37 @@ React TypeScript Vite Tailwind CSS shadcn/ui
 TanStack Query TanStack Router TanStack Table react-hook-form zod
 Docker Compose Traefik
 database
-docker compose watch db mailcatcher
-scripts/prestart.sh scripts/tests-start.sh scripts/lint.sh scripts/format.sh
+docker compose run --rm backend bash scripts/prestart.sh docker compose watch db mailpit
+scripts/prestart.sh scripts/tests-start.sh scripts/lint.sh scripts/format.sh scripts/generate-client.sh
 fastapi dev app/main.py bun install bun run dev pytest with coverage
 biome check ./ biome format --write ./
 pytest coverage ruff check ruff format mypy ty Bun Playwright biome tsc 90%
 live services generated frontend API client client-generation script generated route tree Alembic migration
 backend tests mirror FastAPI application React application SQLModel models Alembic migrations
 Backend Frontend Infra
-backend/ frontend/ app/main.py
+backend/ frontend/ app/main.py http://localhost:8000
 compose.yml compose.override.yml
 fastapi/full-stack-fastapi-template
 tsconfig.build.json
+deployment.md deployment-docker-compose.md FastAPI Cloud
 """
 
 
 _UPSTREAM_SUPERUSER_EMAIL = "admin@example.com"
 _SETUP_PROJECT = """\
 The backend creates the superuser on first start and looks it up by email.
-The startup initializer runs on every start.
+Prestart initializes the database before the backend starts.
 FIRST_SUPERUSER and FIRST_SUPERUSER_PASSWORD are required settings and cannot simply be deleted.
-Do not ask for the deployment domain, frontend host, CORS origins, environment name, or container image variables.
+Do not ask for the deployment domain, frontend host, environment name, or container image variables.
 Local defaults come from the backend and Compose configuration.
 Container image variables are not present in this template's `.env`.
-Point deployment work to `deployment.md` instead.
+Point deployment work to `deployment.md` or `deployment-docker-compose.md` instead.
 """
 _EMAIL_AND_ERROR_REPORTING = """\
 SMTP_HOST SMTP_USER SMTP_PASSWORD EMAILS_FROM_EMAIL SENTRY_DSN
 SMTP_PORT=587 SMTP_TLS=True SMTP_SSL=False
 SMTP_PORT=1025 SMTP_TLS=False
-Local Compose captures email with Mailcatcher.
+Local Compose captures email with Mailpit.
 Base Compose does not forward these three transport settings.
 Email and error-reporting changes take effect after an application restart.
 """
@@ -107,11 +108,11 @@ def _write_project(
     )
     if env_email is not None:
         (project / ".env").write_text(
-            f"SECRET_KEY=generated\nFIRST_SUPERUSER={env_email}\n"
-            "FIRST_SUPERUSER_PASSWORD=generated\n"
+            f"SECRET_KEY=changethis\nFIRST_SUPERUSER={env_email}\n"
+            "FIRST_SUPERUSER_PASSWORD=changethis\n"
             "SMTP_HOST=localhost\n"
             "EMAILS_FROM_EMAIL=info@example.com\n"
-            "SMTP_TLS=False\nSMTP_PORT=1025\nENVIRONMENT=local\n",
+            "SMTP_TLS=False\nSMTP_PORT=1025\nFASTAPI_ENV=development\n",
             encoding="utf-8",
         )
     (project / ".agents" / "skills" / "setup-project" / "SKILL.md").write_text(
@@ -137,11 +138,11 @@ strict = true
         "from fastapi import FastAPI\n"
         "import sentry_sdk\n"
         "from app.core.config import settings\n\n"
-        "if settings.SENTRY_DSN and settings.ENVIRONMENT != \"local\":\n"
+        "if settings.SENTRY_DSN and settings.FASTAPI_ENV != \"development\":\n"
         "    sentry_sdk.init(dsn=str(settings.SENTRY_DSN), enable_tracing=True)\n\n"
-        "if settings.all_cors_origins:\n"
-        "    allow_origins=settings.all_cors_origins\n\n"
-        "app = FastAPI()\n",
+        "app = FastAPI()\n"
+        "app.add_middleware(CORSMiddleware, allow_origins=[settings.FRONTEND_HOST])\n"
+        'app.frontend("/", directory=FRONTEND_DIR)\n',
         encoding="utf-8",
     )
     (project / "backend" / "app" / "utils.py").write_text(
@@ -164,11 +165,7 @@ strict = true
     )
     (project / "backend" / "app" / "core" / "config.py").write_text(
         'FRONTEND_HOST: str = "http://localhost:5173"\n'
-        'ENVIRONMENT: Literal["local", "staging", "production"] = "local"\n'
-        "BACKEND_CORS_ORIGINS: Annotated[list[AnyUrl] | str, "
-        "BeforeValidator(parse_cors)] = []\n"
-        "def all_cors_origins(self) -> list[str]:\n"
-        "    return self.BACKEND_CORS_ORIGINS + [self.FRONTEND_HOST]\n"
+        'FASTAPI_ENV: Literal["development"] | None = None\n'
         "FIRST_SUPERUSER: EmailStr\n"
         "FIRST_SUPERUSER_PASSWORD: str\n"
         "SMTP_TLS: bool = True\nSMTP_SSL: bool = False\nSMTP_PORT: int = 587\n"
@@ -238,10 +235,8 @@ strict = true
         "services:\n"
         "  db:\n"
         "  traefik:\n"
-        "  prestart:\n"
-        "    command: bash scripts/prestart.sh\n"
-        "    environment: &backend-environment\n"
-        "      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-}\n"
+        "  backend:\n"
+        "    environment:\n"
         "      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?Variable not set}\n"
         "      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?Variable not set}\n"
         "      SMTP_HOST: ${SMTP_HOST}\n"
@@ -249,20 +244,20 @@ strict = true
         "      SMTP_PASSWORD: ${SMTP_PASSWORD:-}\n"
         "      EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL}\n"
         "      SENTRY_DSN: ${SENTRY_DSN:-}\n"
-        "  backend:\n"
-        "    environment: *backend-environment\n"
-        "    depends_on:\n"
-        "      prestart:\n"
-        "        condition: service_completed_successfully\n"
         "    labels:\n"
         "      - traefik.http.routers.backend-http.rule=Host(`${DOMAIN:-localhost}`)\n",
         encoding="utf-8",
     )
     (project / "compose.override.yml").write_text(
-        "services:\n  db:\n  mailcatcher:\n  watch:\n"
-        '  backend:\n    environment:\n      SMTP_HOST: "mailcatcher"\n'
+        "services:\n  db:\n  mailpit:\n  watch:\n"
+        '  backend:\n    ports:\n      - "8000:8000"\n'
+        '    environment:\n      SMTP_HOST: "mailpit"\n'
         '      SMTP_PORT: "1025"\n      SMTP_TLS: "false"\n',
         encoding="utf-8",
+    )
+    (project / "scripts").mkdir(exist_ok=True)
+    (project / "scripts" / "generate-client.sh").write_text(
+        "npm run generate-client\n", encoding="utf-8"
     )
     (project / ".github" / "workflows" / "test-backend.yml").write_text(
         "coverage report --fail-under=90\n", encoding="utf-8"
@@ -273,9 +268,16 @@ strict = true
     (project / "frontend" / "src" / "client" / "index.ts").write_text(
         "// generated\n", encoding="utf-8"
     )
+    (project / "development.md").write_text(
+        "# Development\nRun `docker compose run --rm backend bash scripts/prestart.sh`.\n",
+        encoding="utf-8",
+    )
     (project / "deployment.md").write_text(
-        "# Deployment\nSet the `DOMAIN`.\n"
-        "Configure `BACKEND_CORS_ORIGINS`.\n",
+        "# Deployment to FastAPI Cloud\nSet `FIRST_SUPERUSER` and `SECRET_KEY`.\n",
+        encoding="utf-8",
+    )
+    (project / "deployment-docker-compose.md").write_text(
+        "# Deployment with Docker Compose\nSet `DOMAIN` and `POSTGRES_PASSWORD`.\n",
         encoding="utf-8",
     )
     return project
@@ -751,7 +753,9 @@ def test_setup_project_deployment_reference_drift_is_reported(tmp_path: Path) ->
     (project / "deployment.md").unlink()
 
     assert check_stack_facts.check_stack_facts(project) == [
-        "setup-project deployment boundary: upstream source missing: deployment.md"
+        "FastAPI Cloud",
+        "deployment.md",
+        "setup-project deployment boundary: upstream source missing: deployment.md",
     ]
 
 
@@ -762,8 +766,7 @@ def test_setup_project_local_value_runtime_consumption_drift_is_reported(
     main = project / "backend" / "app" / "main.py"
     main.write_text(
         main.read_text(encoding="utf-8").replace(
-            "if settings.all_cors_origins:\n"
-            "    allow_origins=settings.all_cors_origins\n\n",
+            "app.add_middleware(CORSMiddleware, allow_origins=[settings.FRONTEND_HOST])\n",
             "",
         ),
         encoding="utf-8",

@@ -190,6 +190,8 @@ Surface the failure and stop; do not guess a replacement.
 - `design-xai`: You want xAI's design language as a reference.
 - `design-zapier`: You want Zapier's design language as a reference.
 
+### Defaults and flags
+
 The CLI is non-interactive (`-y` / `--yes` is accepted as a no-op).
 
 With no flags, `init` installs the Default Set: the mandatory Engineering Flow (`mattpocock`)
@@ -252,7 +254,7 @@ Treat only exit 0 as success. Every nonzero exit is a failure:
 
 - exit 1: abort or unexpected generation error;
 - exit 2: invalid arguments, unknown item id, or conflicting flags;
-- exit 3: network, Git, or pinned-template fetch failure;
+- exit 3: network or pinned-template tarball fetch failure;
 - exit 4: target conflict;
 - exit 5: generated project failed verification.
 

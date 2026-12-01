@@ -138,8 +138,8 @@ def inspect_project(
                     ProjectIssue(
                         "forbidden path present",
                         f"target directory contains forbidden path {relative!r}",
-                        f"generated project contains forbidden path {relative!r} — an upstream/Copier "
-                        "change reintroduced a template-repo leak (.git worktree or copier.yml). "
+                        f"generated project contains forbidden path {relative!r} — an upstream "
+                        "change reintroduced a template-repo leak (.git worktree or copier files). "
                         "Action: file an issue against dev-ready; do not use this pin.",
                     )
                 )

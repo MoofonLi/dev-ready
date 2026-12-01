@@ -70,7 +70,8 @@ def test_report_omits_redundant_cd_and_renumbers_steps_in_current_directory(
 
     assert f"cd {tmp_path}" not in report
     assert "  1. ask your coding agent to run `/setup-project`" in report
-    assert "  2. docker compose watch" in report
+    assert "  2. docker compose run --rm backend bash scripts/prestart.sh" in report
+    assert "     docker compose watch" in report
     assert "  3. read AGENTS.md" in report
     assert "  4." not in report
     assert "uvx dev-ready upgrade" not in report
@@ -186,22 +187,16 @@ def test_report_states_that_changing_the_password_after_first_start_does_nothing
     assert "reset" in report
 
 
-def test_report_names_the_password_key_but_never_a_value() -> None:
-    """The property that must survive the next edit to the renderer.
-
-    A secret echoed to a terminal lands in scrollback, in CI logs, and in
-    whatever captured the command's output. Naming the key is enough; together
-    with `test_report_does_not_touch_the_filesystem` this pins the renderer to
-    text it can compose without ever holding a secret.
-    """
+def test_report_names_the_password_key_and_upstream_local_default() -> None:
     answers = Answers(project_name="my-app", target_dir=Path("/does/not/exist/my-app"))
 
     report = render_report(answers, PIN, [Path("CLAUDE.md")], CATALOG)
 
+    assert "changethis" in report
     assert "FIRST_SUPERUSER_PASSWORD=" not in report
-    # The other two generated secrets have no reason to be mentioned at all.
     assert "SECRET_KEY" not in report
     assert "POSTGRES_PASSWORD" not in report
+    assert "http://localhost:8000" in report
 
 
 def test_report_mentions_claude_link_without_agent_targets_section() -> None:

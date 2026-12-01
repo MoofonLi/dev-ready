@@ -332,7 +332,7 @@ def test_setup_project_offers_email_and_error_reporting_as_individual_sections(
     assert "SMTP_SSL=False" in walk
     assert "SMTP_PORT=1025" in walk
     assert "SMTP_TLS=False" in walk
-    assert "Local Compose captures email with Mailcatcher" in walk
+    assert "Local Compose captures email with Mailpit" in walk
     assert "data loss" not in walk.lower()
     assert "{{" not in walk
     assert "}}" not in walk
@@ -595,9 +595,7 @@ def test_superpowers_flow_overlay_generation(tmp_path: Path) -> None:
     assert "## Mounted enhancements" in requesting_review
     assert "## Mounted enhancements" not in receiving_review
 
-    gitignore = content[".gitignore"].decode("utf-8")
-    assert ".superpowers/" in gitignore
-    assert "docs/superpowers/" not in gitignore
+    assert ".gitignore" not in content
     assert "docs/agents/convention.md" not in content
     assert "docs/agents/setup.md" not in content
 
@@ -683,28 +681,6 @@ def test_readme_is_about_the_project_not_the_template(tmp_path: Path) -> None:
     assert "img/" not in readme
 
 
-# The root ignore file at the manifest-pinned upstream commit, in upstream's own
-# order. Restated here so a silent drop is a test failure; scripts/check_ignore_drift.py
-# is what keeps this honest against the real repository.
-_UPSTREAM_IGNORE_ENTRIES = [
-    ".vscode/*",
-    "!.vscode/extensions.json",
-    "node_modules/",
-    "backend/app/frontend/",
-    "/test-results/",
-    "/playwright-report/",
-    "/blob-report/",
-    "/playwright/.cache/",
-]
-
-
-def _ignore_entries(text: str) -> list[str]:
-    """Return the ignore patterns a git implementation would act on."""
-    return [
-        line for line in text.splitlines() if line.strip() and not line.startswith("#")
-    ]
-
-
 def _bare_answers(tmp_path: Path) -> Answers:
     """A selection that takes nothing optional at all."""
     return _answers(
@@ -714,40 +690,14 @@ def _bare_answers(tmp_path: Path) -> Answers:
     )
 
 
-def test_generated_project_ignores_the_env_file_it_was_given_secrets_in(
-    tmp_path: Path,
-) -> None:
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-
-    apply_overlay(_bare_answers(tmp_path), project_dir, CATALOG, PIN)
-
-    entries = _ignore_entries((project_dir / ".gitignore").read_text(encoding="utf-8"))
-    assert ".env" in entries
-    assert ".env*" in entries
-
-
-def test_generated_ignore_file_keeps_upstream_entries_and_adds_only_the_env_lines(
-    tmp_path: Path,
-) -> None:
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-
-    apply_overlay(_bare_answers(tmp_path), project_dir, CATALOG, PIN)
-
-    entries = _ignore_entries((project_dir / ".gitignore").read_text(encoding="utf-8"))
-    assert entries == _UPSTREAM_IGNORE_ENTRIES + [".env", ".env*", ".superpowers/"]
-
-
-def test_generated_ignore_file_is_written_and_omitted_from_v6_stamp(
-    tmp_path: Path,
-) -> None:
+def test_overlay_does_not_overwrite_upstream_gitignore(tmp_path: Path) -> None:
     project_dir = tmp_path / "project"
     project_dir.mkdir()
 
     written = apply_overlay(_bare_answers(tmp_path), project_dir, CATALOG, PIN)
 
-    assert Path(".gitignore") in written
+    assert Path(".gitignore") not in written
+    assert not (project_dir / ".gitignore").exists()
     stamp = json.loads((project_dir / ".dev-ready.json").read_text(encoding="utf-8"))
     assert "inventory" not in stamp
 
@@ -779,19 +729,6 @@ def test_readme_names_the_password_key_but_never_a_value(tmp_path: Path) -> None
     assert "FIRST_SUPERUSER_PASSWORD=" not in readme
     assert "SECRET_KEY" not in readme
     assert "POSTGRES_PASSWORD" not in readme
-
-
-def test_ignore_file_is_written_verbatim_without_template_markers(
-    tmp_path: Path,
-) -> None:
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-
-    apply_overlay(_bare_answers(tmp_path), project_dir, CATALOG, PIN)
-
-    text = (project_dir / ".gitignore").read_text(encoding="utf-8")
-    assert "{{" not in text
-    assert text.endswith("\n")
 
 
 def test_collision_on_existing_readme_raises_overlay_error(tmp_path: Path) -> None:
@@ -1634,15 +1571,16 @@ def test_generated_agents_md_describes_stack_commands_and_standards_source(
         assert fact in agents_md
 
     for command in (
-        "docker compose up -d",
+        "docker compose run --rm backend bash scripts/prestart.sh",
         "docker compose watch",
         "docker compose down",
         "cd backend && uv run fastapi dev app/main.py",
-        "docker compose up -d db mailcatcher",
+        "docker compose up -d db mailpit",
         "bash scripts/prestart.sh",
         "bash scripts/tests-start.sh",
         "cd backend && bash scripts/lint.sh",
         "cd backend && bash scripts/format.sh",
+        "bash scripts/generate-client.sh",
         "bun install",
         "cd frontend && bun run dev",
         "cd frontend && bunx playwright test",

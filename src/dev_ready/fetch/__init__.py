@@ -1,7 +1,7 @@
-"""fetch: generate the upstream base via Copier at the manifest-pinned commit.
+"""fetch: download the pinned upstream tarball without Copier or git.
 
-Only module allowed to make network calls (Copier's git clone happens here).
-Knows nothing about overlay content. See docs/architecture.md (ADR-005).
+Only package module allowed to make network calls. Knows nothing about overlay
+content. See docs/architecture.md and ADR-032.
 """
 
 from dev_ready.fetch.snapshot import fetch_snapshot

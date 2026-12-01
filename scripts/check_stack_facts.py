@@ -62,9 +62,15 @@ STACK_FACTS: dict[str, SourceFact] = {
     "Traefik": _file("compose.yml", "traefik"),
     "live services": _file("compose.yml", "services:"),
     "docker compose watch": _file("compose.override.yml", "watch:"),
-    "db mailcatcher": _file("compose.override.yml", "db:", "mailcatcher:"),
+    "docker compose run --rm backend bash scripts/prestart.sh": _file(
+        "development.md",
+        "docker compose run --rm backend bash scripts/prestart.sh",
+    ),
+    "db mailpit": _file("compose.override.yml", "db:", "mailpit:"),
+    "Mailpit": _file("compose.override.yml", "mailpit:"),
     "scripts/prestart.sh": _file("backend/scripts/prestart.sh", "alembic upgrade head"),
     "scripts/tests-start.sh": _file("backend/scripts/tests-start.sh", "bash scripts/test.sh"),
+    "scripts/generate-client.sh": _file("scripts/generate-client.sh", "generate-client"),
     "scripts/lint.sh": _file(
         "backend/scripts/lint.sh",
         "mypy app",
@@ -101,7 +107,11 @@ STACK_FACTS: dict[str, SourceFact] = {
     "app/main.py": _file("backend/app/main.py"),
     "compose.yml": _file("compose.yml"),
     "compose.override.yml": _file("compose.override.yml"),
+    "http://localhost:8000": _file("compose.override.yml", '"8000:8000"'),
     "fastapi dev app/main.py": _file("backend/app/main.py", "app = fastapi("),
+    "FastAPI Cloud": _file("deployment.md", "FastAPI Cloud"),
+    "deployment.md": _file("deployment.md"),
+    "deployment-docker-compose.md": _file("deployment-docker-compose.md"),
     "bun install": _file("package.json", '"workspaces"'),
     "bun run dev": _file("frontend/package.json", '"dev": "vite"'),
     "fastapi/full-stack-fastapi-template": _file(
@@ -125,7 +135,6 @@ SETUP_PROJECT_FACTS = (
         (
             "creates the superuser on first start",
             "looks it up by email",
-            "startup initializer runs on every start",
         ),
         (
             _file("backend/scripts/prestart.sh", "python app/initial_data.py"),
@@ -137,9 +146,8 @@ SETUP_PROJECT_FACTS = (
                 "is_superuser=True",
             ),
             _file(
-                "compose.yml",
-                "command: bash scripts/prestart.sh",
-                "condition: service_completed_successfully",
+                "development.md",
+                "docker compose run --rm backend bash scripts/prestart.sh",
             ),
         ),
     ),
@@ -177,14 +185,14 @@ SETUP_PROJECT_FACTS = (
     ClaimFact(
         "setup-project local Compose email capture",
         _SETUP_PROJECT_EMAIL,
-        ("Local Compose captures email with Mailcatcher",),
+        ("Local Compose captures email with Mailpit",),
         (
             _file(
                 "compose.override.yml",
-                'SMTP_HOST: "mailcatcher"',
+                'SMTP_HOST: "mailpit"',
                 'SMTP_PORT: "1025"',
                 'SMTP_TLS: "false"',
-                "mailcatcher:",
+                "mailpit:",
             ),
         ),
     ),
@@ -195,8 +203,7 @@ SETUP_PROJECT_FACTS = (
         (
             _file(
                 "compose.yml",
-                "environment: &backend-environment",
-                "environment: *backend-environment",
+                "SMTP_HOST: ${SMTP_HOST}",
             ),
         ),
         (_file("compose.yml", "SMTP_PORT:", "SMTP_TLS:", "SMTP_SSL:", "env_file:"),),
@@ -239,7 +246,7 @@ SETUP_PROJECT_FACTS = (
             ),
             _file(
                 "backend/app/main.py",
-                "if settings.SENTRY_DSN and settings.ENVIRONMENT != \"local\"",
+                'if settings.SENTRY_DSN and settings.FASTAPI_ENV != "development":',
                 "sentry_sdk.init(dsn=str(settings.SENTRY_DSN)",
             ),
             _file(
@@ -255,36 +262,35 @@ SETUP_PROJECT_FACTS = (
         "setup-project deployment boundary",
         _SETUP_PROJECT_SKILL,
         (
-            "Do not ask for the deployment domain, frontend host, CORS origins, "
+            "Do not ask for the deployment domain, frontend host, "
             "environment name, or container image variables",
             "Local defaults come from the backend and Compose configuration",
             "Container image variables are not present in this template's `.env`",
-            "Point deployment work to `deployment.md` instead",
+            "Point deployment work to `deployment.md` or `deployment-docker-compose.md` instead",
         ),
         (
-            _file(".env", "ENVIRONMENT=local"),
+            _file(".env", "FASTAPI_ENV=development"),
             _file(
                 "compose.yml",
-                "BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-}",
                 "traefik.http.routers.backend-http.rule=Host(`${DOMAIN:-localhost}`)",
             ),
             _file(
                 "backend/app/core/config.py",
                 'FRONTEND_HOST: str = "http://localhost:5173"',
-                "ENVIRONMENT: Literal",
-                "BACKEND_CORS_ORIGINS: Annotated",
-                "self.BACKEND_CORS_ORIGINS",
-                "self.FRONTEND_HOST",
+                "FASTAPI_ENV: Literal",
             ),
             _file(
                 "backend/app/main.py",
-                "settings.ENVIRONMENT",
-                "settings.all_cors_origins",
+                "allow_origins=[settings.FRONTEND_HOST]",
             ),
             _file(
                 "deployment.md",
-                "Set the `DOMAIN`",
-                "`BACKEND_CORS_ORIGINS`",
+                "FIRST_SUPERUSER",
+                "SECRET_KEY",
+            ),
+            _file(
+                "deployment-docker-compose.md",
+                "`DOMAIN`",
             ),
         ),
         (_file(".env", "DOCKER_IMAGE_BACKEND=", "DOCKER_IMAGE_FRONTEND="),),
@@ -350,20 +356,23 @@ _SUPERUSER_EMAIL_KEY = "FIRST_SUPERUSER"
 _EMAIL_IN_BACKTICKS = re.compile(r"`([^`\s@]+@[^`\s]+)`")
 
 _FACT_SECTIONS = frozenset({"Stack", "Commands", "Repo layout", "Standards Source"})
-_NON_FACTUAL_CAPITALIZED_TERMS = frozenset({"A", "Never", "The"})
+_NON_FACTUAL_CAPITALIZED_TERMS = frozenset({"A", "First", "Never", "The"})
 _NON_FACTUAL_LOWERCASE_FACTS = frozenset({"hand-edit", "local-dev", "type-check"})
 _NON_FACTUAL_INTRO_FACTS = frozenset(
     {"dev-ready", "full-stack", "github.com", "github.com/moofonli/dev-ready"}
 )
 _NON_FACTUAL_INTRO_WORDS = frozenset(
     {
+        "built",
         "by",
+        "into",
         "is",
         "of",
         "on",
         "project",
         "ready",
         "scaffolded",
+        "served",
         "template",
         "top",
         "together",
@@ -376,27 +385,35 @@ _NON_FACTUAL_LOWERCASE_WORDS = frozenset(
         "adds",
         "an",
         "and",
+        "at",
         "bash",
+        "before",
         "build",
+        "built",
         "change",
         "check",
         "checks",
         "client",
         "cd",
         "database",
+        "deployment",
         "dev",
         "development",
         "down",
         "edit",
+        "first",
         "floor",
         "for",
         "from",
         "full",
+        "generate",
         "generated",
         "generation",
+        "guides",
         "hand",
         "hook",
         "install",
+        "into",
         "layout",
         "live",
         "local",
@@ -419,10 +436,13 @@ _NON_FACTUAL_LOWERCASE_WORDS = frozenset(
         "required",
         "requires",
         "reverse",
+        "rm",
         "root",
         "run",
         "script",
         "serve",
+        "served",
+        "serves",
         "services",
         "stack",
         "start",

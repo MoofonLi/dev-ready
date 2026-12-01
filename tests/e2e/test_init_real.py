@@ -120,25 +120,20 @@ def test_init_into_git_initialised_directory_leaves_git_intact(
     capsys.readouterr()
 
 
-def test_init_applies_project_names_and_fresh_secrets(
+def test_init_applies_project_name_and_preserves_upstream_env_defaults(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    generated_secrets: list[dict[str, str]] = []
-    secret_keys = ("SECRET_KEY", "POSTGRES_PASSWORD", "FIRST_SUPERUSER_PASSWORD")
     for name in ("first-app", "second-app"):
         target = tmp_path / name
         assert main(["init", name, "--yes", "--dir", str(target)]) == 0
         capsys.readouterr()
+        assert (target / ".gitignore").is_file()
         settings = dict(
             line.split("=", 1)
             for line in (target / ".env").read_text(encoding="utf-8").splitlines()
             if line and not line.startswith("#") and "=" in line
         )
         assert settings["PROJECT_NAME"].strip("\"'") == name
-        secrets = {key: settings[key].strip("\"'") for key in secret_keys}
-        assert all(value and value != "changethis" for value in secrets.values())
-        generated_secrets.append(secrets)
-
-    assert all(
-        generated_secrets[0][key] != generated_secrets[1][key] for key in secret_keys
-    )
+        assert settings["FASTAPI_ENV"].strip("\"'") == "development"
+        for key in ("SECRET_KEY", "POSTGRES_PASSWORD", "FIRST_SUPERUSER_PASSWORD"):
+            assert settings[key].strip("\"'") == "changethis"

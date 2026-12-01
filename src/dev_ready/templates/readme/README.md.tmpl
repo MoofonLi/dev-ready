@@ -1,36 +1,38 @@
 # {{project_name}}
 
-{{project_name}} is a full-stack FastAPI project — a FastAPI + SQLModel + PostgreSQL backend and a React + TypeScript + Vite frontend, wired together with Docker Compose. It was scaffolded by [dev-ready](https://github.com/MoofonLi/dev-ready) on top of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template).
+{{project_name}} is a full-stack FastAPI project — a FastAPI + SQLModel + PostgreSQL backend and a React + TypeScript + Vite frontend built into the backend and served by FastAPI at `http://localhost:8000`, wired together with Docker Compose. It was scaffolded by [dev-ready](https://github.com/MoofonLi/dev-ready) on top of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template).
 
 ## Stack
 
 - **Backend**: FastAPI, SQLModel, PostgreSQL, Pydantic — `backend/`
-- **Frontend**: React, TypeScript, Vite — `frontend/`
-- **Infra**: Docker Compose, Traefik reverse proxy — `compose.yml`
+- **Frontend**: React, TypeScript, Vite (built into `backend/app/frontend` and served at `http://localhost:8000`) — `frontend/`
+- **Infra**: Docker Compose, Traefik, Mailpit (`http://localhost:8025` locally) — `compose.yml`
 
 ## Commands
 
-- `docker compose up -d` — start the full stack (backend, frontend, database, proxy)
-- `docker compose watch` — start with live reload for local development
+- First start: `docker compose run --rm backend bash scripts/prestart.sh`, then `docker compose watch` (or `docker compose up -d`)
 - `docker compose down` — stop the stack
 - Backend only: `cd backend && uv run fastapi dev app/main.py`
-- Frontend only: `cd frontend && npm install && npm run dev`
-- Backend tests: `cd backend && bash scripts/test.sh`
+- Frontend dev server: `bun install` at root, then `cd frontend && bun run dev`
+- Backend tests: `bash scripts/test.sh` (or `cd backend && bash scripts/test.sh`)
 
 ## First login
 
-The backend creates one superuser the first time it starts.
+The backend creates one superuser on first start via `prestart.sh`.
 
 - **Email**: `admin@example.com`
-- **Password**: generated for this project — it is the `FIRST_SUPERUSER_PASSWORD` value in `.env`.
+- **Password**: `changethis` (the `FIRST_SUPERUSER_PASSWORD` value in `.env`)
 
-`.env` also holds this project's database password and application signing key, and it is ignored by git so those never enter your history. Keep it that way.
+`.env` is tracked by git and holds local-development defaults only (`FASTAPI_ENV=development`); upstream's backend config refuses `changethis` placeholders outside development. Local email is captured by Mailpit at `http://localhost:8025`.
 
-The superuser is looked up by email and created only when no user has that address, so **editing `FIRST_SUPERUSER_PASSWORD` after the first start changes nothing** — the row already exists and the create is skipped. To pick your own password, edit it before the first `docker compose up`, or reset the database afterwards with `docker compose down -v`.
+The superuser is looked up by email and created only when no user has that address, so **editing `FIRST_SUPERUSER_PASSWORD` after the first start changes nothing** — the row already exists and the create is skipped. To pick your own password, edit it before the first `prestart.sh`, or reset the database afterwards with `docker compose down -v`.
 
 ## Documentation
 
-- Per-service setup lives in `backend/README.md` and `frontend/README.md`.
+- `development.md` — local development workflow with Docker Compose, Vite, and Mailpit.
+- `deployment.md` — deploying to FastAPI Cloud (environment variables and secrets).
+- `deployment-docker-compose.md` — deploying to your own server with Docker Compose and Traefik.
+- `backend/README.md` and `frontend/README.md` — per-service details.
 - `AGENTS.md` — canonical guidance for AI agents working in this repo (added by dev-ready).
 
 ## Credits

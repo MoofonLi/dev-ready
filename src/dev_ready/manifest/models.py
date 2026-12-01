@@ -24,15 +24,11 @@ _UNSET = object()
 class UpstreamPin:
     """One pinned upstream source (repo at an exact commit).
 
-    `exclude` lists source paths Copier must skip for this pin, on top of the
-    template's own `_exclude` (Copier merges both). Needed for entries that
-    are broken by design at clone time — e.g. the FastAPI template ships
-    symlinks into `.venv/` that dangle until the user creates the venv, and
-    Copier follows symlinks by default. The list lives next to the pin so a
-    weekly bump PR that hits new dangling entries fails CI loudly and gets
-    fixed here, in one reviewed place (ADR-002/ADR-005).
+    `exclude` lists source paths filtered out prior to `tarfile` extraction
+    with `filter="data"` — notably dangling symlinks into `.venv/` that
+    `filter="data"` rejects as escaping destination (ADR-002, ADR-032).
 
-    `prune` = paths that generate fine but do not belong in a user project
+    `prune` = paths that extract cleanly but do not belong in a user project
     (curated, reviewed at bump time), vs `exclude` = broken-by-design paths (ADR-006).
     """
 

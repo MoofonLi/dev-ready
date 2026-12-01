@@ -56,12 +56,6 @@ jobs:
       - name: Run NOTICES sync check
         run: |
           python3 scripts/check_notices_sync.py
-      # FR-38: dev-ready owns the generated project's root ignore file, and
-      # prune keeps upstream's out of the generated tree entirely — so an
-      # upstream change to it can only be noticed against the pinned commit.
-      - name: Run root ignore file drift check
-        run: |
-          python3 scripts/check_ignore_drift.py
 
   # FR-5 lives here, not on the user's machine (docs/architecture.md,
   # Deployment Architecture): generate a real project against the
@@ -79,7 +73,7 @@ jobs:
         run: uv sync --dev
       - name: Generate demo project
         id: generate
-        run: uv run dev-ready init demo-app --yes
+        run: uv run dev-ready init demo-app
 
       - name: Check generated stack facts
         run: python3 scripts/check_stack_facts.py demo-app
@@ -87,6 +81,10 @@ jobs:
       - name: Build containers
         working-directory: demo-app
         run: docker compose build
+
+      - name: Prepare database and initial data
+        working-directory: demo-app
+        run: docker compose run --rm backend bash scripts/prestart.sh
 
       - name: Start containers
         working-directory: demo-app

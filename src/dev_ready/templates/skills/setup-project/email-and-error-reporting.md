@@ -62,10 +62,10 @@ SMTP_TLS: ${SMTP_TLS:-true}
 SMTP_SSL: ${SMTP_SSL:-false}
 ```
 
-Local Compose captures email with Mailcatcher: `compose.override.yml`
+Local Compose captures email with Mailpit: `compose.override.yml`
 overrides the SMTP host, port, and TLS settings. Changing `.env` alone does
 not switch that local Compose service to an external provider. Deployment
-configuration belongs in `deployment.md`.
+configuration belongs in `deployment.md` and `deployment-docker-compose.md`.
 
 Email and error-reporting changes take effect after an application restart.
 Recreate Compose services when changing their environment.

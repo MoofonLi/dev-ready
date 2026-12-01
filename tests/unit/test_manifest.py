@@ -714,42 +714,48 @@ def test_path_list_accepts_single_leading_slash_root_anchor(field: str) -> None:
 def test_bundled_manifest_is_valid() -> None:
     manifest = load_default_manifest()
     assert "base_template" in manifest.upstream
-    # The pinned FastAPI template ships dangling .venv symlinks that Copier
-    # would otherwise follow and crash on (see UpstreamPin.exclude docstring).
-    assert manifest.upstream["base_template"].exclude != ()
-    assert manifest.upstream["base_template"].prune != ()
-    assert ".github/workflows/test-backend.yml" not in manifest.upstream["base_template"].prune
+    pin = manifest.upstream["base_template"]
+    assert pin.commit == "77e550a73bb49dd2967622c5ed11bf7a49603c93"
+    assert pin.exclude != ()
+    assert pin.prune != ()
+    assert ".github/workflows/test-backend.yml" not in pin.prune
 
 
 @pytest.mark.parametrize(
     "workflow",
-    [".github/workflows/deploy-production.yml", ".github/workflows/deploy-staging.yml"],
+    [".github/workflows/deploy.yml", ".github/workflows/deploy-docker-compose.yml"],
 )
 def test_deployment_workflows_are_not_pruned(workflow: str) -> None:
-    """FR-38: upstream wrote both for downstream users, and `deployment.md` teaches them."""
+    """Upstream wrote both deployment workflows for downstream users."""
     pin = load_default_manifest().upstream["base_template"]
     assert workflow not in pin.prune
     assert workflow not in pin.exclude
 
 
-def test_root_ignore_file_is_pruned_and_root_anchored() -> None:
-    """FR-38: dev-ready replaces the root ignore file; `backend/` and `frontend/` keep theirs."""
+def test_root_ignore_file_is_not_pruned() -> None:
+    """Upstream owns the root .gitignore and tracks .env by design."""
     pin = load_default_manifest().upstream["base_template"]
-    assert "/.gitignore" in pin.prune
+    assert "/.gitignore" not in pin.prune
     assert ".gitignore" not in pin.prune
 
 
 def test_repository_maintenance_workflows_stay_pruned() -> None:
     pin = load_default_manifest().upstream["base_template"]
     assert {
-        ".github/workflows/issue-manager.yml",
-        ".github/workflows/labeler.yml",
         ".github/workflows/add-to-project.yml",
-        ".github/workflows/latest-changes.yml",
-        ".github/workflows/smokeshow.yml",
+        ".github/workflows/bump-pre-commit-hooks.yml",
+        ".github/workflows/create-draft-release.yml",
         ".github/workflows/detect-conflicts.yml",
-        ".github/workflows/zizmor.yml",
         ".github/workflows/guard-dependencies.yml",
+        ".github/workflows/issue-manager.yml",
+        ".github/workflows/prepare-release.yml",
+        ".github/workflows/smokeshow.yml",
+        ".github/workflows/zizmor.yml",
+        ".github/latest-changes.yml",
+        ".github/pr-submit.yml",
+        "scripts/add_latest_release_date.py",
+        "scripts/prepare_release.py",
+        "hooks/**",
     } <= set(pin.prune)
 
 

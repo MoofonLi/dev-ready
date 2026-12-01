@@ -73,9 +73,29 @@ def _isolated_tempdir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return temp_root
 
 
-def _fake_fetch_ok(
-    pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
-) -> Path:
+_SAMPLE_UPSTREAM_ENV = """\
+# Enable development behavior for commands that import the app directly
+FASTAPI_ENV=development
+
+PROJECT_NAME="Full Stack FastAPI Project"
+
+SECRET_KEY=changethis
+FIRST_SUPERUSER=admin@example.com
+FIRST_SUPERUSER_PASSWORD=changethis
+
+# Emails
+SMTP_HOST=localhost
+EMAILS_FROM_EMAIL=info@example.com
+SMTP_TLS=False
+SMTP_PORT=1025
+
+# Postgres
+POSTGRES_PASSWORD=changethis
+DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@localhost:5432/app
+"""
+
+
+def _fake_fetch_ok(pin: UpstreamPin, dest: Path) -> Path:
     dest.mkdir(parents=True)
     (dest / "backend").mkdir()
     (dest / "backend" / "main.py").write_text("print('hi')", encoding="utf-8")
@@ -86,6 +106,8 @@ def _fake_fetch_ok(
         path = dest / rel_path
         if rel_path in _VERIFY_DIRECTORY_ENTRIES:
             path.mkdir(exist_ok=True)
+        elif rel_path == ".env":
+            path.write_text(_SAMPLE_UPSTREAM_ENV, encoding="utf-8")
         elif not path.exists():
             path.write_text("stub", encoding="utf-8")
     return dest
@@ -170,139 +192,80 @@ def test_superpowers_generation_preserves_declared_executable_modes_only(
         )
 
 
-# Upstream's own `.env` at the manifest-pinned commit, reduced to the lines this
-# ticket reasons about. The Copier `_tasks` substitute the generated secrets, so
-# the fake below does the same thing at the same moment.
-_UPSTREAM_ENV = """\
-# Domain
-DOMAIN=localhost
-# To test the local Traefik config
-# DOMAIN=localhost.tiangolo.com
+def _fetch_writing_env(env_body: str):
+    """Return a fetch fake that writes a specific `.env` body."""
 
-BACKEND_CORS_ORIGINS="http://localhost,https://localhost,http://localhost.tiangolo.com"
-SECRET_KEY={secret_key}
-FIRST_SUPERUSER=admin@example.com
-FIRST_SUPERUSER_PASSWORD={first_superuser_password}
-POSTGRES_PASSWORD={postgres_password}
-POSTGRES_DB=app
-"""
-
-
-def _fetch_writing_env(env_body: str, seen: dict[str, str]):
-    """Return a fetch fake that also writes the `.env` Copier's tasks would."""
-
-    def _fetch(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
-    ) -> Path:
-        _fake_fetch_ok(pin, dest, template_data)
-        seen.update(template_data or {})
-        (dest / ".env").write_text(env_body.format_map(seen), encoding="utf-8")
+    def _fetch(pin: UpstreamPin, dest: Path) -> Path:
+        _fake_fetch_ok(pin, dest)
+        (dest / ".env").write_text(env_body, encoding="utf-8")
         return dest
 
     return _fetch
 
 
-def _cors_value(env_text: str) -> str:
-    for line in env_text.splitlines():
-        if line.startswith("BACKEND_CORS_ORIGINS="):
-            return line.partition("=")[2].strip('"')
-    raise AssertionError("generated .env has no BACKEND_CORS_ORIGINS line")
-
-
-def test_generated_cors_allowlist_drops_the_third_party_hostname(
+def test_generate_rewrites_project_name_preserving_all_other_env_lines_byte_for_byte(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    seen: dict[str, str] = {}
     monkeypatch.setattr(
-        generate_module, "fetch_snapshot", _fetch_writing_env(_UPSTREAM_ENV, seen)
+        generate_module, "fetch_snapshot", _fetch_writing_env(_SAMPLE_UPSTREAM_ENV)
     )
     target_dir = tmp_path / "my-app"
 
-    generate(_answers(target_dir), PIN, CATALOG)
+    generate(_answers(target_dir, project_name="My_Cool-App"), PIN, CATALOG)
 
-    env_text = (target_dir / ".env").read_text(encoding="utf-8")
-    assert _cors_value(env_text) == "http://localhost,https://localhost"
+    generated = (target_dir / ".env").read_text(encoding="utf-8")
+    expected = _SAMPLE_UPSTREAM_ENV.replace(
+        'PROJECT_NAME="Full Stack FastAPI Project"',
+        'PROJECT_NAME="My_Cool-App"',
+    )
+    assert generated == expected
 
 
-def test_generated_cors_correction_leaves_the_secrets_and_the_rest_alone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_generate_fails_with_verification_error_when_project_name_line_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
-    seen: dict[str, str] = {}
+    env_without_project_name = "\n".join(
+        line
+        for line in _SAMPLE_UPSTREAM_ENV.splitlines(keepends=True)
+        if not line.startswith("PROJECT_NAME=")
+    )
     monkeypatch.setattr(
-        generate_module, "fetch_snapshot", _fetch_writing_env(_UPSTREAM_ENV, seen)
+        generate_module,
+        "fetch_snapshot",
+        _fetch_writing_env(env_without_project_name),
     )
     target_dir = tmp_path / "my-app"
 
-    generate(_answers(target_dir), PIN, CATALOG)
+    with pytest.raises(VerificationError, match="PROJECT_NAME="):
+        generate(_answers(target_dir), PIN, CATALOG)
 
-    env_text = (target_dir / ".env").read_text(encoding="utf-8")
-    assert f"SECRET_KEY={seen['secret_key']}" in env_text
-    assert f"POSTGRES_PASSWORD={seen['postgres_password']}" in env_text
-    assert f"FIRST_SUPERUSER_PASSWORD={seen['first_superuser_password']}" in env_text
-    # Only the one key's value changes; every other line is byte-identical,
-    # including the commented DOMAIN line naming the same hostname.
-    original = _UPSTREAM_ENV.format_map(seen).splitlines()
-    generated = env_text.splitlines()
-    assert [
-        line for line in original if not line.startswith("BACKEND_CORS_ORIGINS=")
-    ] == [line for line in generated if not line.startswith("BACKEND_CORS_ORIGINS=")]
-    assert "# DOMAIN=localhost.tiangolo.com" in generated
+    assert not target_dir.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
 
 
-@pytest.mark.parametrize(
-    "env_body",
-    [
-        pytest.param(
-            _UPSTREAM_ENV.replace(
-                'BACKEND_CORS_ORIGINS="http://localhost,https://localhost,'
-                'http://localhost.tiangolo.com"\n',
-                "",
-            ),
-            id="key-absent",
-        ),
-        pytest.param(
-            _UPSTREAM_ENV.replace(",http://localhost.tiangolo.com", ""),
-            id="hostname-already-absent",
-        ),
-        pytest.param("", id="empty-env"),
-    ],
-)
-def test_generation_succeeds_when_there_is_nothing_to_correct(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, env_body: str
+def test_generate_fails_with_verification_error_when_env_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
-    """An upstream default that changed shape is the bump job's problem, not the user's."""
-    seen: dict[str, str] = {}
-    monkeypatch.setattr(
-        generate_module, "fetch_snapshot", _fetch_writing_env(env_body, seen)
-    )
+    def _fetch_no_env(pin: UpstreamPin, dest: Path) -> Path:
+        _fake_fetch_ok(pin, dest)
+        (dest / ".env").unlink()
+        return dest
+
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fetch_no_env)
     target_dir = tmp_path / "my-app"
 
-    generate(_answers(target_dir), PIN, CATALOG)
+    with pytest.raises(VerificationError, match=r"\.env"):
+        generate(_answers(target_dir), PIN, CATALOG)
 
-    assert (target_dir / ".env").read_text(encoding="utf-8") == env_body.format_map(seen)
-
-
-def test_an_env_file_without_the_key_passes_through_untouched(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """`.env` is a required upstream path, so the reachable no-op is a file with no key."""
-    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
-    target_dir = tmp_path / "my-app"
-
-    generate(_answers(target_dir), PIN, CATALOG)
-
-    assert (target_dir / ".env").read_text(encoding="utf-8") == "stub"
-    assert (target_dir / "AGENTS.md").is_file()
+    assert not target_dir.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
 
 
-def test_the_cors_correction_happens_inside_staging(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_project_name_rewrite_happens_inside_staging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
     """A later failure must still leave no partial target behind."""
-    seen: dict[str, str] = {}
-    monkeypatch.setattr(
-        generate_module, "fetch_snapshot", _fetch_writing_env(_UPSTREAM_ENV, seen)
-    )
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
 
     def _failing_verify(*args: object, **kwargs: object) -> None:
         raise VerificationError("boom")
@@ -310,10 +273,11 @@ def test_the_cors_correction_happens_inside_staging(
     monkeypatch.setattr(generate_module, "verify_project", _failing_verify)
     target_dir = tmp_path / "my-app"
 
-    with pytest.raises(VerificationError):
+    with pytest.raises(VerificationError, match="boom"):
         generate(_answers(target_dir), PIN, CATALOG)
 
     assert not target_dir.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
 
 
 def test_generate_emits_typed_stage_events_in_pipeline_order(
@@ -349,7 +313,7 @@ def test_generate_emits_one_failed_terminal_event_for_the_active_stage(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def _failing_fetch(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
         raise FetchError("simulated network failure")
 
@@ -400,7 +364,7 @@ def test_progress_observer_failure_cannot_replace_generation_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def _failing_fetch(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
         raise FetchError("underlying failure")
 
@@ -509,10 +473,10 @@ def test_generation_staging_is_adjacent_to_target(
     staging_roots: list[Path] = []
 
     def _capture_fetch(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
         staging_roots.append(dest.parent)
-        return _fake_fetch_ok(pin, dest, template_data)
+        return _fake_fetch_ok(pin, dest)
 
     monkeypatch.setattr(generate_module, "fetch_snapshot", _capture_fetch)
 
@@ -639,9 +603,9 @@ def test_finalize_catches_an_upstream_collision_the_preflight_cannot_predict(
     (target_dir / ".github").mkdir(parents=True)
 
     def _fetch_with_unknown_top_level(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
-        _fake_fetch_ok(pin, dest, template_data)
+        _fake_fetch_ok(pin, dest)
         (dest / ".github").mkdir()
         (dest / ".github" / "workflow.yml").write_text("name: CI\n", encoding="utf-8")
         return dest
@@ -661,7 +625,7 @@ def test_finalize_rejects_all_top_level_collisions_without_moving_anything(
     calls: list[Path] = []
 
     def _spy_fetch(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
         calls.append(dest)
         return _fake_fetch_ok(pin, dest)
@@ -868,7 +832,7 @@ def test_fetch_failure_leaves_target_untouched_and_no_leaked_temp_dirs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
     def _failing_fetch(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
         raise FetchError("simulated network failure")
 
@@ -886,9 +850,9 @@ def test_overlay_failure_leaves_target_untouched_and_no_leaked_temp_dirs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
     def _fetch_with_preexisting_claude_md(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
-        dest.mkdir(parents=True)
+        _fake_fetch_ok(pin, dest)
         # upstream already ships a CLAUDE.md -> overlay must collide and fail
         (dest / "CLAUDE.md").write_text("not ours", encoding="utf-8")
         return dest
@@ -924,7 +888,7 @@ def test_verification_failure_leaves_target_untouched_and_no_leaked_temp_dirs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
     def _fetch_missing_frontend(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
         # Upstream restructured and no longer ships a frontend/ directory ->
         # verify_project must catch it before anything reaches target_dir.
@@ -950,7 +914,7 @@ def test_verify_runs_after_overlay_and_before_move(
     answers = _answers(target_dir)
 
     def _spy_fetch(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
+        pin: UpstreamPin, dest: Path
     ) -> Path:
         call_order.append("fetch")
         return _fake_fetch_ok(pin, dest)
@@ -976,24 +940,18 @@ def test_verify_runs_after_overlay_and_before_move(
     assert target_dir.exists()
 
 
-def test_fetch_receives_template_data_with_generated_secrets(
+def test_fetch_receives_pin_and_dest_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    received: dict[str, str] = {}
+    received: list[tuple[UpstreamPin, Path]] = []
 
-    def _spy_fetch(
-        pin: UpstreamPin, dest: Path, template_data: dict[str, str] | None = None
-    ) -> Path:
-        received.update(template_data or {})
+    def _spy_fetch(pin: UpstreamPin, dest: Path) -> Path:
+        received.append((pin, dest))
         return _fake_fetch_ok(pin, dest)
 
     monkeypatch.setattr(generate_module, "fetch_snapshot", _spy_fetch)
 
     generate(_answers(tmp_path / "my-app", project_name="My_Cool-App"), PIN, CATALOG)
 
-    assert received["project_name"] == "My_Cool-App"
-    assert received["stack_name"] == "my-cool-app"
-    # Secrets must be generated per-project, never the upstream placeholder.
-    for key in ("secret_key", "postgres_password", "first_superuser_password"):
-        assert received[key] != "changethis"
-        assert len(received[key]) >= 16
+    assert len(received) == 1
+    assert received[0][0] == PIN
