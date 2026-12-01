@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -19,18 +18,6 @@ class CatalogEffectError(Exception):
 class _EffectItem(Protocol):
     id: str
     effect: CatalogEffect | None
-
-
-class _Selection(Protocol):
-    def items(self, name: str) -> frozenset[str]: ...
-
-
-@dataclass(frozen=True)
-class SharedTargets:
-    """All shared targets and the subset owned by the current selection."""
-
-    all: frozenset[str]
-    selected: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -172,24 +159,6 @@ class _NpmDevDependencyEffect(CatalogEffect):
             and isinstance(scripts, dict)
             and all(scripts.get(name) == command for name, command in self.scripts)
         )
-
-
-def classify_shared_targets(
-    catalog: Mapping[str, Iterable[_EffectItem]],
-    selection: _Selection,
-) -> SharedTargets:
-    """Classify effect-owned shared targets for lifecycle planning."""
-    all_targets: set[str] = set()
-    selected_targets: set[str] = set()
-    for name, items in catalog.items():
-        selected = selection.items(name) if name in {"skills", "mcp"} else frozenset()
-        for item in items:
-            if item.effect is None:
-                continue
-            all_targets.add(item.effect.target)
-            if item.id in selected:
-                selected_targets.add(item.effect.target)
-    return SharedTargets(frozenset(all_targets), frozenset(selected_targets))
 
 
 def parse_catalog_effect(

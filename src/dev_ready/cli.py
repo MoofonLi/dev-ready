@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import TextIO
 
 from dev_ready import __version__
-from dev_ready.check import check_project
 from dev_ready.errors import AbortedError, DevReadyError, InvalidArgumentsError
 from dev_ready.generate import (
     CleanupWarningEvent,
@@ -33,7 +32,6 @@ from dev_ready.prompts import (
     selection_from_flags,
 )
 from dev_ready.report import render_report
-from dev_ready.upgrade import upgrade_project
 
 _STAGE_POSITION = {
     GenerationStage.FETCH: 1,
@@ -210,35 +208,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Agent Target selection: comma-separated ids, or 'all' / 'none'.",
     )
-    check_parser = subparsers.add_parser(
-        "check", help="Inspect an existing project for structural or pin drift"
-    )
-    check_parser.add_argument(
-        "target_dir",
-        nargs="?",
-        type=Path,
-        default=Path("."),
-        help="Target project directory to check (default: .)",
-    )
-    check_parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output report in JSON format",
-    )
-
-    upgrade_parser = subparsers.add_parser(
-        "upgrade", help="Re-apply managed overlay files without touching application code"
-    )
-    upgrade_parser.add_argument(
-        "target_dir",
-        nargs="?",
-        type=Path,
-        default=Path("."),
-        help="Target project directory to upgrade (default: .)",
-    )
-    upgrade_parser.add_argument(
-        "--dry-run", action="store_true", help="Report planned changes without writing files"
-    )
     return parser
 
 
@@ -354,24 +323,20 @@ def _run_init(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_check(args: argparse.Namespace) -> int:
-    target_dir = args.target_dir if args.target_dir is not None else Path(".")
-    report = check_project(target_dir, json_output=args.json)
-    print(report, end="")
-    return 0
-
-
-def _run_upgrade(args: argparse.Namespace) -> int:
-    report = upgrade_project(args.target_dir, dry_run=args.dry_run)
-    print(report, end="")
-    return 0
-
-
 def _category_items_from_args(args: argparse.Namespace) -> dict[str, str | None]:
     return {
         category: getattr(args, category.replace("-", "_"))
         for category in _CATEGORY_FLAGS
     }
+
+
+def _reject_removed_commands(argv: list[str]) -> None:
+    if argv and argv[0] in {"check", "upgrade"}:
+        cmd = argv[0]
+        raise InvalidArgumentsError(
+            f"'{cmd}' was removed in dev-ready 1.0; reinstall the skill with: "
+            "npx skills add MoofonLi/dev-ready --skill dev-ready"
+        )
 
 
 def _reject_removed_selection_flags(argv: list[str]) -> None:
@@ -388,6 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     resolved_argv = sys.argv[1:] if argv is None else argv
     try:
+        _reject_removed_commands(resolved_argv)
         _reject_removed_selection_flags(resolved_argv)
         args = parser.parse_args(resolved_argv)
         if args.command is None:
@@ -395,10 +361,6 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "init":
             return _run_init(args)
-        if args.command == "check":
-            return _run_check(args)
-        if args.command == "upgrade":
-            return _run_upgrade(args)
         raise InvalidArgumentsError(f"unknown command: {args.command}")
     except AbortedError:
         print("aborted: nothing was written", file=sys.stderr)

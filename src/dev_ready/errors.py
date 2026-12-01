@@ -52,33 +52,3 @@ class VerificationError(DevReadyError):
 
     exit_code = 5
 
-
-class StampMissingError(DevReadyError):
-    """The target directory is missing a .dev-ready.json stamp file."""
-
-    exit_code = 6
-
-
-class StampInvalidError(DevReadyError):
-    """The .dev-ready.json stamp is unparseable or has an invalid schema/version."""
-
-    exit_code = 6
-
-
-class DriftError(DevReadyError):
-    """The project state has drifted from the running CLI manifest or required paths."""
-
-    exit_code = 7
-
-
-class UpgradeNotSupportedError(DevReadyError):
-    """The project's stamp predates the upgrade inventory."""
-
-    exit_code = 8
-
-
-class UpgradeError(DevReadyError):
-    """An upgrade failed after changes began and was rolled back."""
-
-    exit_code = 9
-

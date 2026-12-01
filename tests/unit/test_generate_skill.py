@@ -504,17 +504,11 @@ def test_distribution_skill_is_not_a_catalog_or_generated_overlay_asset(tmp_path
         render_stamp(
             answers,
             MANIFEST.upstream["base_template"],
-            CATALOG,
-            MANIFEST.vendored,
-            ((path, "0" * 64) for path in content),
         )
     )
-    assert all("skills/dev-ready" not in entry["path"] for entry in stamp["inventory"])
-    assert "dev-ready" not in {
-        item["id"]
-        for component in ("skills", "mcp")
-        for item in stamp["components"][component]["items"]
-    }
+    assert stamp["stamp_version"] == 6
+    assert "dev-ready" not in stamp["with"]
+    assert stamp["flow"] == "mattpocock"
 
 
 def test_skills_directory_ships_only_the_distributed_skill() -> None:

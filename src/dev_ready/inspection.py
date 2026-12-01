@@ -45,11 +45,10 @@ _CORE_OVERLAY_FILES = ("AGENTS.md", "README.md")
 
 @dataclass(frozen=True)
 class ProjectExpectation:
-    """Structural state expected by one lifecycle policy."""
+    """Structural state expected for a generated project."""
 
     selection: ProjectSelection
     exact_catalog_selection: bool
-    require_lifecycle_overlay: bool
     forbid_template_repository_paths: bool
 
     @classmethod
@@ -57,17 +56,7 @@ class ProjectExpectation:
         return cls(
             selection=selection,
             exact_catalog_selection=True,
-            require_lifecycle_overlay=False,
             forbid_template_repository_paths=True,
-        )
-
-    @classmethod
-    def lifecycle(cls, selection: ProjectSelection) -> ProjectExpectation:
-        return cls(
-            selection=selection,
-            exact_catalog_selection=False,
-            require_lifecycle_overlay=True,
-            forbid_template_repository_paths=False,
         )
 
 

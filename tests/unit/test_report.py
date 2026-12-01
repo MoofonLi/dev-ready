@@ -43,10 +43,8 @@ def test_report_summarises_written_paths_with_a_count_and_breakdown() -> None:
     assert "Agent Target artifacts: 1" in normalized_report
     for path in written:
         assert str(path) not in report
-    assert '"inventory" entries in .dev-ready.json' in report
-    # FR-44 as amended 2026-08-14: the report points at the stamp's inventory,
-    # not at `dev-ready check`, which renders a drift verdict and never the paths.
     assert "dev-ready check" not in report
+    assert "inventory" not in report
 
 
 def test_report_contains_runnable_next_steps() -> None:
@@ -75,8 +73,8 @@ def test_report_omits_redundant_cd_and_renumbers_steps_in_current_directory(
     assert "  1. ask your coding agent to run `/setup-project`" in report
     assert "  2. docker compose watch" in report
     assert "  3. read AGENTS.md" in report
-    assert "  4. after cloning" in report
-    assert "  5." not in report
+    assert "  4." not in report
+    assert "uvx dev-ready upgrade" not in report
 
 
 def test_report_colour_is_decoration_and_preserves_a_bracketed_destination() -> None:

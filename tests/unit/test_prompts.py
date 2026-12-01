@@ -464,8 +464,8 @@ def test_all_enter_interview_and_accept_defaults_render_identical_stamps(
     )
 
     assert prompted.selection == defaults.selection
-    assert render_stamp(prompted, PIN, CATALOG) == render_stamp(
-        defaults, PIN, CATALOG
+    assert render_stamp(prompted, PIN) == render_stamp(
+        defaults, PIN
     )
 
 

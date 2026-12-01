@@ -13,12 +13,10 @@ from dev_ready import __version__
 from dev_ready.cli import ProgressRenderer, build_answers, build_parser, main
 from dev_ready.errors import (
     AbortedError,
-    DriftError,
     FetchError,
     InvalidArgumentsError,
     OverlayError,
     TargetDirectoryError,
-    UpgradeError,
     VerificationError,
 )
 from dev_ready.generate import (
@@ -753,33 +751,25 @@ def test_init_rejects_standard_compliant_agent_target_id(
     assert "needs no Agent Target" in error
 
 
-def test_upgrade_parser_accepts_path_and_dry_run() -> None:
-    args = build_parser().parse_args(["upgrade", "project", "--dry-run"])
-    assert args.command == "upgrade"
-    assert args.target_dir == Path("project")
-    assert args.dry_run is True
-
-
-def test_upgrade_success_and_dry_run_are_wiring_only(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "removed_command",
+    [
+        ["check"],
+        ["check", "."],
+        ["check", "--json"],
+        ["upgrade"],
+        ["upgrade", "--dry-run"],
+    ],
+)
+def test_removed_lifecycle_commands_exit_2_with_reinstall_guidance(
+    removed_command: list[str],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    captured: dict[str, object] = {}
-
-    def fake_upgrade(target: Path, dry_run: bool = False) -> str:
-        captured["target"] = target
-        captured["dry_run"] = dry_run
-        return "upgrade report\n"
-
-    monkeypatch.setattr(cli_module, "upgrade_project", fake_upgrade)
-    target = tmp_path / "project"
-    assert main(["upgrade", str(target), "--dry-run"]) == 0
-    assert captured == {"target": target, "dry_run": True}
-    assert capsys.readouterr().out == "upgrade report\n"
-
-
-def test_upgrade_missing_stamp_exits_6(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["upgrade", str(tmp_path)]) == 6
-    assert "missing .dev-ready.json" in capsys.readouterr().err
+    assert main(removed_command) == 2
+    error = capsys.readouterr().err
+    assert removed_command[0] in error
+    assert "removed in dev-ready 1.0" in error
+    assert "npx skills add MoofonLi/dev-ready --skill dev-ready" in error
 
 
 @pytest.mark.parametrize(
@@ -803,25 +793,6 @@ def test_upgrade_missing_stamp_exits_6(tmp_path: Path, capsys: pytest.CaptureFix
                 "location on a filesystem that supports directory links."
             ),
             5,
-        ),
-        (
-            ["check", "."],
-            "check_project",
-            DriftError(
-                "[invalid agent target artifact] agent target 'claude' artifact "
-                "'.claude/skills/implement' must be a Skill Link"
-            ),
-            7,
-        ),
-        (
-            ["upgrade", "."],
-            "upgrade_project",
-            UpgradeError(
-                "failed to create Skill Link at .dev-ready-link-probe: "
-                "[Errno 1] Operation not permitted. Choose a different destination "
-                "location on a filesystem that supports directory links."
-            ),
-            9,
         ),
     ],
 )

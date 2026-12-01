@@ -443,7 +443,6 @@ def test_project_selection_does_not_parse_flags() -> None:
 def test_non_terminal_modules_do_not_import_prompts() -> None:
     src = Path(__file__).resolve().parents[2] / "src" / "dev_ready"
     for rel in (
-        "recorded.py",
         "inspection.py",
         "overlay/rendering.py",
         "overlay/__init__.py",

@@ -77,13 +77,6 @@ def _render_next_steps(answers: Answers) -> ScreenBlock:
             ("read AGENTS.md for the full picture",),
         )
     )
-    if answers.agent_targets:
-        actions.append(
-            (
-                "after cloning, run `uvx dev-ready upgrade` to recreate "
-                "machine-local skill links",
-            )
-        )
     steps: list[ScreenLine] = []
     for number, action in enumerate(actions, start=1):
         steps.append(ScreenLine(f"  {number}. {action[0]}", wrap=False))
@@ -108,16 +101,11 @@ def _render_overlay_summary(written: list[Path]) -> ScreenBlock:
         else:
             counts["Agent Target artifacts"] += 1
     breakdown = "; ".join(f"{label}: {count}" for label, count in counts.items())
-    # FR-44 as amended 2026-08-14. The stamp's `inventory` is the authoritative
-    # managed-file list, so the report names it. `dev-ready check` is a drift
-    # verdict, not an inventory query: it does not print the paths, and it exits
-    # 7 on drift. Naming it here would promise output that command never gives.
     return ScreenBlock(
         heading="Overlay Summary:",
         lines=(
             ScreenLine(f"  overlay files written: {len(written)}"),
             ScreenLine(f"  breakdown: {breakdown}"),
-            ScreenLine('  full managed-file list: the "inventory" entries in .dev-ready.json'),
         ),
     )
 

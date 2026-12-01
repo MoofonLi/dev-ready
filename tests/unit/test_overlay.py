@@ -1,7 +1,6 @@
 """Unit tests for dev_ready.overlay (no network, filesystem confined to tmp_path)."""
 
 from pathlib import Path
-import hashlib
 import re
 from dataclasses import replace
 
@@ -16,7 +15,6 @@ from dev_ready.manifest import AgentTarget, ComponentCatalog, UpstreamPin, load_
 from dev_ready.overlay import (
     apply_overlay as _apply_overlay,
     build_overlay_content,
-    generated_anchor_names,
     render_ignore_anchor,
     render_stamp,
 )
@@ -327,23 +325,20 @@ def test_every_selection_writes_setup_project_canonical_skill(
     assert ".agents/skills/setup-project/SKILL.md" in content
 
 
-def test_apply_overlay_stamp_inventory_hashes_rendered_non_inject_files(tmp_path: Path) -> None:
+def test_apply_overlay_writes_v6_stamp_without_inventory(tmp_path: Path) -> None:
     project_dir = tmp_path / "project"
     project_dir.mkdir()
     apply_overlay(_answers(tmp_path), project_dir, CATALOG, PIN)
 
     stamp = json.loads((project_dir / ".dev-ready.json").read_text(encoding="utf-8"))
-    inventory = {entry["path"]: entry["sha256"] for entry in stamp["inventory"]}
-    for path in (
-        "AGENTS.md",
-        "CLAUDE.md",
-        ".agents/skills/setup-project/SKILL.md",
-        ".claude/skills/.gitignore",
-        ".agents/skills/caveman/SKILL.md",
-        ".windsurf/skills/.gitignore",
-        "docs/agents/mattpocock.md",
-    ):
-        assert inventory[path] == hashlib.sha256((project_dir / path).read_bytes()).hexdigest()
+    assert stamp == {
+        "stamp_version": 6,
+        "dev_ready_version": __version__,
+        "upstream": {"repo": PIN.repo, "commit": PIN.commit},
+        "project_name": "my-app",
+        "flow": "mattpocock",
+        "with": ["caveman", "code-memory", "design-linear", "design-stripe"],
+    }
 
 
 def test_overlay_writes_no_agent_target_skill_md(tmp_path: Path) -> None:
@@ -391,11 +386,6 @@ def test_ignore_anchor_renderer_lists_only_the_supplied_link_names() -> None:
         "setup-project",
         "caveman",
     ]
-    assert generated_anchor_names(render_ignore_anchor(["setup-project", "caveman"])) == (
-        "setup-project",
-        "caveman",
-    )
-    assert generated_anchor_names(b"# user edited\ncaveman\n") is None
 
 
 def test_setup_project_reaches_every_selected_agent_target(tmp_path: Path) -> None:
@@ -930,7 +920,7 @@ def test_generated_ignore_file_keeps_upstream_entries_and_adds_only_the_env_line
     assert entries == _UPSTREAM_IGNORE_ENTRIES + [".env", ".env*", ".superpowers/"]
 
 
-def test_generated_ignore_file_is_inventoried_and_matches_the_bytes_on_disk(
+def test_generated_ignore_file_is_written_and_omitted_from_v6_stamp(
     tmp_path: Path,
 ) -> None:
     project_dir = tmp_path / "project"
@@ -940,10 +930,7 @@ def test_generated_ignore_file_is_inventoried_and_matches_the_bytes_on_disk(
 
     assert Path(".gitignore") in written
     stamp = json.loads((project_dir / ".dev-ready.json").read_text(encoding="utf-8"))
-    inventory = {entry["path"]: entry["sha256"] for entry in stamp["inventory"]}
-    assert inventory[".gitignore"] == hashlib.sha256(
-        (project_dir / ".gitignore").read_bytes()
-    ).hexdigest()
+    assert "inventory" not in stamp
 
 
 def test_readme_names_the_superuser_login_and_the_first_start_rule(
@@ -1076,34 +1063,23 @@ def test_render_stamp_structure(tmp_path: Path) -> None:
         skills_items=frozenset({"caveman", "react-doctor"}),
         mcp_items=frozenset({"code-memory"}),
     )
-    stamp_text = render_stamp(ans, PIN, CATALOG)
+    stamp_text = render_stamp(ans, PIN)
+    assert stamp_text.endswith("\n")
     data = json.loads(stamp_text)
-    assert data["stamp_version"] == 5
-    assert data["categories"] == ["design", "dev", "quality", "token-optimize"]
-    assert data["project_name"] == "my-app"
-    assert data["inventory"] == []
-    assert data["dev_ready_version"] == __version__
-    assert data["components"]["skills"]["included"] is True
-    assert data["components"]["skills"]["items"] == [
-        {"id": "caveman", "pin": None},
-        {"id": "mattpocock", "pin": None},
-        {"id": "react-doctor", "pin": "0.8.1"},
-    ]
-    assert data["development_loop"] == "mattpocock"
-    assert data["components"]["mcp"]["included"] is True
-    assert data["components"]["mcp"]["items"] == [{"id": "code-memory", "pin": "0.9.0"}]
-    assert data["components"]["docs"]["included"] is True
-    assert data["components"]["docs"]["items"] == [
-        {"id": "design-linear", "pin": None},
-        {"id": "design-stripe", "pin": None},
-    ]
-    assert "handoff" not in data["components"]
-    assert data["agent_targets"] == ["claude", "windsurf"]
-    assert "agents" not in data["components"]
-    assert data["upstream"]["repo"] == PIN.repo
-    assert data["upstream"]["commit"] == PIN.commit
-    assert "ref" not in data["upstream"]
-    assert "vendored" not in data
+    assert data == {
+        "stamp_version": 6,
+        "dev_ready_version": __version__,
+        "upstream": {"repo": PIN.repo, "commit": PIN.commit},
+        "project_name": "my-app",
+        "flow": "mattpocock",
+        "with": [
+            "caveman",
+            "code-memory",
+            "design-linear",
+            "design-stripe",
+            "react-doctor",
+        ],
+    }
 
 
 
@@ -1390,7 +1366,7 @@ def test_mounted_guidance_is_deterministic_and_does_not_write_pointer_stubs(
     assert "code-review" in first[".claude/skills/.gitignore"].decode("utf-8")
 
 
-def test_mounted_skill_inventory_hash_matches_written_bytes(tmp_path: Path) -> None:
+def test_mounted_skill_is_written_and_stamp_omits_inventory(tmp_path: Path) -> None:
     project_dir = tmp_path / "project"
     (project_dir / "frontend").mkdir(parents=True)
     (project_dir / "frontend" / "package.json").write_text(
@@ -1411,11 +1387,10 @@ def test_mounted_skill_inventory_hash_matches_written_bytes(tmp_path: Path) -> N
     )
 
     stamp = json.loads((project_dir / ".dev-ready.json").read_text(encoding="utf-8"))
-    inventory = {entry["path"]: entry["sha256"] for entry in stamp["inventory"]}
-    mounted_path = ".agents/skills/code-review/SKILL.md"
-    assert inventory[mounted_path] == hashlib.sha256(
-        (project_dir / mounted_path).read_bytes()
-    ).hexdigest()
+    mounted_path = project_dir / ".agents/skills/code-review/SKILL.md"
+    assert "react-doctor" in mounted_path.read_text(encoding="utf-8")
+    assert "inventory" not in stamp
+    assert stamp["with"] == ["react-doctor"]
 
 
 def test_npm_dev_dependency_injection_happy_path(tmp_path: Path) -> None:
@@ -1476,15 +1451,17 @@ def test_npm_dev_dependency_unparseable_target_raises_overlay_error(tmp_path: Pa
         )
 
 
-def test_render_stamp_records_vendored_pins(tmp_path: Path) -> None:
-    manifest = load_default_manifest()
-    answers = _answers(tmp_path, skills_items=frozenset({"caveman"}))
-    raw = render_stamp(answers, PIN, manifest.components, manifest.vendored)
+def test_render_stamp_excludes_flow_from_with(tmp_path: Path) -> None:
+    answers = Answers(
+        project_name="my-app",
+        target_dir=tmp_path / "my-app",
+        selection=ProjectSelection.default_set(CATALOG),
+    )
+    raw = render_stamp(answers, PIN)
     data = json.loads(raw)
-    assert data["stamp_version"] == 5
-    items = data["components"]["skills"]["items"]
-    caveman_item = next(i for i in items if i["id"] == "caveman")
-    assert caveman_item["pin"] == "0d95a81d35a9f2d123a5e9430d1cfc43d55f1bb0"
+    assert data["stamp_version"] == 6
+    assert data["flow"] == "mattpocock"
+    assert data["with"] == []
 
 
 def test_apply_overlay_writes_vendored_skills_and_docs(tmp_path: Path) -> None:
@@ -1613,11 +1590,7 @@ def test_design_reference_notice_is_written_once_only_when_its_source_is_selecte
         PIN,
         manifest.vendored,
     )
-    stamp = json.loads((project_dir / ".dev-ready.json").read_text(encoding="utf-8"))
-    inventory = {entry["path"]: entry["sha256"] for entry in stamp["inventory"]}
-    assert inventory[notice_path] == hashlib.sha256(
-        (project_dir / notice_path).read_bytes()
-    ).hexdigest()
+    assert (project_dir / notice_path).read_bytes() == selected[notice_path]
 
 
 def test_one_design_reference_carries_its_source_notice(tmp_path: Path) -> None:
@@ -1739,7 +1712,7 @@ def test_optional_mit_skill_notice_follows_its_selection(
     assert notice_path not in deselected
 
 
-def test_mit_skill_notices_are_recorded_in_the_stamp_inventory(tmp_path: Path) -> None:
+def test_mit_skill_notices_are_written_alongside_selected_skills(tmp_path: Path) -> None:
     manifest = load_default_manifest()
     project_dir = tmp_path / "project"
     project_dir.mkdir()
@@ -1753,16 +1726,12 @@ def test_mit_skill_notices_are_recorded_in_the_stamp_inventory(tmp_path: Path) -
 
     apply_overlay(answers, project_dir, manifest.components, PIN, manifest.vendored)
 
-    stamp = json.loads((project_dir / ".dev-ready.json").read_text(encoding="utf-8"))
-    inventory = {entry["path"]: entry["sha256"] for entry in stamp["inventory"]}
     for notice_path in (
         ".agents/skills/caveman/LICENSE",
         ".agents/skills/security-audit/LICENSE",
         ".agents/skills/implement/LICENSE",
     ):
-        assert inventory[notice_path] == hashlib.sha256(
-            (project_dir / notice_path).read_bytes()
-        ).hexdigest()
+        assert (project_dir / notice_path).is_file()
 
 
 def test_apply_overlay_mixed_vendored_skills_selection(tmp_path: Path) -> None:
@@ -1831,15 +1800,13 @@ def test_anthropics_skills_deselected_not_written(tmp_path: Path) -> None:
     assert not (project_dir / ".claude" / "skills" / "frontend-design").exists()
 
 
-def test_render_stamp_records_anthropics_pin(tmp_path: Path) -> None:
-    manifest = load_default_manifest()
+def test_render_stamp_records_selected_optional_skills_and_docs(tmp_path: Path) -> None:
     answers = _answers(tmp_path, skills_items=frozenset({"webapp-testing"}))
-    raw = render_stamp(answers, PIN, manifest.components, manifest.vendored)
+    raw = render_stamp(answers, PIN)
     data = json.loads(raw)
-    assert data["stamp_version"] == 5
-    items = data["components"]["skills"]["items"]
-    webapp_item = next(i for i in items if i["id"] == "webapp-testing")
-    assert webapp_item["pin"] == "1f630fdf9259cec4a14913127dfd7c3b69ef72eb"
+    assert data["stamp_version"] == 6
+    assert data["flow"] == "mattpocock"
+    assert "webapp-testing" in data["with"]
 
 
 def test_claude_md_contains_karpathy_guardrails(tmp_path: Path) -> None:
@@ -1988,7 +1955,7 @@ def test_declining_every_enhancement_keeps_bundle_configuration_and_guidance(
     assert "Handoff Protocol" not in claude_md
 
 
-def test_engineering_flow_stamp_records_the_resolved_selection_and_complete_inventory(
+def test_engineering_flow_stamp_records_the_resolved_flow_and_empty_with(
     tmp_path: Path,
 ) -> None:
     project_dir = tmp_path / "project"
@@ -2003,16 +1970,18 @@ def test_engineering_flow_stamp_records_the_resolved_selection_and_complete_inve
     apply_overlay(answers, project_dir, CATALOG, PIN, load_default_manifest().vendored)
 
     stamp = json.loads((project_dir / ".dev-ready.json").read_text(encoding="utf-8"))
-    assert stamp["development_loop"] == "mattpocock"
-    assert {item["id"] for item in stamp["components"]["skills"]["items"]} == {
-        "mattpocock"
+    assert stamp == {
+        "stamp_version": 6,
+        "dev_ready_version": __version__,
+        "upstream": {"repo": PIN.repo, "commit": PIN.commit},
+        "project_name": "my-app",
+        "flow": "mattpocock",
+        "with": [],
     }
-    assert stamp["components"]["docs"] == {"included": False, "items": []}
-    inventory_paths = {entry["path"] for entry in stamp["inventory"]}
-    assert ".agents/skills/domain-modeling/ADR-FORMAT.md" in inventory_paths
-    assert "docs/agents/issue-tracker.md" in inventory_paths
-    assert "docs/architecture.md" in inventory_paths
-    assert "docs/requirements.md" in inventory_paths
+    assert (project_dir / ".agents/skills/domain-modeling/ADR-FORMAT.md").is_file()
+    assert (project_dir / "docs/agents/issue-tracker.md").is_file()
+    assert (project_dir / "docs/architecture.md").is_file()
+    assert (project_dir / "docs/requirements.md").is_file()
     assert not (project_dir / "CONTEXT.md").exists()
 
 

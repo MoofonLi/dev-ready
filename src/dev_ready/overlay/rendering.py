@@ -114,10 +114,7 @@ def _clone_guidance(answers: Answers) -> str:
     return (
         "\nSelected coding agents discover those skills through machine-local "
         "links in their native skill directories. The links are not stored in "
-        "git.\n\n"
-        "## After cloning\n\n"
-        "After cloning this repository, run `uvx dev-ready upgrade` once so "
-        "those links are recreated.\n"
+        "git.\n"
     )
 
 

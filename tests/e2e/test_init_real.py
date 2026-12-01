@@ -61,12 +61,9 @@ def test_init_real_end_to_end(
     assert not (target_dir / ".agents/skills/caveman").exists()
     assert not (target_dir / ".mcp.json").exists()
     stamp = json.loads((target_dir / ".dev-ready.json").read_text(encoding="utf-8"))
-    assert stamp["development_loop"] == "mattpocock"
-    assert not any(
-        str(entry["path"]).endswith("/SKILL.md")
-        and str(entry["path"]).startswith(".claude/")
-        for entry in stamp.get("inventory", [])
-    )
+    assert stamp["stamp_version"] == 6
+    assert stamp["flow"] == "mattpocock"
+    assert stamp["with"] == []
 
     captured = capsys.readouterr()
     assert "[1/4] Fetching base template" in captured.err
@@ -114,7 +111,7 @@ def test_init_real_end_to_end(
         )
 
 
-def test_init_into_git_initialised_directory_then_check_is_clean(
+def test_init_into_git_initialised_directory_leaves_git_intact(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     git = shutil.which("git")
@@ -134,9 +131,6 @@ def test_init_into_git_initialised_directory_then_check_is_clean(
     stamp = json.loads((target_dir / ".dev-ready.json").read_text(encoding="utf-8"))
     assert stamp["project_name"] == "occupied-app"
     capsys.readouterr()
-
-    assert main(["check", str(target_dir)]) == 0
-    assert "Status: CLEAN" in capsys.readouterr().out
 
 
 def test_init_applies_project_names_and_fresh_secrets(
@@ -161,22 +155,3 @@ def test_init_applies_project_names_and_fresh_secrets(
     assert all(
         generated_secrets[0][key] != generated_secrets[1][key] for key in secret_keys
     )
-
-
-@pytest.mark.skipif(not _WINDOWS, reason="junctions store absolute paths")
-def test_moved_windows_project_is_repaired_by_one_upgrade(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    original = tmp_path / "original"
-    assert main(["init", "original", "--yes", "--dir", str(original)]) == 0
-    capsys.readouterr()
-    moved = tmp_path / "moved"
-    original.rename(moved)
-    link = moved / ".claude" / "skills" / "implement"
-    canonical = moved / ".agents" / "skills" / "implement"
-
-    assert main(["check", str(moved)]) == 7
-    assert main(["upgrade", str(moved)]) == 0
-    assert main(["check", str(moved)]) == 0
-    assert main(["upgrade", str(moved)]) == 0
-    _assert_native_skill_link(link, canonical)

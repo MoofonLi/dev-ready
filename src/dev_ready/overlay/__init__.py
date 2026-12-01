@@ -5,8 +5,7 @@ network; ``build_overlay_content`` is also shared with the offline upgrader so
 there is one authoritative rendering of managed files.
 """
 
-import hashlib
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
@@ -34,8 +33,6 @@ from dev_ready.intent import Answers
 __all__ = [
     "apply_overlay",
     "build_overlay_content",
-    "content_inventory",
-    "generated_anchor_names",
     "projected_skill_link_pairs",
     "render_ignore_anchor",
     "render_stamp",
@@ -144,20 +141,6 @@ def render_ignore_anchor(skill_names: Collection[str]) -> bytes:
     ).encode("utf-8")
 
 
-def generated_anchor_names(data: bytes) -> tuple[str, ...] | None:
-    """Return generated link names if ``data`` is an exact nested-anchor rendering."""
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
-    names = tuple(
-        line for line in text.splitlines() if line and not line.startswith("#")
-    )
-    if render_ignore_anchor(names) != data:
-        return None
-    return names
-
-
 def projected_skill_link_pairs(
     answers: Answers, catalog: ComponentCatalog
 ) -> tuple[tuple[Path, Path], ...]:
@@ -168,13 +151,6 @@ def projected_skill_link_pairs(
         (projection.link_path(target, name), Path(*CANONICAL_SKILLS_ROOT) / name)
         for target in projection.skill_targets
         for name in names
-    )
-
-
-def content_inventory(content: Mapping[str, bytes]) -> tuple[tuple[str, str], ...]:
-    """Return a deterministic SHA-256 inventory for rendered overlay files."""
-    return tuple(
-        (path, hashlib.sha256(data).hexdigest()) for path, data in sorted(content.items())
     )
 
 
@@ -230,9 +206,7 @@ def apply_overlay(
     if stamp_path.exists() or stamp_path.is_symlink():
         raise OverlayError("overlay destination already exists: .dev-ready.json")
     try:
-        stamp_path.write_bytes(
-            render_stamp(answers, pin, catalog, vendored, content_inventory(content)).encode("utf-8")
-        )
+        stamp_path.write_bytes(render_stamp(answers, pin).encode("utf-8"))
     except OSError as error:
         raise OverlayError(f"failed to write .dev-ready.json: {error}") from error
     written.append(Path(".dev-ready.json"))

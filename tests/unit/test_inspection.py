@@ -17,7 +17,7 @@ CATALOG = MANIFEST.components
 
 
 @pytest.mark.parametrize("forbidden_path", [".git", "copier.yml"])
-def test_forbidden_paths_apply_only_to_generation(
+def test_forbidden_paths_apply_to_generation(
     tmp_path: Path, forbidden_path: str
 ) -> None:
     path = tmp_path / forbidden_path
@@ -26,18 +26,12 @@ def test_forbidden_paths_apply_only_to_generation(
     else:
         path.mkdir()
 
-    lifecycle_issues = inspect_project(
-        tmp_path,
-        CATALOG,
-        ProjectExpectation.lifecycle(ProjectSelection.empty()),
-    )
     generation_issues = inspect_project(
         tmp_path,
         CATALOG,
         ProjectExpectation.generation(ProjectSelection.empty()),
     )
 
-    assert not any(issue.category == "forbidden path present" for issue in lifecycle_issues)
     assert any(
         issue.category == "forbidden path present" and forbidden_path in issue.detail
         for issue in generation_issues
@@ -69,11 +63,11 @@ def _catalog_with_second_loop() -> ComponentCatalog:
     )
 
 
-def test_lifecycle_inspection_aggregates_shared_structural_facts(tmp_path: Path) -> None:
+def test_generation_inspection_aggregates_shared_structural_facts(tmp_path: Path) -> None:
     issues = inspect_project(
         tmp_path,
         CATALOG,
-        ProjectExpectation.lifecycle(ProjectSelection.empty()),
+        ProjectExpectation.generation(ProjectSelection.empty()),
     )
 
     categories = {issue.category for issue in issues}
@@ -82,7 +76,7 @@ def test_lifecycle_inspection_aggregates_shared_structural_facts(tmp_path: Path)
     assert "missing overlay file" in categories
 
 
-def test_lifecycle_inspection_requires_documentation_infrastructure(
+def test_generation_inspection_requires_documentation_infrastructure(
     tmp_path: Path,
 ) -> None:
     selection = ProjectSelection.from_items(CATALOG, docs_items=frozenset())
@@ -92,7 +86,7 @@ def test_lifecycle_inspection_requires_documentation_infrastructure(
     issues = inspect_project(
         tmp_path,
         CATALOG,
-        ProjectExpectation.lifecycle(selection),
+        ProjectExpectation.generation(selection),
     )
 
     assert any(
@@ -219,7 +213,7 @@ def test_inspection_reports_malformed_effect_target_as_a_fact(tmp_path: Path) ->
     issues = inspect_project(
         tmp_path,
         CATALOG,
-        ProjectExpectation.lifecycle(selection),
+        ProjectExpectation.generation(selection),
     )
 
     assert any(
@@ -287,7 +281,7 @@ def test_inspection_requires_only_selected_agent_target_artifacts(tmp_path: Path
     issues = inspect_project(
         tmp_path,
         CATALOG,
-        ProjectExpectation.lifecycle(selection),
+        ProjectExpectation.generation(selection),
     )
 
     assert any(
@@ -318,7 +312,7 @@ def test_inspection_reports_incomplete_ignore_anchor_against_the_full_projection
     issues = inspect_project(
         tmp_path,
         CATALOG,
-        ProjectExpectation.lifecycle(selection),
+        ProjectExpectation.generation(selection),
     )
 
     assert any(
@@ -348,7 +342,7 @@ def test_inspection_reports_redirected_skills_directory_without_traversing(
     issues = inspect_project(
         tmp_path,
         CATALOG,
-        ProjectExpectation.lifecycle(selection),
+        ProjectExpectation.generation(selection),
     )
 
     details = [issue.detail for issue in issues]
@@ -384,7 +378,7 @@ def test_inspection_reports_stale_links_and_extra_anchor_names(
     issues = inspect_project(
         tmp_path,
         CATALOG,
-        ProjectExpectation.lifecycle(selection),
+        ProjectExpectation.generation(selection),
     )
     details = [issue.detail for issue in issues]
     assert any("retired-skill" in detail and "stale" in detail for detail in details)
@@ -411,7 +405,7 @@ def test_inspection_reports_an_obsolete_unselected_nested_anchor(
     issues = inspect_project(
         tmp_path,
         CATALOG,
-        ProjectExpectation.lifecycle(claude_only),
+        ProjectExpectation.generation(claude_only),
     )
     details = [issue.detail for issue in issues]
     assert (tmp_path / ".windsurf" / "skills" / ".gitignore").is_file()

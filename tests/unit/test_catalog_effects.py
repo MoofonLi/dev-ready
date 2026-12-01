@@ -7,11 +7,8 @@ import pytest
 
 from dev_ready.catalog_effects import (
     CatalogEffectError,
-    classify_shared_targets,
     parse_catalog_effect,
 )
-from dev_ready.manifest import load_default_manifest
-from dev_ready.intent import ProjectSelection
 
 
 def test_mcp_effect_applies_and_observes_through_one_interface(tmp_path: Path) -> None:
@@ -164,20 +161,6 @@ def test_effect_rejects_symlink_that_escapes_project(tmp_path: Path) -> None:
     with pytest.raises(CatalogEffectError, match="unsafe target"):
         effect.apply(project)
     assert json.loads((outside / "package.json").read_text(encoding="utf-8")) == {}
-
-
-def test_shared_target_classification_stays_behind_effect_seam() -> None:
-    manifest = load_default_manifest()
-    selection = ProjectSelection.from_items(
-        manifest.components,
-        mcp=frozenset({"code-memory"}),
-        handoff=False,
-    )
-
-    targets = classify_shared_targets(manifest.components, selection)
-
-    assert "frontend/package.json" in targets.all
-    assert ".mcp.json" in targets.selected
 
 
 def test_effects_write_lf_line_endings_on_every_platform(tmp_path: Path) -> None:
