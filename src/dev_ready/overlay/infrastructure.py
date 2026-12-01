@@ -1,12 +1,8 @@
-"""Resolve infrastructure files implied by a selection.
-
-Agent-Target-shaped infrastructure (native MCP config paths, Skill Links)
-lives in `dev_ready.agent_targets`, which owns that projection outright.
-"""
+"""Resolve infrastructure files implied by generation."""
 
 from pathlib import Path
 
-from dev_ready.agent_targets import CANONICAL_SKILLS_ROOT
+CANONICAL_SKILLS_ROOT: tuple[str, ...] = (".agents", "skills")
 
 _DOCUMENTATION_SCAFFOLD_PATHS = (
     (Path("docs", "architecture.md.tmpl"), Path("docs", "architecture.md")),
@@ -26,5 +22,5 @@ def documentation_scaffold_paths() -> tuple[tuple[Path, Path], ...]:
 
 
 def skill_infrastructure_paths() -> tuple[tuple[Path, Path], ...]:
-    """Return unconditional skills that must exist before Agent Target projection."""
+    """Return unconditional canonical skills."""
     return _SKILL_INFRASTRUCTURE_PATHS

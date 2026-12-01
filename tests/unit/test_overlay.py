@@ -10,12 +10,10 @@ import json
 
 from dev_ready import __version__
 from dev_ready.errors import InvalidArgumentsError, OverlayError
-from dev_ready.inspection import ProjectExpectation, REQUIRED_UPSTREAM_PATHS, inspect_project
-from dev_ready.manifest import AgentTarget, ComponentCatalog, UpstreamPin, load_default_manifest
+from dev_ready.manifest import CatalogItem, ComponentCatalog, ItemPath, UpstreamPin, load_default_manifest
 from dev_ready.overlay import (
     apply_overlay as _apply_overlay,
     build_overlay_content,
-    render_ignore_anchor,
     render_stamp,
 )
 from dev_ready.intent import Answers, ProjectSelection
@@ -45,7 +43,6 @@ def _answers(
     include_docs: bool = True,
     skills_items: frozenset[str] = frozenset({"security-audit"}),
     docs_items: frozenset[str] = frozenset({"design-stripe", "design-linear"}),
-    agent_targets: frozenset[str] = frozenset({"claude", "windsurf"}),
 ) -> Answers:
     return Answers(
         project_name=project_name,
@@ -54,7 +51,6 @@ def _answers(
             CATALOG,
             skills=skills_items if include_skills else frozenset(),
             docs_items=docs_items if include_docs else frozenset(),
-            agent_targets=agent_targets,
         ),
     )
 
@@ -72,7 +68,6 @@ def _selection_case(
     return ProjectSelection.from_items(
         CATALOG,
         skills=mixed_skills,
-        agent_targets=frozenset({"claude"}),
     )
 
 
@@ -89,10 +84,9 @@ def test_happy_path_writes_every_component_with_substitution(tmp_path: Path) -> 
     assert (project_dir / "CLAUDE.md").exists()
     assert (project_dir / "README.md").exists()
     assert (project_dir / ".agents" / "skills" / "security-audit" / "SKILL.md").exists()
-    assert (project_dir / ".claude" / "skills" / ".gitignore").exists()
-    assert (project_dir / ".windsurf" / "skills" / ".gitignore").exists()
+    assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
+    assert not (project_dir / ".windsurf").exists()
     assert not (project_dir / ".claude" / "skills" / "security-audit" / "SKILL.md").exists()
-    assert not (project_dir / ".windsurf" / "skills" / "security-audit" / "SKILL.md").exists()
     assert not (project_dir / ".mcp.json").exists()
     assert (project_dir / "docs" / "architecture.md").exists()
     assert (project_dir / "docs" / "requirements.md").exists()
@@ -146,90 +140,28 @@ def test_default_set_tree_contains_structure_and_no_enhancements(tmp_path: Path)
     assert "setup-matt-pocock-skills" in generated_text
 
 
-def test_shared_agent_target_directory_writes_one_stub_tree_and_inspects_cleanly(
-    tmp_path: Path,
-) -> None:
-    shared_targets = {
-        target_id: AgentTarget(
-            id=target_id,
-            description=f"{target_id} shared target",
-            skills_dir=".shared/skills",
-            rules_file=None,
-        )
-        for target_id in ("alpha", "beta")
-    }
-    catalog = ComponentCatalog.replace(CATALOG, agent_targets=shared_targets)
-    selection = ProjectSelection.from_items(
-        catalog,
-        skills=frozenset({"mattpocock"}),
-        agent_targets=frozenset(shared_targets),
-    )
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-    for relative in REQUIRED_UPSTREAM_PATHS:
-        path = project_dir / relative
-        if relative in {"backend", "frontend"}:
-            path.mkdir()
-        else:
-            path.write_text("upstream\n", encoding="utf-8")
-
-    written = apply_overlay(Answers("my-app", project_dir, selection), project_dir, catalog, PIN)
-
-    assert (project_dir / ".shared/skills/.gitignore").is_file()
-    assert list((project_dir / ".shared/skills").glob("*/SKILL.md")) == []
-    from dev_ready.overlay import projected_skill_link_pairs
-    from dev_ready.skill_links import create_skill_link
-
-    for link_rel, canonical_rel in projected_skill_link_pairs(
-        Answers("my-app", project_dir, selection), catalog
-    ):
-        create_skill_link(project_dir / link_rel, project_dir / canonical_rel)
-    assert inspect_project(
-        project_dir,
-        catalog,
-        ProjectExpectation.generation(selection),
-    ) == ()
-    assert all(not path.is_absolute() for path in written)
-    assert all((project_dir / path).resolve().is_relative_to(project_dir.resolve()) for path in written)
-
-
 def test_overlay_still_rejects_a_genuine_duplicate_destination(tmp_path: Path) -> None:
-    catalog = ComponentCatalog.replace(
-        CATALOG,
-        agent_targets={
-            "collision": AgentTarget(
-                id="collision",
-                description="Rules collide with overlay infrastructure.",
-                skills_dir=".collision/skills",
-                rules_file="README.md",
-            )
+    colliding = CatalogItem(
+        id="collision",
+        description="Destination collides with overlay README.md.",
+        mode="builtin",
+        license="MIT",
+        paths=(ItemPath(src="readme/README.md.tmpl", dest="README.md"),),
+    )
+    catalog = ComponentCatalog(
+        {
+            "skills": (*CATALOG["skills"], colliding),
+            "docs": CATALOG["docs"],
         },
+        CATALOG.default_set,
     )
     selection = ProjectSelection.from_items(
         catalog,
-        skills=frozenset({"mattpocock"}),
-        agent_targets=frozenset({"collision"}),
+        skills=frozenset({"mattpocock", "collision"}),
     )
 
     with pytest.raises(OverlayError, match="overlay destination collision: README.md"):
         build_overlay_content(Answers("my-app", tmp_path / "project", selection), catalog)
-
-
-def test_real_shared_directory_pair_generates_one_stub_tree(tmp_path: Path) -> None:
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-    selection = ProjectSelection.from_items(
-        CATALOG,
-        skills=frozenset({"mattpocock"}),
-        agent_targets=frozenset({"qoder", "qoder-cn"}),
-    )
-
-    apply_overlay(Answers("my-app", project_dir, selection), project_dir, CATALOG, PIN)
-
-    assert tuple(project_dir.glob(".agents/skills/*/SKILL.md"))
-    assert tuple(project_dir.glob(".qoder/skills/*/SKILL.md")) == ()
-    assert (project_dir / ".qoder/skills/.gitignore").is_file()
-    assert not (project_dir / ".qoder-cn").exists()
 
 
 def test_setup_skill_arrives_through_the_mandatory_development_loop(
@@ -344,53 +276,8 @@ def test_overlay_writes_no_agent_target_skill_md(tmp_path: Path) -> None:
         if path.endswith("/SKILL.md") and not path.startswith(".agents/skills/")
     ]
     assert agent_skill_md == []
-
-
-def test_nested_ignore_anchor_lists_sorted_skill_names_and_bootstrap_command(
-    tmp_path: Path,
-) -> None:
-    content = build_overlay_content(_answers(tmp_path), CATALOG)
-    root_ignore = content[".gitignore"]
-
-    for path in (".claude/skills/.gitignore", ".windsurf/skills/.gitignore"):
-        text = content[path].decode("utf-8")
-        assert text.startswith(
-            "# Machine-local Skill Links. They are not version-controlled.\n"
-            "# After cloning, restore them with: uvx dev-ready upgrade\n"
-        )
-        names = [
-            line
-            for line in text.splitlines()
-            if line and not line.startswith("#")
-        ]
-        assert names == sorted(names)
-        assert "setup-project" in names
-        assert "security-audit" in names
-        assert "uvx dev-ready upgrade" in text
-    assert content[".claude/skills/.gitignore"] == content[".windsurf/skills/.gitignore"]
-    assert content[".gitignore"] == root_ignore
-
-
-def test_ignore_anchor_renderer_lists_only_the_supplied_link_names() -> None:
-    text = render_ignore_anchor(["setup-project", "security-audit"]).decode("utf-8")
-
-    assert text.splitlines() == [
-        "# Machine-local Skill Links. They are not version-controlled.",
-        "# After cloning, restore them with: uvx dev-ready upgrade",
-        "setup-project",
-        "security-audit",
-    ]
-
-
-def test_setup_project_reaches_every_selected_agent_target(tmp_path: Path) -> None:
-    content = build_overlay_content(_answers(tmp_path), CATALOG)
-    canonical_path = ".agents/skills/setup-project/SKILL.md"
-
-    assert canonical_path in content
-    for anchor_path in (".claude/skills/.gitignore", ".windsurf/skills/.gitignore"):
-        assert "setup-project" in content[anchor_path].decode("utf-8")
-    assert ".claude/skills/setup-project/SKILL.md" not in content
-    assert ".windsurf/skills/setup-project/SKILL.md" not in content
+    assert ".claude/skills/.gitignore" not in content
+    assert content["CLAUDE.md"] == b"@AGENTS.md\n"
 
 
 def test_setup_project_is_original_infrastructure_not_manifest_content(
@@ -398,7 +285,7 @@ def test_setup_project_is_original_infrastructure_not_manifest_content(
 ) -> None:
     manifest = load_default_manifest()
     content = build_overlay_content(
-        _answers(tmp_path, agent_targets=frozenset()), manifest.components
+        _answers(tmp_path), manifest.components
     )
     setup_skill = content[".agents/skills/setup-project/SKILL.md"].decode("utf-8")
 
@@ -469,51 +356,6 @@ def test_setup_project_uses_the_selected_flow_configuration_handoff(
     assert "{{" not in setup_skill
 
 
-def test_windsurf_only_writes_windsurf_stubs_and_no_project_mcp(tmp_path: Path) -> None:
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-
-    apply_overlay(
-        _answers(tmp_path, agent_targets=frozenset({"windsurf"})),
-        project_dir,
-        CATALOG,
-        PIN,
-    )
-
-    assert (project_dir / "AGENTS.md").is_file()
-    assert (project_dir / ".agents/skills/security-audit/SKILL.md").is_file()
-    assert (project_dir / ".windsurf/skills/.gitignore").is_file()
-    assert not (project_dir / ".windsurf/skills/security-audit/SKILL.md").exists()
-    assert not (project_dir / ".claude").exists()
-    assert not (project_dir / "CLAUDE.md").exists()
-    assert not (project_dir / ".mcp.json").exists()
-    canonical = (project_dir / ".agents/skills/security-audit/SKILL.md").read_text(
-        encoding="utf-8"
-    )
-    assert "security-audit" in canonical
-    assert "read `CLAUDE.md`" not in canonical
-
-
-def test_no_agent_targets_still_writes_only_canonical_content(tmp_path: Path) -> None:
-    project_dir = tmp_path / "project"
-    project_dir.mkdir()
-
-    apply_overlay(
-        _answers(tmp_path, agent_targets=frozenset()),
-        project_dir,
-        CATALOG,
-        PIN,
-    )
-
-    assert (project_dir / "AGENTS.md").is_file()
-    assert (project_dir / ".agents/skills/security-audit/SKILL.md").is_file()
-    assert (project_dir / ".agents/skills/setup-project/SKILL.md").is_file()
-    assert not (project_dir / ".claude").exists()
-    assert not (project_dir / ".windsurf").exists()
-    assert not (project_dir / "CLAUDE.md").exists()
-    assert not (project_dir / ".mcp.json").exists()
-
-
 @pytest.mark.parametrize(
     ("flag", "missing_path", "sibling_paths"),
     [
@@ -527,7 +369,7 @@ def test_no_agent_targets_still_writes_only_canonical_content(tmp_path: Path) ->
             Path("docs") / "design-stripe.md",
             [
                 Path(".agents") / "skills" / "security-audit" / "SKILL.md",
-                Path(".claude") / "skills" / ".gitignore",
+                Path("CLAUDE.md"),
                 Path("docs") / "architecture.md",
             ],
         ),
@@ -563,7 +405,7 @@ def test_mandatory_loop_is_present_with_all_enhancements_disabled(tmp_path: Path
     assert (project_dir / "CLAUDE.md").exists()
     assert (project_dir / "README.md").exists()
     assert (project_dir / ".dev-ready.json").exists()
-    assert (project_dir / ".claude" / "skills" / ".gitignore").is_file()
+    assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
     assert not (project_dir / ".claude" / "skills" / "implement" / "SKILL.md").exists()
     assert (project_dir / ".agents" / "skills" / "implement" / "SKILL.md").is_file()
     assert not (project_dir / ".mcp.json").exists()
@@ -594,7 +436,7 @@ def test_mandatory_engineering_flow_renders_independently_of_documentation_items
     agents_md = (project_dir / "AGENTS.md").read_text(encoding="utf-8")
     assert not (project_dir / "docs" / "handoffs").exists()
     assert (project_dir / ".agents" / "skills" / "to-spec" / "SKILL.md").is_file()
-    assert (project_dir / ".claude" / "skills" / ".gitignore").is_file()
+    assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
     assert not (project_dir / ".claude" / "skills" / "to-spec" / "SKILL.md").exists()
     assert (project_dir / "docs" / "agents" / "issue-tracker.md").is_file()
     assert (project_dir / "docs" / "architecture.md").is_file()
@@ -639,15 +481,12 @@ def test_flow_without_extras_renders_chain_sentence_only(
             )
             for component in CATALOG
         },
-        CATALOG.agent_targets,
         replace(CATALOG.default_set, development_loop="fixture-flow"),
-        CATALOG.standard_compliant_agents,
         CATALOG.announced_loops,
     )
     selection = ProjectSelection.from_items(
         catalog,
         skills=frozenset({"fixture-flow"}),
-        agent_targets=frozenset(),
     )
 
     content = build_overlay_content(
@@ -771,7 +610,6 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
         CATALOG,
         skills=frozenset({"addyosmani"}),
         docs_items=frozenset(),
-        agent_targets=frozenset(),
     )
     content = build_overlay_content(
         Answers("my-addyosmani-app", tmp_path / "addyosmani", selection), CATALOG
@@ -873,7 +711,6 @@ def _bare_answers(tmp_path: Path) -> Answers:
         tmp_path,
         include_skills=False,
         include_docs=False,
-        agent_targets=frozenset({"claude"}),
     )
 
 
@@ -1098,7 +935,6 @@ def test_selected_mount_appends_derived_guidance_to_the_loop_skill(
             tmp_path,
             skills_items=frozenset({"react-doctor"}),
             include_docs=False,
-            agent_targets=frozenset(),
         ),
         CATALOG,
     )
@@ -1123,7 +959,6 @@ def test_review_mount_lists_both_selected_enhancements_in_identifier_order(
             tmp_path,
             skills_items=frozenset({"react-doctor", "security-audit"}),
             include_docs=False,
-            agent_targets=frozenset(),
         ),
         CATALOG,
     )
@@ -1154,7 +989,6 @@ def test_document_mount_collapses_selected_references_to_one_directory_line(
             tmp_path,
             skills_items=frozenset(),
             docs_items=frozenset({"design-stripe", "design-linear"}),
-            agent_targets=frozenset(),
         ),
         CATALOG,
     )
@@ -1178,7 +1012,6 @@ def test_mixed_mount_keeps_skill_guidance_before_collapsed_documentation(
             tmp_path,
             skills_items=frozenset({"frontend-design"}),
             docs_items=frozenset({"design-stripe", "design-linear"}),
-            agent_targets=frozenset(),
         ),
         CATALOG,
     )
@@ -1208,7 +1041,6 @@ def test_browser_testing_mounts_on_the_test_writing_step(tmp_path: Path) -> None
             tmp_path,
             skills_items=frozenset({"webapp-testing"}),
             include_docs=False,
-            agent_targets=frozenset(),
         ),
         CATALOG,
     )
@@ -1243,7 +1075,6 @@ def test_unmounted_enhancements_do_not_change_loop_skills(tmp_path: Path) -> Non
             "skills": (*CATALOG["skills"], unmounted),
             "docs": CATALOG["docs"],
         },
-        CATALOG.agent_targets,
         CATALOG.default_set,
     )
     baseline = build_overlay_content(
@@ -1254,8 +1085,7 @@ def test_unmounted_enhancements_do_not_change_loop_skills(tmp_path: Path) -> Non
                 custom_catalog,
                 skills=frozenset(),
                 docs_items=frozenset(),
-                agent_targets=frozenset(),
-            ),
+                ),
         ),
         custom_catalog,
     )
@@ -1267,8 +1097,7 @@ def test_unmounted_enhancements_do_not_change_loop_skills(tmp_path: Path) -> Non
                 custom_catalog,
                 skills=frozenset({"unmounted-helper"}),
                 docs_items=frozenset(),
-                agent_targets=frozenset(),
-            ),
+                ),
         ),
         custom_catalog,
     )
@@ -1316,7 +1145,6 @@ def test_mounted_guidance_is_deterministic_and_does_not_write_pointer_stubs(
         tmp_path,
         skills_items=frozenset({"react-doctor"}),
         include_docs=False,
-        agent_targets=frozenset({"claude"}),
     )
 
     first = build_overlay_content(answers, CATALOG)
@@ -1324,7 +1152,8 @@ def test_mounted_guidance_is_deterministic_and_does_not_write_pointer_stubs(
 
     assert first == second
     assert ".claude/skills/code-review/SKILL.md" not in first
-    assert "code-review" in first[".claude/skills/.gitignore"].decode("utf-8")
+    assert ".claude/skills/.gitignore" not in first
+    assert first["CLAUDE.md"] == b"@AGENTS.md\n"
 
 
 def test_mounted_skill_is_written_and_stamp_omits_inventory(tmp_path: Path) -> None:
@@ -1452,7 +1281,7 @@ def test_apply_overlay_writes_vendored_skills_and_docs(tmp_path: Path) -> None:
 
     assert (project_dir / "docs" / "design-stripe.md").exists()
     assert (project_dir / "docs" / "design-linear.md").exists()
-    assert Path(".claude/skills/.gitignore") in written
+    assert Path(".claude/skills/.gitignore") not in written
     assert Path("docs/design-stripe.md") in written
 
 
@@ -1488,7 +1317,6 @@ def test_every_derived_design_reference_is_available_to_the_overlay(tmp_path: Pa
         tmp_path,
         skills_items=frozenset(),
         docs_items=design_ids,
-        agent_targets=frozenset(),
     )
 
     content = build_overlay_content(answers, manifest.components)
@@ -1514,7 +1342,6 @@ def test_design_reference_notice_is_written_once_only_when_its_source_is_selecte
         tmp_path,
         skills_items=frozenset(),
         docs_items=design_ids,
-        agent_targets=frozenset(),
     )
     selected = build_overlay_content(selected_answers, manifest.components)
     deselected = build_overlay_content(
@@ -1522,7 +1349,6 @@ def test_design_reference_notice_is_written_once_only_when_its_source_is_selecte
             tmp_path,
             skills_items=frozenset(),
             docs_items=frozenset(),
-            agent_targets=frozenset(),
         ),
         manifest.components,
     )
@@ -1555,7 +1381,6 @@ def test_one_design_reference_carries_its_source_notice(tmp_path: Path) -> None:
             tmp_path,
             skills_items=frozenset(),
             docs_items=frozenset({"design-vercel"}),
-            agent_targets=frozenset(),
         ),
         manifest.components,
     )
@@ -1584,7 +1409,7 @@ def test_apply_overlay_deselected_vendored_skills_are_absent(tmp_path: Path) -> 
     for skill in {"tdd", "diagnosing-bugs", "code-review"}:
         assert (project_dir / ".agents" / "skills" / skill / "SKILL.md").is_file()
         assert not (project_dir / ".claude" / "skills" / skill / "SKILL.md").exists()
-    assert Path(".claude/skills/.gitignore") in written
+    assert Path(".claude/skills/.gitignore") not in written
 
 
 def test_lean_selection_carries_the_notice_in_every_engineering_flow_skill(
@@ -1598,7 +1423,6 @@ def test_lean_selection_carries_the_notice_in_every_engineering_flow_skill(
             tmp_path,
             skills_items=frozenset(),
             include_docs=False,
-            agent_targets=frozenset(),
         ),
         manifest.components,
     )
@@ -1639,7 +1463,6 @@ def test_optional_mit_skill_notice_follows_its_selection(
             tmp_path,
             skills_items=frozenset({skill}),
             include_docs=False,
-            agent_targets=frozenset(),
         ),
         manifest.components,
     )
@@ -1648,7 +1471,6 @@ def test_optional_mit_skill_notice_follows_its_selection(
             tmp_path,
             skills_items=frozenset(),
             include_docs=False,
-            agent_targets=frozenset(),
         ),
         manifest.components,
     )
@@ -1670,7 +1492,6 @@ def test_mit_skill_notices_are_written_alongside_selected_skills(tmp_path: Path)
         tmp_path,
         skills_items=frozenset({"security-audit"}),
         include_docs=False,
-        agent_targets=frozenset(),
     )
 
     apply_overlay(answers, project_dir, manifest.components, PIN, manifest.vendored)
@@ -1695,7 +1516,7 @@ def test_apply_overlay_mixed_vendored_skills_selection(tmp_path: Path) -> None:
 
     assert (project_dir / ".agents" / "skills" / "security-audit" / "SKILL.md").exists()
     assert not (project_dir / ".claude" / "skills" / "security-audit" / "SKILL.md").exists()
-    assert Path(".claude/skills/.gitignore") in written
+    assert Path(".claude/skills/.gitignore") not in written
 
     deselected_vendored = {
         "webapp-testing",
@@ -1868,7 +1689,7 @@ def test_standalone_engineering_flow_is_complete_and_role_neutral(tmp_path: Path
     ):
         assert (project_dir / ".agents" / "skills" / skill_name / "SKILL.md").is_file()
         assert not (project_dir / ".claude" / "skills" / skill_name / "SKILL.md").exists()
-    assert (project_dir / ".claude" / "skills" / ".gitignore").is_file()
+    assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
     assert (project_dir / "docs" / "agents" / "issue-tracker.md").is_file()
     assert (project_dir / "docs" / "agents" / "domain.md").is_file()
     assert not (project_dir / "CONTEXT.md").exists()
@@ -1959,7 +1780,6 @@ def test_role_resolving_to_multiple_steps_writes_guidance_to_all_of_them(
             "skills": (custom_loop, *[item for item in CATALOG["skills"] if item.kind != "development-loop"]),
             "docs": CATALOG["docs"],
         },
-        CATALOG.agent_targets,
         replace(CATALOG.default_set, development_loop="multi-step-flow"),
     )
     answers = Answers(
@@ -1968,7 +1788,6 @@ def test_role_resolving_to_multiple_steps_writes_guidance_to_all_of_them(
         selection=ProjectSelection.from_items(
             custom_catalog,
             skills=frozenset({"multi-step-flow", "frontend-design"}),
-            agent_targets=frozenset(),
         ),
     )
     from dev_ready.overlay.rendering import mounted_enhancements
@@ -1989,7 +1808,6 @@ def test_mounted_enhancements_rejects_selected_flow_missing_from_catalog() -> No
         selection=ProjectSelection.from_items(
             CATALOG,
             skills=frozenset({"superpowers", "frontend-design"}),
-            agent_targets=frozenset(),
         ),
     )
     incomplete_catalog = ComponentCatalog(
@@ -1997,7 +1815,6 @@ def test_mounted_enhancements_rejects_selected_flow_missing_from_catalog() -> No
             component: tuple(item for item in items if item.id != "superpowers")
             for component, items in CATALOG.items()
         },
-        CATALOG.agent_targets,
         CATALOG.default_set,
     )
 
@@ -2020,7 +1837,6 @@ def test_apply_overlay_marks_declared_executable_files(tmp_path: Path) -> None:
         selection=ProjectSelection.from_items(
             manifest.components,
             skills=frozenset({"superpowers"}),
-            agent_targets=frozenset(),
         ),
     )
 
@@ -2058,7 +1874,6 @@ def test_apply_overlay_chmod_failure_raises_overlay_error(
         selection=ProjectSelection.from_items(
             manifest.components,
             skills=frozenset({"superpowers"}),
-            agent_targets=frozenset(),
         ),
     )
 
@@ -2147,15 +1962,12 @@ def test_declared_convention_with_missing_asset_is_overlay_error(
             )
             for component in CATALOG
         },
-        CATALOG.agent_targets,
         replace(CATALOG.default_set, development_loop="fixture-flow"),
-        CATALOG.standard_compliant_agents,
         CATALOG.announced_loops,
     )
     selection = ProjectSelection.from_items(
         catalog,
         skills=frozenset({"fixture-flow"}),
-        agent_targets=frozenset(),
     )
 
     with pytest.raises(OverlayError, match="overlay asset missing"):
@@ -2171,7 +1983,6 @@ def test_selected_loop_missing_from_catalog_is_overlay_error() -> None:
         selection=ProjectSelection.from_items(
             CATALOG,
             skills=frozenset({"superpowers"}),
-            agent_targets=frozenset(),
         ),
     )
     incomplete_catalog = ComponentCatalog(
@@ -2179,7 +1990,6 @@ def test_selected_loop_missing_from_catalog_is_overlay_error() -> None:
             component: tuple(item for item in items if item.id != "superpowers")
             for component, items in CATALOG.items()
         },
-        CATALOG.agent_targets,
         CATALOG.default_set,
     )
 
@@ -2197,7 +2007,6 @@ def test_generated_agents_md_preserves_mattpocock_user_invoked_claim() -> None:
         selection=ProjectSelection.from_items(
             CATALOG,
             skills=frozenset({"mattpocock"}),
-            agent_targets=frozenset(),
         ),
     )
     content = build_overlay_content(answers, CATALOG)

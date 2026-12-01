@@ -1,6 +1,7 @@
 """Unit tests for dev_ready.generate (no network; filesystem confined to tmp_path)."""
 
 import inspect
+import os
 import tempfile
 from pathlib import Path
 import stat
@@ -108,11 +109,13 @@ def test_generate_happy_path_merges_upstream_and_overlay(
     assert (target_dir / "AGENTS.md").is_file()
     assert (target_dir / "CLAUDE.md").exists()
     canonical_skill = target_dir / ".agents" / "skills" / "security-audit" / "SKILL.md"
-    claude_link = target_dir / ".claude" / "skills" / "security-audit"
+    claude_skills_link = target_dir / ".claude" / "skills"
     assert canonical_skill.is_file()
-    assert claude_link.is_symlink() or claude_link.is_junction()
-    assert claude_link.resolve() == canonical_skill.parent.resolve()
-    assert not (target_dir / ".claude" / "skills" / "security-audit" / "SKILL.md").is_symlink()
+    assert claude_skills_link.is_symlink()
+    assert os.readlink(claude_skills_link) == "../.agents/skills"
+    assert claude_skills_link.resolve() == (target_dir / ".agents" / "skills").resolve()
+    assert (claude_skills_link / "security-audit" / "SKILL.md").is_file()
+    assert not (target_dir / ".claude" / "skills" / ".gitignore").exists()
     assert not (target_dir / ".mcp.json").exists()
     assert Path("AGENTS.md") in written
     assert Path("CLAUDE.md") in written
@@ -130,7 +133,6 @@ def test_superpowers_generation_preserves_declared_executable_modes_only(
         selection=ProjectSelection.from_items(
             manifest.components,
             skills=frozenset({"superpowers"}),
-            agent_targets=frozenset(),
         ),
     )
 
@@ -806,59 +808,37 @@ def test_occupied_finalize_reports_every_entry_that_cannot_be_restored(
     assert "notes" not in restore_attempts
 
 
-def test_occupied_target_survives_skill_link_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("occupied", [False, True])
+def test_symlink_creation_failure_in_verify_leaves_target_untouched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, occupied: bool
 ) -> None:
     monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
     target_dir = tmp_path / "my-app"
-    notes = target_dir / "notes"
-    notes.mkdir(parents=True)
-    marker = notes / "owned.txt"
-    marker.write_text("keep me\n", encoding="utf-8")
-    original_create = generate_module.create_skill_link
-    created: list[Path] = []
+    if occupied:
+        notes = target_dir / "notes"
+        notes.mkdir(parents=True)
+        (notes / "owned.txt").write_text("keep me\n", encoding="utf-8")
 
-    def _fail_after_one_link(link_path: Path, canonical: Path) -> None:
-        if created:
-            raise OSError("simulated Skill Link failure")
-        original_create(link_path, canonical)
-        created.append(link_path)
+    def _fail_symlink(*args: object, **kwargs: object) -> None:
+        raise OSError(1, "Operation not permitted")
 
-    monkeypatch.setattr(generate_module, "create_skill_link", _fail_after_one_link)
+    monkeypatch.setattr(os, "symlink", _fail_symlink)
 
-    with pytest.raises(TargetDirectoryError, match="simulated Skill Link failure"):
+    with pytest.raises(VerificationError) as excinfo:
         generate(_answers(target_dir), PIN, CATALOG)
 
-    assert marker.read_text(encoding="utf-8") == "keep me\n"
-    assert {entry.name for entry in target_dir.iterdir()} == {"notes"}
-    assert all(not link.exists() for link in created)
+    message = str(excinfo.value)
+    assert ".claude/skills" in message
+    assert "WSL" in message
+    assert "Windows Developer Mode" in message
+    if occupied:
+        assert (target_dir / "notes" / "owned.txt").read_text(encoding="utf-8") == "keep me\n"
+        assert {entry.name for entry in target_dir.iterdir()} == {"notes"}
+    else:
+        assert not target_dir.exists()
 
 
-@pytest.mark.parametrize("initially_empty", [False, True])
-def test_atomic_target_state_is_restored_after_skill_link_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    initially_empty: bool,
-) -> None:
-    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
-    target_dir = tmp_path / "my-app"
-    if initially_empty:
-        target_dir.mkdir()
-    monkeypatch.setattr(
-        generate_module,
-        "create_skill_link",
-        lambda *args: (_ for _ in ()).throw(OSError("simulated Skill Link failure")),
-    )
-
-    with pytest.raises(TargetDirectoryError, match="simulated Skill Link failure"):
-        generate(_answers(target_dir), PIN, CATALOG)
-
-    assert target_dir.exists() is initially_empty
-    if initially_empty:
-        assert list(target_dir.iterdir()) == []
-
-
-def test_skill_link_failure_names_every_generated_entry_left_in_occupied_target(
+def test_occupied_target_moves_claude_symlink_atomically_as_top_level_entry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
@@ -866,35 +846,14 @@ def test_skill_link_failure_names_every_generated_entry_left_in_occupied_target(
     notes = target_dir / "notes"
     notes.mkdir(parents=True)
     (notes / "owned.txt").write_text("keep me\n", encoding="utf-8")
-    monkeypatch.setattr(
-        generate_module,
-        "create_skill_link",
-        lambda *args: (_ for _ in ()).throw(OSError("simulated Skill Link failure")),
-    )
-    original_rename = Path.rename
-    restore_attempts: list[str] = []
-    unrestorable: list[str] = []
 
-    def _fail_two_restores(path: Path, target: Path) -> Path:
-        if path.parent == target_dir:
-            restore_attempts.append(path.name)
-            if len(unrestorable) < 2:
-                unrestorable.append(path.name)
-                raise OSError(f"cannot restore {path.name}")
-        return original_rename(path, target)
+    generate(_answers(target_dir), PIN, CATALOG)
 
-    monkeypatch.setattr(Path, "rename", _fail_two_restores)
-
-    with pytest.raises(TargetDirectoryError) as excinfo:
-        generate(_answers(target_dir), PIN, CATALOG)
-
-    message = str(excinfo.value)
-    assert len(restore_attempts) > len(unrestorable)
-    assert all(name in message for name in unrestorable)
-    assert "Manual recovery may be required" in message
-    assert "notes" not in restore_attempts
     assert (notes / "owned.txt").read_text(encoding="utf-8") == "keep me\n"
-    assert {entry.name for entry in target_dir.iterdir()} == {"notes", *unrestorable}
+    claude_skills = target_dir / ".claude" / "skills"
+    assert claude_skills.is_symlink()
+    assert os.readlink(claude_skills) == "../.agents/skills"
+    assert (claude_skills / "security-audit" / "SKILL.md").is_file()
 
 
 def test_preflight_rejects_target_dir_that_is_a_file(tmp_path: Path) -> None:

@@ -18,13 +18,6 @@ VALID = {
     "default_set": {
         "development_loop": "sample-skill",
     },
-    "agent_targets": {
-        "claude": {
-            "description": "Claude Code native project configuration.",
-            "skills_dir": ".claude/skills",
-            "rules_file": "CLAUDE.md",
-        }
-    },
     "upstream": {
         "base_template": {
             "repo": "fastapi/full-stack-fastapi-template",
@@ -84,9 +77,7 @@ def test_parse_valid_manifest() -> None:
     assert manifest.manifest_version == 1
     assert manifest.overlay_version == "0.1.0"
     assert not hasattr(manifest, "categories")
-    claude = manifest.agent_targets["claude"]
-    assert claude.skills_dir == ".claude/skills"
-    assert claude.rules_file == "CLAUDE.md"
+    assert not hasattr(manifest, "agent_targets")
     pin = manifest.upstream["base_template"]
     assert pin.repo == "fastapi/full-stack-fastapi-template"
     assert pin.commit == "4cd0d9e51aebd1af6f82d91ad0df4c9e41f4dea2"
@@ -367,61 +358,18 @@ def test_default_set_declares_the_default_flow() -> None:
     assert default_set.development_loop == "sample-skill"
 
 
-def test_default_manifest_declares_verified_claude_and_windsurf_targets() -> None:
-    targets = load_default_manifest().agent_targets
-
-    assert {"claude", "windsurf"} <= set(targets)
-    assert targets["claude"].skills_dir == ".claude/skills"
-    assert targets["claude"].rules_file == "CLAUDE.md"
-    assert targets["windsurf"].skills_dir == ".windsurf/skills"
-    assert targets["windsurf"].rules_file is None
-    assert all(target.description is None for target in targets.values())
-
-
-def test_default_manifest_declares_the_derived_agent_partition() -> None:
+def test_default_manifest_omits_agent_targets_and_prunes_upstream_claude_skills() -> None:
     manifest = load_default_manifest()
 
-    assert len(manifest.agent_targets) == 57
-    assert len(manifest.standard_compliant_agents) == 19
-    assert manifest.components.standard_compliant_agents == manifest.standard_compliant_agents
-    assert all(
-        target.skills_dir != ".agents/skills"
-        for target in manifest.agent_targets.values()
-    )
-    assert manifest.agent_targets["aider-desk"].skills_dir == ".aider-desk/skills"
-    assert manifest.agent_targets["astrbot"].skills_dir == "data/skills"
-    assert manifest.agent_targets["openclaw"].skills_dir == "skills"
-    assert {"codex", "cursor", "github-copilot", "zed"} <= set(
-        manifest.standard_compliant_agents
-    )
-
-
-def test_reference_installer_provenance_is_pathless() -> None:
-    pin = next(
-        entry
-        for entry in load_default_manifest().vendored
-        if entry.repo == "vercel-labs/skills"
-    )
-
-    assert pin.commit == "1164afa5f0e21ebd01e6fc11249759353f494ad1"
-    assert pin.license == "MIT"
-    assert pin.paths == ()
-
-
-def test_agent_target_description_is_optional_but_skills_directory_is_not() -> None:
-    data = json.loads(json.dumps(VALID))
-    data["agent_targets"]["claude"]["description"] = None
-
-    target = parse_manifest(json.dumps(data)).agent_targets["claude"]
-
-    assert target.description is None
-
-    data["agent_targets"]["claude"].pop("description")
-    assert parse_manifest(json.dumps(data)).agent_targets["claude"].description is None
-
-    data["agent_targets"]["claude"].pop("skills_dir")
-    with pytest.raises(ManifestError, match="agent target 'claude'.*skills_dir"):
-        parse_manifest(json.dumps(data))
+    assert not hasattr(manifest, "agent_targets")
+    assert not hasattr(manifest.components, "agent_targets")
+    assert not hasattr(manifest, "standard_compliant_agents")
+    assert not hasattr(manifest.components, "standard_compliant_agents")
+    assert "vercel-labs/skills" not in {entry.repo for entry in manifest.vendored}
+    assert {
+        ".claude/skills",
+        ".claude/skills/**",
+    } <= set(manifest.upstream["base_template"].prune)
 
 
 def test_default_manifest_declares_flat_enhancement_ids_without_token_optimize() -> None:
@@ -453,40 +401,6 @@ def test_default_manifest_mounts_every_design_reference_and_keeps_skill_mounts()
     }
     assert len(docs_mounts) == 74
     assert set(docs_mounts.values()) == {"build"}
-
-
-@pytest.mark.parametrize("field", ["skills_dir", "rules_file"])
-def test_agent_target_paths_must_stay_inside_project(field: str) -> None:
-    data = json.loads(json.dumps(VALID))
-    data["agent_targets"]["claude"][field] = "../escape"
-
-    with pytest.raises(ManifestError, match="agent target 'claude'.*relative path"):
-        parse_manifest(json.dumps(data))
-
-
-@pytest.mark.parametrize("field", ["skills_dir", "rules_file"])
-def test_agent_target_paths_reject_windows_drive_paths(field: str) -> None:
-    data = json.loads(json.dumps(VALID))
-    data["agent_targets"]["claude"][field] = "C:/outside"
-
-    with pytest.raises(ManifestError, match="agent target 'claude'.*relative path"):
-        parse_manifest(json.dumps(data))
-
-
-def test_agent_target_record_must_be_an_object() -> None:
-    data = json.loads(json.dumps(VALID))
-    data["agent_targets"]["claude"] = "invalid"
-
-    with pytest.raises(ManifestError, match="agent target 'claude' must be an object"):
-        parse_manifest(json.dumps(data))
-
-
-def test_manifest_requires_agent_target_policy() -> None:
-    data = json.loads(json.dumps(VALID))
-    data.pop("agent_targets")
-
-    with pytest.raises(ManifestError, match="'agent_targets' must be a non-empty object"):
-        parse_manifest(json.dumps(data))
 
 
 def _add_required_skill(
@@ -1436,14 +1350,11 @@ def test_component_catalog_replace_inherits_unspecified_axes_and_accepts_empty_o
 
     replaced = ComponentCatalog.replace(
         catalog,
-        standard_compliant_agents=(),
         announced_loops=(),
     )
 
     assert dict(replaced) == dict(catalog)
-    assert replaced.agent_targets == catalog.agent_targets
     assert replaced.default_set == catalog.default_set
-    assert replaced.standard_compliant_agents == ()
     assert replaced.announced_loops == ()
 
 

@@ -25,9 +25,9 @@ def test_report_summarises_written_paths_with_a_count_and_breakdown() -> None:
     answers = Answers(project_name="my-app", target_dir=Path("/does/not/exist/my-app"))
     written = [
         Path("CLAUDE.md"),
+        Path(".dev-ready.json"),
         Path(".agents") / "skills" / "security-audit" / "SKILL.md",
         Path("docs") / "requirements.md",
-        Path(".windsurf") / "skills" / "security-audit" / "SKILL.md",
     ]
 
     report = render_report(answers, PIN, written)
@@ -36,10 +36,10 @@ def test_report_summarises_written_paths_with_a_count_and_breakdown() -> None:
     assert str(answers.target_dir) in report
     assert f"{PIN.repo}@{PIN.commit[:12]}" in report
     assert "overlay files written: 4" in report
-    assert "root files: 1" in report
+    assert "root files: 2" in report
     assert "canonical agent content: 1" in report
     assert "documentation: 1" in report
-    assert "Agent Target artifacts: 1" in normalized_report
+    assert "Agent Target artifacts" not in normalized_report
     for path in written:
         assert str(path) not in report
     assert "dev-ready check" not in report
@@ -128,8 +128,7 @@ def test_actionable_steps_precede_selection_login_and_overlay_summary() -> None:
 
     assert report.index("location:") < report.index("Next Steps:")
     assert report.index("Next Steps:") < report.index("Engineering Flow")
-    assert report.index("Engineering Flow") < report.index("standard-compliant agents")
-    assert report.index("standard-compliant agents") < report.index("First Login:")
+    assert report.index("Engineering Flow") < report.index("First Login:")
     assert report.index("First Login:") < report.index("Overlay Summary:")
 
 
@@ -205,40 +204,34 @@ def test_report_names_the_password_key_but_never_a_value() -> None:
     assert "POSTGRES_PASSWORD" not in report
 
 
-def test_report_states_selected_target_artifacts_and_skills_dirs() -> None:
+def test_report_mentions_claude_link_without_agent_targets_section() -> None:
     answers = Answers(
         project_name="my-app",
         target_dir=Path("/does/not/exist/my-app"),
         selection=ProjectSelection.from_items(
             CATALOG,
             skills=frozenset({"security-audit"}),
-            agent_targets=frozenset({"claude", "windsurf"}),
         ),
     )
 
     report = render_report(answers, PIN, [], CATALOG)
 
-    assert "claude:" in report
-    assert "CLAUDE.md" in report
-    assert ".claude/skills" in report
-    assert "windsurf:" in report
-    assert ".windsurf/skills" in report
+    assert "agent targets" not in report.casefold()
+    assert "standard-compliant" not in report.casefold()
+    assert ".claude/skills -> ../.agents/skills" in report
     assert ".mcp.json" not in report
 
 
-def test_report_states_when_no_agent_targets_were_selected() -> None:
+def test_report_when_no_catalog_is_passed_lists_no_agent_targets() -> None:
     answers = Answers(
         project_name="my-app",
         target_dir=Path("/does/not/exist/my-app"),
-        selection=ProjectSelection.from_items(
-            CATALOG,
-            agent_targets=frozenset(),
-        ),
+        selection=ProjectSelection.default_set(CATALOG),
     )
 
-    report = render_report(answers, PIN, [], CATALOG)
+    report = render_report(answers, PIN, [])
 
-    assert "agent targets: (none)" in report
+    assert "agent targets" not in report.casefold()
     assert "AGENTS.md" in report
     assert "setup-project" in report
 
@@ -270,37 +263,6 @@ def test_report_distinguishes_required_loop_from_selected_enhancements() -> None
     assert "Engineering Flow (required): mattpocock" in enhanced_report
     assert "documentation skeletons: architecture, requirements" in enhanced_report
     assert "enhancements: security-audit" in enhanced_report
-
-
-def test_report_states_standard_compliant_agents_needing_no_target_selection() -> None:
-    answers = Answers(
-        project_name="my-app",
-        target_dir=Path("/does/not/exist/my-app"),
-        selection=ProjectSelection.default_set(CATALOG),
-    )
-
-    report = render_report(answers, PIN, [], CATALOG)
-
-    assert "standard-compliant agents" in report
-    assert "read .agents/skills/ directly" in report
-    agent_summary = " ".join(
-        report[
-            report.index("standard-compliant agents") : report.index("\nagent targets")
-        ].split()
-    )
-    assert f"({len(CATALOG.standard_compliant_agents)};" in agent_summary
-    assert "codex, cursor, gemini-cli, …" in agent_summary
-    unfeatured_agents = set(CATALOG.standard_compliant_agents) - {
-        "codex",
-        "cursor",
-        "gemini-cli",
-    }
-    assert all(agent_id not in agent_summary for agent_id in unfeatured_agents)
-
-
-def test_report_example_agents_exist_in_the_standard_compliant_agent_list() -> None:
-    for agent_id in ("codex", "cursor", "gemini-cli"):
-        assert agent_id in CATALOG.standard_compliant_agents
 
 
 @pytest.mark.parametrize(

@@ -8,12 +8,11 @@ always carries the pin it was released and tested with.
 import json
 import re
 from importlib import resources
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 from dev_ready.catalog_effects import CatalogEffectError, parse_catalog_effect
 from dev_ready.errors import ManifestError
 from dev_ready.manifest.models import (
-    AgentTarget,
     CATALOG_COMPONENTS,
     CatalogItem,
     ComponentCatalog,
@@ -79,10 +78,6 @@ def parse_manifest(raw: str, source: str = "<string>") -> Manifest:
         raise ManifestError(f"{source}: 'upstream' must be a non-empty object")
     upstream = {name: _parse_pin(name, entry, source) for name, entry in upstream_raw.items()}
 
-    agent_targets = _parse_agent_targets(data, source)
-    standard_compliant_agents = _parse_standard_compliant_agents(
-        data, agent_targets, source
-    )
     vendored = _parse_vendored(data, source)
     components, announced_loops = _parse_components(
         data,
@@ -103,9 +98,7 @@ def parse_manifest(raw: str, source: str = "<string>") -> Manifest:
 
     catalog = ComponentCatalog(
         components,
-        agent_targets,
         default_set,
-        standard_compliant_agents,
         announced_loops,
     )
     return Manifest(
@@ -113,9 +106,7 @@ def parse_manifest(raw: str, source: str = "<string>") -> Manifest:
         upstream=upstream,
         overlay_version=overlay_version,
         components=catalog,
-        agent_targets=agent_targets,
         default_set=default_set,
-        standard_compliant_agents=standard_compliant_agents,
         vendored=vendored,
     )
 
@@ -183,110 +174,6 @@ def _parse_default_set(
         )
 
     return DefaultSet(development_loop=development_loop)
-
-
-def _parse_agent_targets(data: dict, source: str) -> dict[str, AgentTarget]:
-    raw = data.get("agent_targets")
-    if not isinstance(raw, dict) or not raw:
-        raise ManifestError(f"{source}: 'agent_targets' must be a non-empty object")
-
-    targets: dict[str, AgentTarget] = {}
-    for target_id, entry in raw.items():
-        if (
-            not isinstance(target_id, str)
-            or not target_id
-            or not _ITEM_ID_PATTERN.fullmatch(target_id)
-        ):
-            raise ManifestError(
-                f"{source}: agent target id must match pattern, got {target_id!r}"
-            )
-        if not isinstance(entry, dict):
-            raise ManifestError(f"{source}: agent target {target_id!r} must be an object")
-
-        description = entry.get("description")
-        if description is not None and (
-            not isinstance(description, str) or not description
-        ):
-            raise ManifestError(
-                f"{source}: agent target {target_id!r} field 'description' "
-                "must be a non-empty string or null"
-            )
-        skills_dir = _parse_agent_target_path(
-            target_id, "skills_dir", entry.get("skills_dir"), source, nullable=False
-        )
-        rules_file = _parse_agent_target_path(
-            target_id, "rules_file", entry.get("rules_file"), source, nullable=True
-        )
-        assert skills_dir is not None
-        targets[target_id] = AgentTarget(
-            id=target_id,
-            description=description,
-            skills_dir=skills_dir,
-            rules_file=rules_file,
-        )
-    return targets
-
-
-def _parse_standard_compliant_agents(
-    data: dict,
-    agent_targets: dict[str, AgentTarget],
-    source: str,
-) -> tuple[str, ...]:
-    raw = data.get("standard_compliant_agents", [])
-    if not isinstance(raw, list):
-        raise ManifestError(
-            f"{source}: 'standard_compliant_agents' must be a list"
-        )
-    agents: list[str] = []
-    for identifier in raw:
-        if (
-            not isinstance(identifier, str)
-            or not _ITEM_ID_PATTERN.fullmatch(identifier)
-        ):
-            raise ManifestError(
-                f"{source}: standard-compliant agent id must match pattern, "
-                f"got {identifier!r}"
-            )
-        if identifier in agents:
-            raise ManifestError(
-                f"{source}: duplicate standard-compliant agent id {identifier!r}"
-            )
-        if identifier in agent_targets:
-            raise ManifestError(
-                f"{source}: agent id {identifier!r} cannot be both an Agent Target "
-                "and standard-compliant"
-            )
-        agents.append(identifier)
-    return tuple(agents)
-
-
-def _parse_agent_target_path(
-    target_id: str,
-    field: str,
-    value: object,
-    source: str,
-    *,
-    nullable: bool,
-) -> str | None:
-    if value is None and nullable:
-        return None
-    if not isinstance(value, str) or not value:
-        expected = "a relative path or null" if nullable else "a non-empty relative path"
-        raise ManifestError(
-            f"{source}: agent target {target_id!r} field {field!r} must be {expected}"
-        )
-    if (
-        value.startswith(("/", "\\"))
-        or bool(PureWindowsPath(value).drive)
-        or "\\" in value
-        or any(segment in {"", ".."} for segment in value.split("/"))
-    ):
-        raise ManifestError(
-            f"{source}: agent target {target_id!r} field {field!r} must be a relative path "
-            f"without '..', got {value!r}"
-        )
-    return value
-
 
 
 def _parse_pin(name: str, entry: object, source: str) -> UpstreamPin:

@@ -1,6 +1,7 @@
 """Behavior tests for the shared project-inspection seam."""
 
 from dataclasses import replace
+import os
 from pathlib import Path
 import shutil
 
@@ -57,7 +58,6 @@ def _catalog_with_second_loop() -> ComponentCatalog:
     components["skills"] = (*CATALOG["skills"], alternate)
     return ComponentCatalog(
         components,
-        CATALOG.agent_targets,
         CATALOG.default_set,
     )
 
@@ -151,7 +151,6 @@ def test_generation_inspection_allows_selected_flow_to_own_a_shared_destination(
     selection = ProjectSelection.from_items(
         CATALOG,
         skills=frozenset({"superpowers"}),
-        agent_targets=frozenset(),
     )
     materialize_project_structure(tmp_path, CATALOG, selection)
 
@@ -175,7 +174,6 @@ def test_generation_inspection_rejects_unselected_assets_inside_a_shared_destina
     selection = ProjectSelection.from_items(
         CATALOG,
         skills=frozenset({"addyosmani"}),
-        agent_targets=frozenset(),
     )
     materialize_project_structure(tmp_path, CATALOG, selection)
     stale_asset = (
@@ -264,148 +262,65 @@ def test_inspection_requires_the_selected_design_reference(tmp_path: Path) -> No
     )
 
 
-def test_inspection_requires_only_selected_agent_target_artifacts(tmp_path: Path) -> None:
+def test_inspection_requires_claude_md_and_relative_claude_skills_symlink(
+    tmp_path: Path,
+) -> None:
     selection = ProjectSelection.from_items(
         CATALOG,
         skills=frozenset({"security-audit"}),
-        agent_targets=frozenset({"windsurf"}),
     )
     materialize_project_structure(tmp_path, CATALOG, selection)
-    missing_link = tmp_path / ".windsurf/skills/security-audit"
-    if missing_link.is_symlink() or missing_link.is_junction():
-        missing_link.unlink()
-    elif missing_link.exists():
-        missing_link.unlink()
+    assert inspect_project(
+        tmp_path,
+        CATALOG,
+        ProjectExpectation.generation(selection),
+    ) == ()
+
+    (tmp_path / "CLAUDE.md").unlink()
+    (tmp_path / ".claude" / "skills").unlink()
+    issues = inspect_project(
+        tmp_path,
+        CATALOG,
+        ProjectExpectation.generation(selection),
+    )
+    assert any("CLAUDE.md" in issue.detail for issue in issues)
+    missing_link_issues = [
+        issue for issue in issues if ".claude/skills" in issue.verification_message
+    ]
+    assert missing_link_issues
+    assert "WSL" in missing_link_issues[0].verification_message
+    assert "Windows Developer Mode" in missing_link_issues[0].verification_message
+
+
+def test_inspection_rejects_wrong_or_escaping_claude_skills_link(
+    tmp_path: Path,
+) -> None:
+    selection = ProjectSelection.from_items(
+        CATALOG,
+        skills=frozenset({"security-audit"}),
+    )
+    materialize_project_structure(tmp_path, CATALOG, selection)
+    link = tmp_path / ".claude" / "skills"
+    link.unlink()
+    outside = tmp_path.parent / "outside-dir"
+    outside.mkdir(exist_ok=True)
+    os.symlink(outside, link, target_is_directory=True)
 
     issues = inspect_project(
         tmp_path,
         CATALOG,
         ProjectExpectation.generation(selection),
     )
-
     assert any(
-        issue.category == "missing agent target artifact"
-        and "windsurf" in issue.detail
-        and ".windsurf/skills/security-audit" in issue.detail
+        issue.category == "security error" and ".claude/skills" in issue.detail
         for issue in issues
     )
-    assert not any("claude" in issue.detail for issue in issues)
-    assert not any(".mcp.json" in issue.detail for issue in issues)
 
-
-def test_inspection_reports_incomplete_ignore_anchor_against_the_full_projection(
-    tmp_path: Path,
-) -> None:
-    selection = ProjectSelection.from_items(
-        CATALOG,
-        skills=frozenset({"security-audit"}),
-        agent_targets=frozenset({"claude"}),
-    )
-    materialize_project_structure(tmp_path, CATALOG, selection)
-    from dev_ready.overlay import render_ignore_anchor
-
-    anchor = tmp_path / ".claude" / "skills" / ".gitignore"
-    anchor.write_bytes(render_ignore_anchor(["setup-project"]))
-
+    link.unlink()
+    os.symlink(".agents/skills", link, target_is_directory=True)
     issues = inspect_project(
         tmp_path,
         CATALOG,
         ProjectExpectation.generation(selection),
     )
-
-    assert any(
-        ".claude/skills/.gitignore" in issue.detail
-        and "security-audit" in issue.detail
-        for issue in issues
-    )
-
-
-def test_inspection_reports_redirected_skills_directory_without_traversing(
-    tmp_path: Path,
-) -> None:
-    from dev_ready.skill_links import create_skill_link
-
-    selection = ProjectSelection.from_items(
-        CATALOG,
-        skills=frozenset({"security-audit"}),
-        agent_targets=frozenset({"claude"}),
-    )
-    materialize_project_structure(tmp_path, CATALOG, selection)
-    skills = tmp_path / ".claude" / "skills"
-    real = tmp_path / ".claude" / "skills-real"
-    skills.rename(real)
-    create_skill_link(skills, real)
-
-    issues = inspect_project(
-        tmp_path,
-        CATALOG,
-        ProjectExpectation.generation(selection),
-    )
-
-    details = [issue.detail for issue in issues]
-    assert any(
-        "claude" in detail and ".claude/skills" in detail and "must not be a link" in detail
-        for detail in details
-    )
-    assert not any("security-audit" in detail for detail in details)
-    assert not any(".gitignore" in detail for detail in details)
-
-
-def test_inspection_reports_stale_links_and_extra_anchor_names(
-    tmp_path: Path,
-) -> None:
-    from dev_ready.overlay import render_ignore_anchor
-    from dev_ready.skill_links import create_skill_link
-
-    selection = ProjectSelection.from_items(
-        CATALOG,
-        skills=frozenset({"security-audit"}),
-        agent_targets=frozenset({"claude"}),
-    )
-    materialize_project_structure(tmp_path, CATALOG, selection)
-    canonical = tmp_path / ".agents" / "skills" / "security-audit"
-    stale = tmp_path / ".claude" / "skills" / "retired-skill"
-    create_skill_link(stale, canonical)
-    names = ["setup-project", "security-audit", "retired-skill"]
-    (tmp_path / ".claude" / "skills" / ".gitignore").write_bytes(
-        render_ignore_anchor(names)
-    )
-
-    issues = inspect_project(
-        tmp_path,
-        CATALOG,
-        ProjectExpectation.generation(selection),
-    )
-    details = [issue.detail for issue in issues]
-    assert any("retired-skill" in detail and "stale" in detail for detail in details)
-    assert any(".gitignore" in detail and "retired-skill" in detail for detail in details)
-
-
-def test_inspection_reports_an_obsolete_unselected_nested_anchor(
-    tmp_path: Path,
-) -> None:
-    selection = ProjectSelection.from_items(
-        CATALOG,
-        skills=frozenset({"security-audit"}),
-        agent_targets=frozenset({"claude", "windsurf"}),
-    )
-    materialize_project_structure(tmp_path, CATALOG, selection)
-    claude_only = ProjectSelection.from_items(
-        CATALOG,
-        skills=frozenset({"security-audit"}),
-        agent_targets=frozenset({"claude"}),
-    )
-
-    issues = inspect_project(
-        tmp_path,
-        CATALOG,
-        ProjectExpectation.generation(claude_only),
-    )
-    details = [issue.detail for issue in issues]
-    assert (tmp_path / ".windsurf" / "skills" / ".gitignore").is_file()
-    assert any(
-        "windsurf" in detail
-        and ".windsurf/skills/.gitignore" in detail
-        and "obsolete" in detail
-        for detail in details
-    )
+    assert any(".claude/skills" in issue.detail for issue in issues)

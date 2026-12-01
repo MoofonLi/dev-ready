@@ -38,7 +38,6 @@ def _catalog_with_second_loop() -> ComponentCatalog:
     components["skills"] = (*CATALOG["skills"], alternate)
     return ComponentCatalog(
         components,
-        CATALOG.agent_targets,
         CATALOG.default_set,
     )
 
@@ -61,11 +60,11 @@ def test_default_set_is_the_loop_without_optional_items() -> None:
     assert not hasattr(selection, "docs")
     assert not hasattr(selection, "categories")
     assert not hasattr(selection, "mcp")
-    assert selection.agent_targets == frozenset({"claude"})
+    assert not hasattr(selection, "agent_targets")
 
 
 def test_default_set_requires_declared_default_set() -> None:
-    catalog = ComponentCatalog(dict(CATALOG), CATALOG.agent_targets, default_set=None)
+    catalog = ComponentCatalog(dict(CATALOG), default_set=None)
 
     with pytest.raises(InvalidArgumentsError, match="Default Set"):
         ProjectSelection.default_set(catalog)
@@ -153,7 +152,6 @@ def _dependency_catalog() -> ComponentCatalog:
             ),
             "docs": (),
         },
-        agent_targets={},
         default_set=DefaultSet(development_loop="mattpocock"),
     )
 

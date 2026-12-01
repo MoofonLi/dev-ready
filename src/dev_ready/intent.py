@@ -1,4 +1,4 @@
-"""Generation Intent: resolved name, destination, catalog selection, Agent Targets."""
+"""Generation Intent: resolved name, destination, catalog selection."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from dev_ready.errors import InvalidArgumentsError
 from dev_ready.manifest.models import ComponentCatalog
 
 _PROJECT_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")
-_DEFAULT_AGENT_TARGETS = frozenset({"claude"})
 
 
 def validate_project_name(project_name: str) -> None:
@@ -29,7 +28,6 @@ class ProjectSelection:
     skills: frozenset[str] = frozenset()
     docs_items: frozenset[str] = frozenset()
     development_loop: str = ""
-    agent_targets: frozenset[str] = frozenset()
 
     @classmethod
     def _create(
@@ -38,13 +36,11 @@ class ProjectSelection:
         skills: frozenset[str],
         docs_items: frozenset[str],
         development_loop: str,
-        agent_targets: frozenset[str],
     ) -> ProjectSelection:
         selection = object.__new__(cls)
         object.__setattr__(selection, "skills", skills)
         object.__setattr__(selection, "docs_items", docs_items)
         object.__setattr__(selection, "development_loop", development_loop)
-        object.__setattr__(selection, "agent_targets", agent_targets)
         return selection
 
     @classmethod
@@ -54,13 +50,7 @@ class ProjectSelection:
             skills=frozenset(),
             docs_items=frozenset(),
             development_loop="",
-            agent_targets=frozenset({"claude"}),
         )
-
-    @classmethod
-    def default_agent_targets(cls, catalog: ComponentCatalog) -> frozenset[str]:
-        """Return the validated default Agent Target selection."""
-        return _DEFAULT_AGENT_TARGETS & catalog.agent_target_ids
 
     @classmethod
     def empty(cls) -> ProjectSelection:
@@ -69,7 +59,6 @@ class ProjectSelection:
             skills=frozenset(),
             docs_items=frozenset(),
             development_loop="",
-            agent_targets=frozenset(),
         )
 
     @classmethod
@@ -80,7 +69,6 @@ class ProjectSelection:
         skills: frozenset[str] = frozenset(),
         docs_items: frozenset[str] = frozenset(),
         development_loop: str | None = None,
-        agent_targets: frozenset[str] | None = None,
         require_development_loop: bool = True,
     ) -> ProjectSelection:
         """Build validated selection intent from item and flow ids."""
@@ -95,10 +83,6 @@ class ProjectSelection:
 
         _validate_items("skills", resolved_skills, catalog)
         _validate_items("docs", docs_items, catalog)
-        resolved_targets = (
-            catalog.agent_target_ids if agent_targets is None else agent_targets
-        )
-        _validate_agent_targets(resolved_targets, catalog)
         resolved_skills, resolved_loop = _resolve_development_loop(
             catalog,
             resolved_skills,
@@ -110,7 +94,6 @@ class ProjectSelection:
             skills=resolved_skills,
             docs_items=resolved_docs,
             development_loop=resolved_loop,
-            agent_targets=resolved_targets,
         )
 
     @classmethod
@@ -133,7 +116,6 @@ class ProjectSelection:
                 if item.kind != "development-loop" or item.id == chosen_loop
             ),
             docs_items=catalog.item_ids("docs"),
-            agent_targets=catalog.agent_target_ids,
         )
 
     @classmethod
@@ -146,7 +128,6 @@ class ProjectSelection:
             catalog,
             skills=frozenset({default_set.development_loop}),
             docs_items=frozenset(),
-            agent_targets=cls.default_agent_targets(catalog),
         )
 
     def items(self, name: str) -> frozenset[str]:
@@ -202,25 +183,6 @@ def _resolve_development_loop(
     return selected_skills | frozenset({development_loop}), development_loop
 
 
-def _validate_agent_targets(
-    selected: frozenset[str],
-    catalog: ComponentCatalog,
-) -> None:
-    valid = catalog.agent_target_ids
-    standard_agents = frozenset(catalog.standard_compliant_agents)
-    for target in sorted(selected):
-        if target in standard_agents:
-            raise InvalidArgumentsError(
-                f"Agent Target {target!r} reads standard '.agents/skills/' directly, "
-                "needs no Agent Target, and is already supported."
-            )
-    unknown = sorted(selected - valid)
-    if unknown:
-        raise InvalidArgumentsError(
-            f"unknown agent target ids: {unknown!r}"
-        )
-
-
 def _resolve_requirements(
     name: str,
     selected: frozenset[str],
@@ -271,7 +233,3 @@ class Answers:
     @property
     def development_loop(self) -> str:
         return self.selection.development_loop
-
-    @property
-    def agent_targets(self) -> frozenset[str]:
-        return self.selection.agent_targets

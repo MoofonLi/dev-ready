@@ -1,8 +1,7 @@
 """Build and apply dev-ready overlay content.
 
-Overlay assets are local package resources.  This module never fetches from the
-network; ``build_overlay_content`` is also shared with the offline upgrader so
-there is one authoritative rendering of managed files.
+Overlay assets are local package resources. This module never fetches from the
+network.
 """
 
 from collections.abc import Collection
@@ -10,31 +9,24 @@ from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
 
-from dev_ready.agent_targets import (
-    CANONICAL_SKILLS_ROOT,
-    project_targets,
-    skill_names_from_content,
-)
 from dev_ready.catalog_effects import CatalogEffectError
 from dev_ready.errors import OverlayError
+from dev_ready.executable_modes import declared_executable_paths
+from dev_ready.intent import Answers
 from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog, UpstreamPin, VendoredPin
+from dev_ready.overlay.executable import apply_executable_modes
 from dev_ready.overlay.infrastructure import (
     documentation_scaffold_paths,
     skill_infrastructure_paths,
 )
-from dev_ready.executable_modes import declared_executable_paths
-from dev_ready.overlay.executable import apply_executable_modes
 from dev_ready.overlay.rendering import TEMPLATE_SUFFIX as _TEMPLATE_SUFFIX
 from dev_ready.overlay.rendering import inject_mounted_enhancements as _inject_mounts
 from dev_ready.overlay.rendering import render_asset as _render_asset
 from dev_ready.overlay.stamp_rendering import render_stamp
-from dev_ready.intent import Answers
 
 __all__ = [
     "apply_overlay",
     "build_overlay_content",
-    "projected_skill_link_pairs",
-    "render_ignore_anchor",
     "render_stamp",
 ]
 
@@ -47,13 +39,12 @@ def build_overlay_content(
 ) -> dict[str, bytes]:
     """Return every whole-file overlay write, fully rendered but not written.
 
-    Keys are POSIX-relative project paths and preserve generation's historical
-    write order.  Reading package resources is necessary; this function never
-    reads from or mutates the destination project.
+    Keys are POSIX-relative project paths and preserve deterministic write order.
+    Reading package resources is necessary; this function never reads from or
+    mutates the destination project.
     """
     templates_root = resources.files("dev_ready").joinpath("templates")
     content: dict[str, bytes] = {}
-    projection = project_targets(catalog, answers.agent_targets)
 
     def add_bytes(dest_rel: Path, data: bytes) -> None:
         path = dest_rel.as_posix()
@@ -67,14 +58,17 @@ def build_overlay_content(
     def collect(source: Traversable, dest_rel: Path) -> None:
         if source.is_dir():
             for entry in sorted(source.iterdir(), key=lambda item: item.name):
-                next_name = entry.name.removesuffix(_TEMPLATE_SUFFIX) if not entry.is_dir() else entry.name
+                next_name = (
+                    entry.name.removesuffix(_TEMPLATE_SUFFIX)
+                    if not entry.is_dir()
+                    else entry.name
+                )
                 collect(entry, dest_rel / next_name)
             return
         add(source, dest_rel)
 
     add(templates_root.joinpath("rules", "AGENTS.md.tmpl"), Path("AGENTS.md"))
-    for rules_file in projection.rules_files:
-        add_bytes(Path(rules_file), b"@AGENTS.md\n")
+    add_bytes(Path("CLAUDE.md"), b"@AGENTS.md\n")
     add(templates_root.joinpath("readme", "README.md.tmpl"), Path("README.md"))
     # Upstream's root ignore file is pruned so this replacement can own the path
     # (FR-38, the shape FR-7/FR-8 already use for README.md). The source asset is
@@ -108,41 +102,9 @@ def build_overlay_content(
     for source, destination in skill_infrastructure_paths():
         collect(templates_root.joinpath(source), destination)
 
-    skill_names = skill_names_from_content(content)
-    if skill_names:
-        anchor = render_ignore_anchor(skill_names)
-        for target in projection.skill_targets:
-            add_bytes(projection.ignore_anchor_path(target), anchor)
-
     for source, destination in documentation_scaffold_paths():
         collect(templates_root.joinpath(source), destination)
     return content
-
-
-_IGNORE_ANCHOR_HEADER = (
-    "# Machine-local Skill Links. They are not version-controlled.\n"
-    "# After cloning, restore them with: uvx dev-ready upgrade\n"
-)
-
-
-def render_ignore_anchor(skill_names: Collection[str]) -> bytes:
-    """Render one nested Git safety anchor for the projected Skill Links."""
-    return (
-        _IGNORE_ANCHOR_HEADER + "".join(f"{name}\n" for name in skill_names)
-    ).encode("utf-8")
-
-
-def projected_skill_link_pairs(
-    answers: Answers, catalog: ComponentCatalog
-) -> tuple[tuple[Path, Path], ...]:
-    """Relative (link, canonical) pairs derived from desired overlay content."""
-    names = skill_names_from_content(build_overlay_content(answers, catalog))
-    projection = project_targets(catalog, answers.agent_targets)
-    return tuple(
-        (projection.link_path(target, name), Path(*CANONICAL_SKILLS_ROOT) / name)
-        for target in projection.skill_targets
-        for name in names
-    )
 
 
 def apply_overlay(

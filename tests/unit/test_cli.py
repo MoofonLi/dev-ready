@@ -659,8 +659,7 @@ def test_with_flag_selects_across_skills_and_docs() -> None:
             ["init", "my-app"],
             "generate",
             TargetDirectoryError(
-                "failed to create Skill Link at .claude/skills/implement: "
-                "the destination was restored"
+                "target directory my-app has colliding top-level entries: .claude."
             ),
             4,
         ),
@@ -668,15 +667,15 @@ def test_with_flag_selects_across_skills_and_docs() -> None:
             ["init", "my-app"],
             "generate",
             VerificationError(
-                "failed to create Skill Link at .claude/skills/implement: "
-                "[Errno 1] Operation not permitted. Choose a different destination "
-                "location on a filesystem that supports directory links."
+                "failed to create symlink at .claude/skills: "
+                "[Errno 1] Operation not permitted. Run dev-ready inside WSL or enable "
+                "Windows Developer Mode."
             ),
             5,
         ),
     ],
 )
-def test_cli_maps_skill_link_failures_without_a_new_exit_code(
+def test_cli_maps_symlink_and_collision_failures_without_a_new_exit_code(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     command: list[str],

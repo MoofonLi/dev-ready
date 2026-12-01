@@ -63,17 +63,6 @@ jobs:
         run: |
           python3 scripts/check_ignore_drift.py
 
-  # ADR-019 drift guard. The script is stdlib-only and fetches the pinned
-  # reference installer itself, so this job needs network but no project
-  # environment.
-  agent-target-drift:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Run Agent Target Map drift check
-        run: python3 scripts/sync_agent_targets.py --check
-
   # FR-5 lives here, not on the user's machine (docs/architecture.md,
   # Deployment Architecture): generate a real project against the
   # manifest-pinned commit, then build and boot it with Docker Compose and
@@ -134,27 +123,3 @@ jobs:
         if: always() && steps.generate.outcome == 'success'
         working-directory: demo-app
         run: docker compose down -v
-
-  # ADR-028 / FR-46. Windows junctions, Git exclusion, and moved-project
-  # repair cannot be proven on Ubuntu. Existing Ubuntu jobs stay unchanged.
-  windows-lifecycle:
-    needs: test
-    runs-on: windows-latest
-    timeout-minutes: 40
-    # Forces UTF-8 for pytest's own stdio and everything it spawns (PEP 540).
-    # Without it, windows-latest defaults console I/O to the cp1252 codepage;
-    # a subprocess's non-ASCII output (e.g. the em dash in a released wheel's
-    # report text) decodes cleanly as UTF-8 but then can't be re-printed on a
-    # cp1252 stdout, crashing the test harness with UnicodeEncodeError before
-    # any assertion runs.
-    env:
-      PYTHONUTF8: "1"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - name: Sync dependencies
-        run: uv sync --dev
-      - name: Run full offline suite
-        run: uv run pytest
-      - name: Run real generation
-        run: uv run pytest -m network tests/e2e/test_init_real.py -s

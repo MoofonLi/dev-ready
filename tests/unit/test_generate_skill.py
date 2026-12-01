@@ -193,10 +193,6 @@ def test_skill_category_and_item_ids_match_the_current_manifest() -> None:
     assert _documented_ids(text, "Engineering Flow") == set(
         CATALOG.development_loop_ids
     )
-    assert _documented_ids(text, "Agent Target") == set(CATALOG.agent_target_ids)
-    assert _documented_ids(text, "standard-compliant agent") == set(
-        MANIFEST.standard_compliant_agents
-    )
     retired_ids = _documented_retired_ids(text)
     assert retired_ids == EXPECTED_RETIRED_DEV_IDS
     for retired_id in retired_ids:

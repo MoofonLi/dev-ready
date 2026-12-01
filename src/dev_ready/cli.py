@@ -285,7 +285,6 @@ def build_answers(args: argparse.Namespace, catalog: ComponentCatalog) -> Answer
             catalog,
             skills=selected["skills"] | frozenset({flow}),
             docs_items=selected["docs"],
-            agent_targets=ProjectSelection.default_agent_targets(catalog),
         )
 
     return Answers(

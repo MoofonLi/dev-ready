@@ -130,17 +130,55 @@ def test_verify_raises_when_selected_item_path_is_missing(tmp_path: Path) -> Non
         verify_project(tmp_path, ans, CATALOG)
 
 
-def test_verify_rejects_a_real_occupant_at_a_skill_link_path(tmp_path: Path) -> None:
+def test_verify_rejects_a_real_occupant_at_claude_skills_link_path(tmp_path: Path) -> None:
     ans = _answers(tmp_path, skills_items=frozenset({"security-audit"}))
     _make_complete_project(tmp_path, ans)
-    link = tmp_path / ".claude" / "skills" / "security-audit"
-    if link.is_symlink() or link.is_junction():
+    link = tmp_path / ".claude" / "skills"
+    if link.is_symlink():
         link.unlink()
     elif link.exists():
         shutil.rmtree(link)
     link.write_text("not a link\n", encoding="utf-8")
 
-    with pytest.raises(VerificationError, match="invalid Skill Link structure"):
+    with pytest.raises(VerificationError, match=r"\.claude/skills"):
+        verify_project(tmp_path, ans, CATALOG)
+
+
+def test_verify_creates_claude_skills_symlink_and_checks_wsl_guidance_on_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ans = _answers(tmp_path, skills_items=frozenset({"security-audit"}))
+    _make_generated_project(tmp_path, ans)
+    link = tmp_path / ".claude" / "skills"
+    assert not link.exists() and not link.is_symlink()
+
+    def _fail_symlink(*args: object, **kwargs: object) -> None:
+        raise OSError(1, "Operation not permitted")
+
+    monkeypatch.setattr(os, "symlink", _fail_symlink)
+    with pytest.raises(VerificationError) as excinfo:
+        verify_project(tmp_path, ans, CATALOG)
+    message = str(excinfo.value)
+    assert ".claude/skills" in message
+    assert "WSL" in message
+    assert "Windows Developer Mode" in message
+
+    monkeypatch.undo()
+    verify_project(tmp_path, ans, CATALOG)
+    assert link.is_symlink()
+    assert os.readlink(link) == "../.agents/skills"
+    assert link.resolve() == (tmp_path / ".agents" / "skills").resolve()
+
+
+def test_verify_rejects_claude_skills_symlink_pointing_elsewhere(tmp_path: Path) -> None:
+    ans = _answers(tmp_path, skills_items=frozenset({"security-audit"}))
+    _make_complete_project(tmp_path, ans)
+    link = tmp_path / ".claude" / "skills"
+    link.unlink()
+    (tmp_path / "elsewhere").mkdir()
+    os.symlink("../elsewhere", link, target_is_directory=True)
+
+    with pytest.raises(VerificationError, match=r"\.claude/skills"):
         verify_project(tmp_path, ans, CATALOG)
 
 
@@ -153,12 +191,14 @@ def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
         verify_project(tmp_path, ans, CATALOG)
 
 
-def test_verify_always_applied_files_with_unselected_item_still_passes(tmp_path: Path) -> None:
+def test_verify_requires_claude_md_unconditionally(tmp_path: Path) -> None:
     ans = _answers(tmp_path, skills_items=frozenset())
     _make_complete_project(tmp_path, ans)
-    # create always applied file CLAUDE.md
-    (tmp_path / "CLAUDE.md").write_text("stub", encoding="utf-8")
     verify_project(tmp_path, ans, CATALOG)
+    (tmp_path / "CLAUDE.md").unlink()
+
+    with pytest.raises(VerificationError, match="CLAUDE.md"):
+        verify_project(tmp_path, ans, CATALOG)
 
 
 def test_verify_selection_matrix_all_on(tmp_path: Path) -> None:

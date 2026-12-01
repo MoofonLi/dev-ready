@@ -7,20 +7,13 @@ unit tests do). See docs/architecture.md, Module Boundary.
 
 from pathlib import Path
 
+from dev_ready.intent import Answers
 from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog, UpstreamPin
 from dev_ready.presentation import PresentationStyle, ScreenBlock, ScreenLine, render_screen
-from dev_ready.intent import Answers
 
 __all__ = ["render_report"]
 
-# FR-38. `admin@example.com` is upstream's own `first_superuser` default and
-# dev-ready does not override it, so it is a value this renderer knows without
-# reading anything. The password is generated per project and is named by key
-# only: a secret echoed to a terminal lands in scrollback, in CI logs, and in
-# whatever captured the command's output, and the file is already the right
-# place for it.
 _SUPERUSER_EMAIL = "admin@example.com"
-_STANDARD_AGENT_EXAMPLES = ("codex", "cursor", "gemini-cli")
 _CREDENTIAL_DISCLOSURE = ScreenBlock(
     heading="First Login:",
     lines=(
@@ -44,7 +37,7 @@ def render_report(
     style: PresentationStyle = PresentationStyle(),
 ) -> str:
     """Render the full success message `cli.py` prints verbatim after generation."""
-    blocks = (
+    blocks: list[ScreenBlock] = [
         ScreenBlock(
             heading=f"project generated: {answers.project_name}",
             lines=(
@@ -53,10 +46,10 @@ def render_report(
             ),
         ),
         _render_next_steps(answers),
-        _render_selection_block(answers, catalog),
-        _CREDENTIAL_DISCLOSURE,
-        _render_overlay_summary(written),
-    )
+    ]
+    if catalog is not None:
+        blocks.append(_render_selection_block(answers, catalog))
+    blocks.extend((_CREDENTIAL_DISCLOSURE, _render_overlay_summary(written)))
     return render_screen(blocks, style=style)
 
 
@@ -70,9 +63,6 @@ def _render_next_steps(answers: Answers) -> ScreenBlock:
                 "ask your coding agent to run `/setup-project` before the first start",
                 "(the superuser is created on that first start)",
             ),
-            # "docker compose watch" is the dev workflow for
-            # fastapi/full-stack-fastapi-template as of the manifest-pinned commit.
-            # Update when a manifest bump changes the upstream workflow.
             ("docker compose watch   (see AGENTS.md for other commands)",),
             ("read AGENTS.md for the full picture",),
         )
@@ -89,7 +79,6 @@ def _render_overlay_summary(written: list[Path]) -> ScreenBlock:
         "root files": 0,
         "canonical agent content": 0,
         "documentation": 0,
-        "Agent Target artifacts": 0,
     }
     for path in written:
         if len(path.parts) == 1:
@@ -98,8 +87,6 @@ def _render_overlay_summary(written: list[Path]) -> ScreenBlock:
             counts["canonical agent content"] += 1
         elif path.parts[0] == "docs":
             counts["documentation"] += 1
-        else:
-            counts["Agent Target artifacts"] += 1
     breakdown = "; ".join(f"{label}: {count}" for label, count in counts.items())
     return ScreenBlock(
         heading="Overlay Summary:",
@@ -112,11 +99,8 @@ def _render_overlay_summary(written: list[Path]) -> ScreenBlock:
 
 def _render_selection_block(
     answers: Answers,
-    catalog: ComponentCatalog | None,
+    catalog: ComponentCatalog,
 ) -> ScreenBlock:
-    if catalog is None:
-        target_ids = ", ".join(sorted(answers.agent_targets)) or "(none)"
-        return ScreenBlock(heading=f"agent targets: {target_ids}", lines=())
     selected_ids = frozenset().union(
         *(answers.items(component) for component in CATALOG_COMPONENTS)
     )
@@ -128,39 +112,10 @@ def _render_selection_block(
     lines = [
         ScreenLine("documentation skeletons: architecture, requirements"),
         ScreenLine("enhancements: " + (", ".join(selected_enhancements) or "(none)")),
-        *(ScreenLine(line) for line in _render_agent_targets(answers, catalog)),
+        ScreenLine("agents: AGENTS.md, CLAUDE.md, .agents/skills/"),
+        ScreenLine("claude skills link: .claude/skills -> ../.agents/skills", wrap=False),
     ]
     return ScreenBlock(
         heading=f"Engineering Flow (required): {answers.selection.development_loop}",
         lines=tuple(lines),
     )
-
-
-def _render_agent_targets(
-    answers: Answers,
-    catalog: ComponentCatalog,
-) -> list[str]:
-    lines: list[str] = []
-    if catalog.standard_compliant_agents:
-        agents_str = ", ".join(_STANDARD_AGENT_EXAMPLES)
-        lines.append(
-            "standard-compliant agents "
-            f"({len(catalog.standard_compliant_agents)}; read .agents/skills/ directly — "
-            f"no target selection needed): {agents_str}, …"
-        )
-    if not answers.agent_targets:
-        lines.append("agent targets: (none)")
-        return lines
-    targets = catalog.agent_targets
-
-    lines.append("agent targets:")
-    for target_id in sorted(answers.agent_targets):
-        target = targets[target_id]
-        artifacts: list[str] = []
-        if target.rules_file is not None:
-            artifacts.append(f"rules pointer {target.rules_file}")
-        if answers.include_skills:
-            artifacts.append(f"skill links in {target.skills_dir}")
-        received = ", ".join(artifacts) if artifacts else "no target-specific files"
-        lines.append(f"  {target_id}: {received}")
-    return lines

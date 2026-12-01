@@ -167,7 +167,6 @@ def test_sync_all_empty_vendored_returns_zero(tmp_path: Path) -> None:
         """{
   "manifest_version": 1,
   "default_set": {"development_loop": "sample-loop"},
-  "agent_targets": {"claude": {"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md"}},
   "upstream": {
     "base_template": {
       "repo": "fastapi/full-stack-fastapi-template",
@@ -189,7 +188,7 @@ def test_sync_all_empty_vendored_returns_zero(tmp_path: Path) -> None:
 
 def test_pathless_provenance_entry_does_not_require_sync() -> None:
     pathless = _pin(
-        "vercel-labs/skills",
+        "owner/derived-data-only",
         "1164afa5f0e21ebd01e6fc11249759353f494ad1",
         "MIT",
         [],

@@ -19,18 +19,8 @@ from dev_ready.errors import TargetDirectoryError
 from dev_ready.fetch import fetch_snapshot
 from dev_ready.inspection import REQUIRED_UPSTREAM_PATHS
 from dev_ready.manifest import ComponentCatalog, UpstreamPin, VendoredPin
-from dev_ready.overlay import (
-    apply_overlay,
-    build_overlay_content,
-    projected_skill_link_pairs,
-)
+from dev_ready.overlay import apply_overlay, build_overlay_content
 from dev_ready.intent import Answers
-from dev_ready.skill_links import (
-    PathKind,
-    classify_path,
-    create_skill_link,
-    remove_link_object,
-)
 from dev_ready.verify import verify_project
 
 __all__ = [
@@ -114,7 +104,11 @@ def preflight_generation(
 
     overlay_names = {
         Path(relative).parts[0]
-        for relative in (*build_overlay_content(answers, catalog), ".dev-ready.json")
+        for relative in (
+            *build_overlay_content(answers, catalog),
+            ".dev-ready.json",
+            ".claude/skills",
+        )
     }
     known_upstream_names = {
         Path(relative).parts[0] for relative in REQUIRED_UPSTREAM_PATHS
@@ -185,8 +179,6 @@ def generate(
             lambda: _finalize_project(
                 project_staging,
                 answers.target_dir,
-                answers,
-                catalog,
                 destination=destination,
             ),
         )
@@ -323,77 +315,15 @@ def _is_third_party_origin(origin: str) -> bool:
 def _finalize_project(
     project_staging: Path,
     target_dir: Path,
-    answers: Answers,
-    catalog: ComponentCatalog,
     *,
     destination: DestinationState,
 ) -> None:
     _prune_empty_dirs(project_staging)
-    moved_entries = _finalize(
+    _finalize(
         project_staging,
         target_dir,
         destination=destination,
     )
-    created: list[Path] = []
-    try:
-        for link_rel, canonical_rel in projected_skill_link_pairs(answers, catalog):
-            canonical = target_dir / canonical_rel
-            if classify_path(canonical) != PathKind.DIRECTORY:
-                continue
-            link_path = target_dir / link_rel
-            create_skill_link(link_path, canonical)
-            created.append(link_path)
-    except OSError as error:
-        for link_path in created:
-            try:
-                remove_link_object(link_path)
-            except OSError:
-                pass
-        _restore_target_after_link_failure(
-            target_dir,
-            project_staging,
-            destination=destination,
-            moved_entries=moved_entries,
-            cause=error,
-        )
-
-
-def _restore_target_after_link_failure(
-    target_dir: Path,
-    staging_dir: Path,
-    *,
-    destination: DestinationState,
-    moved_entries: Collection[str],
-    cause: OSError,
-) -> None:
-    if destination.kind is DestinationKind.OCCUPIED:
-        staged_entries = tuple(staging_dir / name for name in moved_entries)
-        unrestored = _restore_moved_entries(staged_entries, staging_dir, target_dir)
-        if unrestored:
-            joined = ", ".join(unrestored)
-            raise TargetDirectoryError(
-                f"failed to create Skill Links in {target_dir}: {cause}; "
-                f"also failed to restore generated entries still in the target: {joined}. "
-                "Manual recovery may be required."
-            ) from cause
-        raise TargetDirectoryError(
-            f"failed to create Skill Links in {target_dir}: {cause}"
-        ) from cause
-
-    try:
-        if target_dir.exists():
-            shutil.rmtree(target_dir)
-        if destination.kind is DestinationKind.EMPTY:
-            target_dir.mkdir()
-    except OSError as restore_error:
-        raise TargetDirectoryError(
-            f"failed to create Skill Links in {target_dir}: {cause}; "
-            f"also failed to restore the original target ({target_dir}): {restore_error}. "
-            "Manual recovery may be required."
-        ) from cause
-    raise TargetDirectoryError(
-        f"failed to create Skill Links in {target_dir}: {cause}"
-    ) from cause
 
 
 def _template_data(answers: Answers) -> dict[str, str]:
@@ -536,7 +466,7 @@ def _restore_moved_entries(
         try:
             target_entry.rename(staging_dir / staged_entry.name)
         except OSError:
-            if classify_path(target_entry) is not PathKind.ABSENT:
+            if target_entry.exists() or target_entry.is_symlink():
                 unrestored.append(staged_entry.name)
     return tuple(sorted(unrestored))
 
@@ -591,7 +521,7 @@ def _prune_empty_dirs(root: Path) -> None:
     import os
     for dirpath, _, _ in os.walk(root, topdown=False):
         path = Path(dirpath)
-        if path == root:
+        if path == root or path.is_symlink():
             continue
         if not any(path.iterdir()):
             try:

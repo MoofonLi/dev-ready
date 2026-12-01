@@ -110,18 +110,8 @@ class CatalogItem:
         return MappingProxyType(dict(self.role_bindings))
 
 
-@dataclass(frozen=True)
-class AgentTarget:
-    """One native Agent Target layout declared by the manifest."""
-
-    id: str
-    description: str | None
-    skills_dir: str
-    rules_file: str | None
-
-
 class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
-    """The catalog every module queries: items, default set, Agent Targets.
+    """The catalog every module queries: items and default set.
 
     Callers take this type, not the bare mapping it subclasses — the extra axes
     are part of the interface, and every question they get asked is answered
@@ -131,15 +121,11 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
     def __init__(
         self,
         components: Mapping[str, tuple[CatalogItem, ...]],
-        agent_targets: Mapping[str, AgentTarget],
         default_set: DefaultSet | None = None,
-        standard_compliant_agents: Iterable[str] = (),
         announced_loops: Iterable[CatalogItem] = (),
     ) -> None:
         super().__init__(components)
-        self.agent_targets = dict(agent_targets)
         self.default_set = default_set
-        self.standard_compliant_agents = tuple(standard_compliant_agents)
         self.announced_loops = tuple(announced_loops)
         loops = tuple(
             item for item in self.all_items() if item.kind == "development-loop"
@@ -153,9 +139,7 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
         catalog: ComponentCatalog,
         *,
         components: Mapping[str, tuple[CatalogItem, ...]] | None = None,
-        agent_targets: Mapping[str, AgentTarget] | None = None,
         default_set: DefaultSet | None | object = _UNSET,
-        standard_compliant_agents: Iterable[str] | None = None,
         announced_loops: Iterable[CatalogItem] | None = None,
     ) -> ComponentCatalog:
         """Copy a catalog, replacing only explicitly supplied axes."""
@@ -166,13 +150,7 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
         )
         return cls(
             components if components is not None else catalog,
-            agent_targets if agent_targets is not None else catalog.agent_targets,
             resolved_default_set,
-            (
-                standard_compliant_agents
-                if standard_compliant_agents is not None
-                else catalog.standard_compliant_agents
-            ),
             announced_loops if announced_loops is not None else catalog.announced_loops,
         )
 
@@ -205,10 +183,6 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
         )
 
     @property
-    def agent_target_ids(self) -> frozenset[str]:
-        return frozenset(self.agent_targets)
-
-    @property
     def default_development_loop(self) -> str:
         """The Default Set's loop, or '' for a catalog that declares no Default Set."""
         return self.default_set.development_loop if self.default_set is not None else ""
@@ -222,7 +196,5 @@ class Manifest:
     upstream: dict[str, UpstreamPin]
     overlay_version: str
     components: ComponentCatalog
-    agent_targets: dict[str, AgentTarget]
     default_set: DefaultSet
-    standard_compliant_agents: tuple[str, ...]
     vendored: tuple[VendoredPin, ...] = ()
