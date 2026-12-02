@@ -6,11 +6,7 @@ Rules for all AI agents working in this repository (`CLAUDE.md` imports this fil
 
 dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
 
-Current phase: **v1.0 implemented on branch `v1.0-simplify`, ready for v1.0 review and release** (governed by [ADR-032](docs/decisions/adr-032-v1-simplification-and-copier-free-upstream.md) and [docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md](docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md)).
-
-### v1.0 review handoff note
-
-Moofon does not read code and does not approve individual commits during the v1.0 review; report progress to him in plain Traditional Chinese. If asked to review v1.0 (e.g. `"審查 v1.0"`): run `code-review` on branch `v1.0-simplify` against commit `6b2bae4` (`docs(v1.0): decide and spec the v1.0 simplification and upstream migration`), check the Spec axis against [docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md](docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md) and [ADR-032](docs/decisions/adr-032-v1-simplification-and-copier-free-upstream.md), tick every item of the spec's Review checklist, generate one real project into a scratch directory and inspect it, fix and commit any issues found, merge `v1.0-simplify` into `main`, push, watch CI until green, and then ask Moofon once whether to publish `v1.0.0` to PyPI (if yes, run the `release` skill and `gh workflow enable upstream-bump.yml`).
+Current phase: **v1.0 implemented, reviewed, and merged into `main`; awaiting the `v1.0.0` release** (governed by [ADR-032](docs/decisions/adr-032-v1-simplification-and-copier-free-upstream.md) and [docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md](docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md)). Until `1.0.0` is on PyPI, the skill on `main` still pins `0.13.0`, whose CLI does not accept the v1.0 flags; release promptly. After the release, run `gh workflow enable upstream-bump.yml`.
 
 ## Read before writing code
 
