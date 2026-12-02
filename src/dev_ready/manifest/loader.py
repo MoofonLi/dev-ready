@@ -17,6 +17,7 @@ from dev_ready.manifest.models import (
     CatalogItem,
     ComponentCatalog,
     DefaultSet,
+    InstallRequirement,
     ItemPath,
     Manifest,
     RETIRED_LOOP_ITEM_IDS,
@@ -561,6 +562,9 @@ def _parse_components(
                     )
 
             requires = _parse_requirements(comp_name, item_id, item_entry, source)
+            install_requirement = _parse_install_requirement(
+                comp_name, item_id, item_entry, source
+            )
 
             try:
                 effect = parse_catalog_effect(
@@ -633,6 +637,7 @@ def _parse_components(
                     chain=chain,
                     role_bindings=roles,
                     convention=convention,
+                    install_requirement=install_requirement,
                 )
             )
 
@@ -834,6 +839,34 @@ def _parse_loop_roles(
             role_targets.append(step)
         roles[role_name] = tuple(role_targets)
     return tuple(roles.items())
+
+
+def _parse_install_requirement(
+    comp_name: str,
+    item_id: str,
+    item_entry: dict[str, object],
+    source: str,
+) -> InstallRequirement | None:
+    """Parse the optional exact-pinned external program an item needs."""
+    if "install_requirement" not in item_entry:
+        return None
+    location = (
+        f"{source}: component '{comp_name}' item '{item_id}' field 'install_requirement'"
+    )
+    raw = item_entry["install_requirement"]
+    if not isinstance(raw, dict) or set(raw) != {"package", "version"}:
+        raise ManifestError(
+            f"{location} must be an object with exactly 'package' and 'version'"
+        )
+    package = raw["package"]
+    version = raw["version"]
+    if not isinstance(package, str) or not package:
+        raise ManifestError(f"{location} 'package' must be a non-empty string")
+    if not isinstance(version, str) or not _PIN_PATTERN.fullmatch(version):
+        raise ManifestError(
+            f"{location} 'version' must be an exact-semver string, got {version!r}"
+        )
+    return InstallRequirement(package=package, version=version)
 
 
 def _parse_requirements(

@@ -14,8 +14,8 @@ dev-ready does not ship a copy of this template inside the wheel. At generation 
 - License: MIT
 - Pinned Commit: ed37663cc5fbef691ddfecd080dff42f7e7e350d
 - Source: https://github.com/mattpocock/skills
-- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, and `skills/engineering/research` vendored into `src/dev_ready/templates/claude/skills/`.
-- Notice paths: the upstream `LICENSE` is vendored into each of those fourteen skill directories and travels with each generated copy.
+- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, `skills/engineering/research`, and `skills/engineering/prototype` vendored into `src/dev_ready/templates/claude/skills/`.
+- Notice paths: the upstream `LICENSE` is vendored into each of those fifteen skill directories and travels with each generated copy.
 
 Copies of these skills written into generated projects may be modified by dev-ready and are distributed as derived works under the same MIT license. The vendored source snapshots in this repository remain byte-checked against the pinned commit.
 
@@ -34,8 +34,8 @@ Copies of these skills written into generated projects may be modified by dev-re
 - License: MIT
 - Pinned Commit: d2c37ef6225dd8726cdd369a8030307f48592d26
 - Source: https://github.com/addyosmani/agent-skills
-- Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
-- Notice paths: the upstream `LICENSE` is vendored into each of those twenty skill directories and travels with each generated copy.
+- Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/idea-refine`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
+- Notice paths: the upstream `LICENSE` is vendored into each of those twenty-one skill directories and travels with each generated copy. `skills/idea-refine/scripts/idea-refine.sh` keeps its executable mode.
 
 ## cloudflare/security-audit-skill
 
@@ -58,6 +58,30 @@ Copies of these skills written into generated projects may be modified by dev-re
 - Pinned Commit: 1f630fdf9259cec4a14913127dfd7c3b69ef72eb
 - Source: https://github.com/anthropics/skills
 - Subset: `skills/webapp-testing` and `skills/frontend-design` vendored into `src/dev_ready/templates/claude/skills/`. Each skill carries its own Apache-2.0 `LICENSE.txt` inside its snapshot, which ships into every generated project that selects the skill.
+
+## JuliusBrussee/caveman
+
+- License: Apache-2.0
+- Pinned Commit: 41d4d9afb04a62a4ced3285326998b44895493b1
+- Source: https://github.com/JuliusBrussee/caveman
+- Subset: `skills/caveman` vendored into `src/dev_ready/templates/claude/skills/caveman`. Only the skill directory is vendored, not the repository's app, CLI, or runtime.
+- Notice paths: the upstream root `LICENSE` (Apache-2.0), `NOTICE`, and `LICENSE-MIT` (which the `NOTICE` cites for contributions made before the relicensing) are vendored into that directory and travel with the generated copy.
+
+## ayghri/i-have-adhd
+
+- License: MIT
+- Pinned Commit: 08ef2113990e2578f5f3097763211f0d53dc0f87
+- Source: https://github.com/ayghri/i-have-adhd
+- Subset: `skills/i-have-adhd` vendored into `src/dev_ready/templates/claude/skills/i-have-adhd`; the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
+
+## Graphify-Labs/graphify
+
+- License: Apache-2.0
+- Pinned Commit: d249de367088771edfe9acbc9613583899cafc89 (the `v0.9.124` release of the `graphifyy` PyPI package)
+- Source: https://github.com/Graphify-Labs/graphify
+- Subset: the generic Agent Skills bundle that `graphify agents install --project` writes, `graphify/skill-agents.md` vendored as `src/dev_ready/templates/claude/skills/graphify/SKILL.md` and `graphify/skills/agents/references/` vendored as `src/dev_ready/templates/claude/skills/graphify/references/`.
+- Notice paths: the upstream root `LICENSE` (Apache-2.0), `NOTICE`, and `LICENSE-MIT` (which the `NOTICE` cites for contributions made before the relicensing) are vendored into that directory and travel with the generated copy.
+- The skill drives the separate `graphifyy` program, which dev-ready does not ship. The Generation Skill installs `graphifyy==0.9.124` only with the user's consent.
 
 ## multica-ai/andrej-karpathy-skills
 

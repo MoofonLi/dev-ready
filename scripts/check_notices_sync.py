@@ -59,6 +59,11 @@ def parse_notices_content(content: str) -> dict[str, dict[str, str]]:
     return results
 
 
+def _is_license_file(path: Path) -> bool:
+    """Whether `path` is an existing license file (``LICENSE``, ``LICENSE.txt``, ...)."""
+    return path.is_file() and path.name.lower().startswith("license")
+
+
 def check_notices_sync(
     manifest_path: Path, notices_path: Path, repo_root: Path | None = None
 ) -> list[str]:
@@ -107,12 +112,20 @@ def check_notices_sync(
             for path_map, committed in committed_paths
             if committed.is_dir()
         ]
+        # A vendored license file covers its own directory and every vendored
+        # directory nested below it (e.g. a skill's `references/`).
+        notice_directories = [
+            committed.parent
+            for path_map, committed in committed_paths
+            if _is_license_file(committed)
+        ]
         if directory_paths:
             for path_map, committed in directory_paths:
                 has_notice = any(
-                    file_path.is_file()
-                    and file_path.name.lower().startswith("license")
-                    for file_path in committed.rglob("*")
+                    _is_license_file(file_path) for file_path in committed.rglob("*")
+                ) or any(
+                    committed.is_relative_to(directory)
+                    for directory in notice_directories
                 )
                 if not has_notice:
                     diffs.append(

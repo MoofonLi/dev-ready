@@ -1,6 +1,6 @@
 # Architecture — dev-ready
 
-Status: v1.1 (2026-12-02, governed by [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md), [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md), and [ADR-034](decisions/adr-034-built-in-deploy-skill.md))
+Status: v1.2 (2026-12-02, governed by [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md), [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md), [ADR-034](decisions/adr-034-built-in-deploy-skill.md), and [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md))
 
 ## System Overview
 
@@ -68,7 +68,7 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 |---|---|---|
 | `cli` | Non-interactive argument parsing (`init`, `--version`, `--help`), removed-flag/command diagnostics, progress rendering, exit codes `0`–`5` | contain generation or filesystem staging logic |
 | `intent` | Pure Generation Intent models (`Answers`, `ProjectSelection`) and project-name validation | perform filesystem or network I/O, or parse raw CLI `Namespace` objects |
-| `manifest` | Load and validate `manifest.json` (`UpstreamPin`, `VendoredPin`, `CatalogItem`, `ComponentCatalog`, `DefaultSet`) | be bypassed by other modules reading `manifest.json` directly |
+| `manifest` | Load and validate `manifest.json` (`UpstreamPin`, `VendoredPin`, `CatalogItem`, `ComponentCatalog`, `DefaultSet`, and `InstallRequirement`, the exact-pinned external program an item such as `graphify` needs, which dev-ready records but never installs) | be bypassed by other modules reading `manifest.json` directly |
 | `fetch` | Download the pinned upstream GitHub tarball via `urllib.request`, pre-filter `exclude` + `prune`, and extract with `tarfile` (`filter="data"`) | know about overlay content or invoke external `git`/`copier` processes |
 | `generate` | Sequence destination preflight, `fetch`, `.env` `PROJECT_NAME` rewrite, `overlay`, `verify`, and atomic or Occupied Target `finalize` | perform network I/O outside `fetch`, overwrite/move pre-existing user files, or fall back to cross-filesystem copies |
 | `overlay` | Render templates (`AGENTS.md`, `CLAUDE.md`, `README.md` with the selected flow's Flow Guide situation table, `.agents/skills/deploy/`, `docs/`), copy selected `.agents/skills/` and `docs/`, inject Mount Points, apply executable modes, apply `catalog_effects`, and write `.dev-ready.json` v6 | perform network I/O |

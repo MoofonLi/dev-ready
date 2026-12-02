@@ -1,5 +1,6 @@
 """Unit tests for dev_ready.overlay (no network, filesystem confined to tmp_path)."""
 
+from importlib import resources
 from pathlib import Path
 import re
 from dataclasses import replace
@@ -8,6 +9,7 @@ import pytest
 
 import json
 
+from catalog_helpers import FLOW_IDS
 from dev_ready import __version__
 from dev_ready.errors import InvalidArgumentsError, OverlayError
 from dev_ready.manifest import CatalogItem, ComponentCatalog, ItemPath, UpstreamPin, load_default_manifest
@@ -599,6 +601,7 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
         "frontend-ui-engineering",
         "git-workflow-and-versioning",
         "incremental-implementation",
+        "idea-refine",
         "interview-me",
         "observability-and-instrumentation",
         "performance-optimization",
@@ -1382,6 +1385,27 @@ def test_wayfinder_and_research_ship_only_with_mattpocock_and_not_ask_matt(
         assert ".agents/skills/ask-matt/SKILL.md" not in content
 
 
+@pytest.mark.parametrize(
+    ("skill", "owner"), [("prototype", "mattpocock"), ("idea-refine", "addyosmani")]
+)
+def test_flow_gap_fill_skills_ship_only_with_their_flow(
+    tmp_path: Path, skill: str, owner: str
+) -> None:
+    for flow_id in FLOW_IDS:
+        selection = ProjectSelection.from_items(
+            CATALOG,
+            skills=frozenset({flow_id}),
+            docs_items=frozenset(),
+        )
+        content = build_overlay_content(
+            Answers("my-app", tmp_path / flow_id, selection), CATALOG
+        )
+        shipped = f".agents/skills/{skill}/SKILL.md" in content
+        assert shipped == (flow_id == owner), (skill, flow_id)
+        if shipped:
+            assert f".agents/skills/{skill}/LICENSE" in content
+
+
 @pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
 def test_deploy_skill_ships_in_every_flow_and_disables_model_invocation(
     tmp_path: Path, flow_id: str
@@ -1980,3 +2004,47 @@ def test_generated_agents_md_preserves_mattpocock_user_invoked_claim() -> None:
     agents_md = content["AGENTS.md"].decode("utf-8")
     assert "The default Flow Chain is `grill-with-docs` → `to-spec` → `to-tickets` → `implement` → `improve-codebase-architecture`. Every step is user-invoked." in agents_md
     assert "A step may reach for `tdd`, `code-review`, `diagnosing-bugs`, `codebase-design`, or `domain-modeling` as a tool" in agents_md
+
+
+_OPTIONAL_REPLY_AND_MAP_SKILLS = ("caveman", "i-have-adhd", "graphify")
+
+
+@pytest.mark.parametrize("flow_id", FLOW_IDS)
+def test_reply_skills_and_code_map_ship_only_when_selected(
+    tmp_path: Path, flow_id: str
+) -> None:
+    bare = build_overlay_content(
+        Answers(
+            "my-app",
+            tmp_path / "bare",
+            ProjectSelection.from_items(
+                CATALOG, skills=frozenset({flow_id}), docs_items=frozenset()
+            ),
+        ),
+        CATALOG,
+    )
+    selected = build_overlay_content(
+        Answers(
+            "my-app",
+            tmp_path / "selected",
+            ProjectSelection.from_items(
+                CATALOG,
+                skills=frozenset({flow_id, *_OPTIONAL_REPLY_AND_MAP_SKILLS}),
+                docs_items=frozenset(),
+            ),
+        ),
+        CATALOG,
+    )
+
+    for skill in _OPTIONAL_REPLY_AND_MAP_SKILLS:
+        assert not any(path.startswith(f".agents/skills/{skill}/") for path in bare)
+        assert f".agents/skills/{skill}/SKILL.md" in selected
+        assert f".agents/skills/{skill}/LICENSE" in selected
+    for apache_skill in ("caveman", "graphify"):
+        assert f".agents/skills/{apache_skill}/NOTICE" in selected
+    assert ".agents/skills/graphify/references/query.md" in selected
+    assert selected[".agents/skills/graphify/SKILL.md"] == (
+        resources.files("dev_ready")
+        .joinpath("templates", "claude", "skills", "graphify", "SKILL.md")
+        .read_bytes()
+    )

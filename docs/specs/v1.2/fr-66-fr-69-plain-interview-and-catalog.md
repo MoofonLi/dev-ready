@@ -88,6 +88,7 @@ Moofon, a non-engineer, tested v1.1.0 end to end in Claude Desktop. The intervie
    - the Project Folder is absent, empty, or an Occupied Target without collisions (ADR-031)
 4. If the location cannot be reached or written, the skill stops. It names the likely cause, for example a desktop or cloud session working in a sandboxed folder. It explains how to grant access, for example by choosing that folder as the session's working folder, and waits. It never generates elsewhere, and it never moves or copies a generated project afterwards.
 5. The CLI does not change. It already accepts a non-ASCII `--dir` with an explicit ASCII `PROJECT_NAME`. Add a CLI-level test proving this.
+6. **Amendment (ADR-035, 2026-12-02):** Docker cannot build from a non-ASCII path. The skill recommends an ASCII folder name and says why in one sentence. When the user keeps a name in another script, or the path already contains one, it honours it and warns once before generating that the app will not start from that path until it is moved to or opened through an ASCII path.
 
 ### FR-68 — Plain Flow Selection Criteria and flow teaching (ADR-035)
 
@@ -201,16 +202,16 @@ A hard bug means stop and report. Do not grind, and do not relax a guard to get 
 
 ## Review checklist (for the reviewing session)
 
-- [ ] The first question in `SKILL.md` is the Conversation Language, and the rule binds every later message.
-- [ ] The interview style rules are present, and no skill id appears in the Must-Ask wording.
-- [ ] The Must-Asks follow FR-66.4 order (ten questions), and React quality is one question.
-- [ ] Project Folder: absolute `--dir`, explicit ASCII `PROJECT_NAME` mentioned once, write pre-check, and stop-and-explain with no generate-elsewhere.
-- [ ] `choose_when` is plain with three clauses per flow. `flows.md` paraphrases it and recommends `mattpocock` when unsure.
-- [ ] The hand-off gives How to start in the Conversation Language plus the matching-language Flow Guide link.
-- [ ] Twelve Flow Guide introductions are rewritten plainly, and their translations stay in sync.
-- [ ] `prototype` ships with `mattpocock` and `idea-refine` with `addyosmani`. The hand-off closure test passes.
-- [ ] `caveman`, `i-have-adhd`, and `graphify` are pinned, byte-identical, and attributed, with Apache-2.0 `NOTICE` handled.
-- [ ] The interview describes `caveman` and `i-have-adhd` and asks whether to install each one, without making the user choose between them. When they are installed, the hand-off explains how to switch them on and off.
-- [ ] The graphify install is consent-gated and pinned to the manifest version.
-- [ ] Generate one real project with `--with caveman,i-have-adhd,graphify` into a non-ASCII folder and run the Docker verification.
-- [ ] Run the skill once in a fresh agent session and read the conversation as a non-engineer would.
+- [x] The first question in `SKILL.md` is the Conversation Language, and the rule binds every later message.
+- [x] The interview style rules are present, and no skill id appears in the Must-Ask wording.
+- [x] The Must-Asks follow FR-66.4 order (ten questions), and React quality is one question.
+- [x] Project Folder: absolute `--dir`, explicit ASCII `PROJECT_NAME` mentioned once, write pre-check, and stop-and-explain with no generate-elsewhere.
+- [x] `choose_when` is plain with three clauses per flow. `flows.md` paraphrases it and recommends `mattpocock` when unsure.
+- [x] The hand-off gives How to start in the Conversation Language plus the matching-language Flow Guide link.
+- [x] Twelve Flow Guide introductions are rewritten plainly, and their translations stay in sync.
+- [x] `prototype` ships with `mattpocock` and `idea-refine` with `addyosmani`. The hand-off closure test passes.
+- [x] `caveman`, `i-have-adhd`, and `graphify` are pinned, byte-identical, and attributed, with Apache-2.0 `NOTICE` handled.
+- [x] The interview describes `caveman` and `i-have-adhd` and asks whether to install each one, without making the user choose between them. When they are installed, the hand-off explains how to switch them on and off.
+- [x] The graphify install is consent-gated and pinned to the manifest version.
+- [x] Generate one real project with `--with caveman,i-have-adhd,graphify` into a non-ASCII folder (generation succeeds), and run the Docker verification from an ASCII path (FR-67.6).
+- [x] Run the skill once in a fresh agent session and read the conversation as a non-engineer would.

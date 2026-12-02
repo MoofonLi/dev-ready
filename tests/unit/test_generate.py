@@ -192,6 +192,29 @@ def test_superpowers_generation_preserves_declared_executable_modes_only(
         )
 
 
+def test_addyosmani_generation_keeps_idea_refine_script_executable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    manifest = load_default_manifest()
+    target_dir = tmp_path / "addyosmani-app"
+    answers = Answers(
+        project_name="addyosmani-app",
+        target_dir=target_dir,
+        selection=ProjectSelection.from_items(
+            manifest.components,
+            skills=frozenset({"addyosmani"}),
+        ),
+    )
+
+    generate(answers, PIN, manifest.components, vendored=manifest.vendored)
+
+    script = target_dir / ".agents/skills/idea-refine/scripts/idea-refine.sh"
+    assert script.is_file()
+    if sys.platform != "win32":
+        assert script.stat().st_mode & stat.S_IXUSR
+
+
 def _fetch_writing_env(env_body: str):
     """Return a fetch fake that writes a specific `.env` body."""
 

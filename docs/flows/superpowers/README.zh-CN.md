@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md) | **简体中文** | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)
 
-由 Jesse Vincent（Obra）编写的 Superpowers 采用模型触发模式：你只需描述任务，智能体便会自动选择并串联各项技能推进，唯独 `/deploy` 始终只能由用户手动触发。其主链为 `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development 或 /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`。
+本流程由 Jesse Vincent（Obra）编写。计划和你确认后，智能体会自己一步步往下推进；只有 `/deploy` 永远等你亲自启动。它适合规模较大、分成多个部分的工作，会把工作拆给全新的辅助会话来做，让智能体保持清醒。结果检查完毕、在它自己的分支上收尾时，它的工作就结束了。开始时，描述你想做什么，智能体会先和你一起头脑风暴。主要步骤是 `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development 或 /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`。
 
 | 场景 | 建议技能 | 原因 |
 |---|---|---|

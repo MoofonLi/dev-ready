@@ -24,18 +24,18 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## 这项技能会为你做什么
 
-- 使用你的语言沟通，并在执行任何改动前检查 `uv`、Docker 与 `git`。
-- 进行简短访谈——确认项目名称、敏感数据、工程流程、界面与设计风格、React 质量工具以及计划部署的位置——然后展示一条固定版本的 `uvx dev-ready` 命令供你确认。
+- 先询问使用哪种语言，之后每条消息都坚持使用它，并在执行任何改动前检查 `uv`、Docker 与 `git`。
+- 用浅白的语言进行简短访谈，一次只问一个问题并附上建议答案——你要做什么、项目文件夹放在哪里、敏感数据、你想掌控多少、外观风格、质量工具、可选的回复技能与代码地图，以及计划部署的位置——然后展示一条固定版本的 `uvx dev-ready` 命令供你确认。
 - 基于经 CI 验证的固定提交生成项目，并将你的选择记录到 `AGENTS.md` 的 `## Project context` 中，绝不写入任何密钥。
 - 提供初始超级管理员设置、运行所选流程的初始化配置、在选用 FastAPI Cloud 时提供部署分支对齐建议，并询问是否创建首个 Git 提交。
-- 交接两条启动命令，提醒你在新项目目录中开启全新的智能体会话，并告知准备上线时可输入 `/deploy`。
+- 交接两条启动命令，说明如何开始使用所选流程并附上你所用语言的流程指南链接，提醒你在新项目目录中开启全新的智能体会话，并告知准备上线时可输入 `/deploy`。
 
 ## 你会得到什么
 
 - **全栈底座**：每个生成的项目都基于 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定提交，集成 FastAPI、React、PostgreSQL 与 Docker Compose，React 由后端在 `:8000` 提供服务，本地邮件由 Mailpit 捕获。
 - **智能体配置**：包含 `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位于 `.agents/skills/` 的规范技能目录，以及一条纳入版本控制的相对符号链接 `.claude/skills -> ../.agents/skills`，让 Claude Code 与 Antigravity 读取完全相同的文件。
 - **工程流程**：一套结构化开发流程（`mattpocock`、`superpowers` 或 `addyosmani`）、`docs/architecture.md` 与 `docs/requirements.md` 文档骨架，以及写入项目 `README.md` 的场景到技能路由表。
-- **可选 `--with` 增强项**：按需启用 `security-audit`、`react-doctor`、`webapp-testing`、`frontend-design` 以及 `design-*` 设计参考。
+- **可选 `--with` 增强项**：按需启用 `security-audit`、`react-doctor`、`webapp-testing`、`caveman`（简短回复）、`i-have-adhd`（结构清晰、易于浏览的回复）、`graphify`（本地代码地图）、`frontend-design` 以及 `design-*` 设计参考。
 - **内置 `deploy` 技能**：仅由用户触发的 `/deploy` 技能，负责配置 GitHub Secrets 与 Variables、执行上线前检查、轮询线上健康检查，并按日期为每次上线打标签。
 
 ## 工程流程

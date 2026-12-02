@@ -105,6 +105,10 @@
           "dest": "src/dev_ready/templates/claude/skills/research"
         },
         {
+          "src": "skills/engineering/prototype",
+          "dest": "src/dev_ready/templates/claude/skills/prototype"
+        },
+        {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/tdd/LICENSE"
         },
@@ -159,6 +163,10 @@
         {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/research/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/prototype/LICENSE"
         }
       ]
     },
@@ -614,6 +622,9 @@
       "repo": "addyosmani/agent-skills",
       "commit": "d2c37ef6225dd8726cdd369a8030307f48592d26",
       "license": "MIT",
+      "executable": [
+        "skills/idea-refine/scripts/idea-refine.sh"
+      ],
       "paths": [
         {
           "src": "skills/api-and-interface-design",
@@ -696,6 +707,10 @@
           "dest": "src/dev_ready/templates/claude/skills/addyosmani-test-driven-development"
         },
         {
+          "src": "skills/idea-refine",
+          "dest": "src/dev_ready/templates/claude/skills/idea-refine"
+        },
+        {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/api-and-interface-design/LICENSE"
         },
@@ -774,6 +789,75 @@
         {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/addyosmani-test-driven-development/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/idea-refine/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "JuliusBrussee/caveman",
+      "commit": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "license": "Apache-2.0",
+      "paths": [
+        {
+          "src": "skills/caveman",
+          "dest": "src/dev_ready/templates/claude/skills/caveman"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/caveman/LICENSE"
+        },
+        {
+          "src": "LICENSE-MIT",
+          "dest": "src/dev_ready/templates/claude/skills/caveman/LICENSE-MIT"
+        },
+        {
+          "src": "NOTICE",
+          "dest": "src/dev_ready/templates/claude/skills/caveman/NOTICE"
+        }
+      ]
+    },
+    {
+      "repo": "ayghri/i-have-adhd",
+      "commit": "08ef2113990e2578f5f3097763211f0d53dc0f87",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "skills/i-have-adhd",
+          "dest": "src/dev_ready/templates/claude/skills/i-have-adhd"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/i-have-adhd/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "Graphify-Labs/graphify",
+      "commit": "d249de367088771edfe9acbc9613583899cafc89",
+      "license": "Apache-2.0",
+      "paths": [
+        {
+          "src": "graphify/skill-agents.md",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/SKILL.md"
+        },
+        {
+          "src": "graphify/skills/agents/references",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/references"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/LICENSE"
+        },
+        {
+          "src": "LICENSE-MIT",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/LICENSE-MIT"
+        },
+        {
+          "src": "NOTICE",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/NOTICE"
         }
       ]
     }
@@ -823,9 +907,9 @@
           "kind": "development-loop",
           "description": "A user-driven Engineering Flow whose steps stay in one working session.",
           "choose_when": [
-            "Choose this flow when you want to start each `chain` entry yourself.",
-            "Choose it when the work's shape needs `grill-with-docs`, `grilling`, or `domain-modeling` before specification.",
-            "Choose it when one session should carry the work through `to-spec`, `to-tickets`, and `implement`."
+            "You start every step yourself, and nothing moves on until you say so.",
+            "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build it in one conversation.",
+            "Ends when the code is built, tested, and reviewed."
           ],
           "mode": "vendor",
           "license": "MIT",
@@ -844,7 +928,8 @@
             "codebase-design",
             "setup-matt-pocock-skills",
             "wayfinder",
-            "research"
+            "research",
+            "prototype"
           ],
           "paths": [
             {
@@ -904,6 +989,10 @@
               "dest": ".agents/skills/research"
             },
             {
+              "src": "claude/skills/prototype",
+              "dest": ".agents/skills/prototype"
+            },
+            {
               "src": "claude/mattpocock",
               "dest": "docs/agents"
             }
@@ -935,9 +1024,9 @@
           "kind": "development-loop",
           "description": "A model-driven Engineering Flow whose implementation can fan out across fresh subagents.",
           "choose_when": [
-            "Choose this flow when its model-driven `invocation` should start each chain entry after setup.",
-            "Choose it when implementation should fan out through `subagent-driven-development` or `executing-plans`.",
-            "Choose it when `verification-before-completion` should run before work is declared complete."
+            "Once the plan is agreed, the agent moves through the steps on its own.",
+            "Best for larger, multi-part work, which it splits across fresh helper sessions so the agent stays sharp.",
+            "Ends when the work is checked and finished on its own branch."
           ],
           "mode": "vendor",
           "license": "MIT",
@@ -1039,9 +1128,9 @@
           "kind": "development-loop",
           "description": "A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping.",
           "choose_when": [
-            "Choose this flow when `spec-driven-development` should produce a written spec before any code exists.",
-            "Choose it when the work runs to production and wants `security-and-hardening`, `performance-optimization`, and `observability-and-instrumentation` beside the build steps.",
-            "Choose it when its `chain` should end at `shipping-and-launch` rather than at a finished branch."
+            "The agent drives each step from a written spec.",
+            "Best when the app will go live for real users, because security, speed, and monitoring checks are built into the steps.",
+            "Ends at a launch checklist."
           ],
           "mode": "vendor",
           "license": "MIT",
@@ -1066,7 +1155,8 @@
             "shipping-and-launch",
             "source-driven-development",
             "spec-driven-development",
-            "test-driven-development"
+            "test-driven-development",
+            "idea-refine"
           ],
           "paths": [
             {
@@ -1146,6 +1236,10 @@
               "dest": ".agents/skills/spec-driven-development"
             },
             {
+              "src": "claude/skills/idea-refine",
+              "dest": ".agents/skills/idea-refine"
+            },
+            {
               "src": "claude/skills/addyosmani-test-driven-development",
               "dest": ".agents/skills/test-driven-development"
             }
@@ -1199,6 +1293,49 @@
               "dest": ".agents/skills/frontend-design"
             }
           ]
+        },
+        {
+          "id": "caveman",
+          "description": "Reply skill that makes the agent answer briefly, keeping every technical fact; switched on with /caveman and off with \"normal mode\".",
+          "mode": "vendor",
+          "license": "Apache-2.0",
+          "vendored_repo": "JuliusBrussee/caveman",
+          "paths": [
+            {
+              "src": "claude/skills/caveman",
+              "dest": ".agents/skills/caveman"
+            }
+          ]
+        },
+        {
+          "id": "i-have-adhd",
+          "description": "Reply skill that makes answers structured and easy to skim, leading with the next action; switched on with /i-have-adhd and off with \"normal mode\".",
+          "mode": "vendor",
+          "license": "MIT",
+          "vendored_repo": "ayghri/i-have-adhd",
+          "paths": [
+            {
+              "src": "claude/skills/i-have-adhd",
+              "dest": ".agents/skills/i-have-adhd"
+            }
+          ]
+        },
+        {
+          "id": "graphify",
+          "description": "Local code-map skill: builds a knowledge graph of the project the agent can query to find things faster. Needs the graphifyy CLI at the pinned version.",
+          "mode": "vendor",
+          "license": "Apache-2.0",
+          "vendored_repo": "Graphify-Labs/graphify",
+          "paths": [
+            {
+              "src": "claude/skills/graphify",
+              "dest": ".agents/skills/graphify"
+            }
+          ],
+          "install_requirement": {
+            "package": "graphifyy",
+            "version": "0.9.124"
+          }
         }
       ]
     },

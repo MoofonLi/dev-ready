@@ -115,10 +115,11 @@ it in one sentence rather than asking for it.
 _Avoid_: app name, slug, folder name
 
 **Project Folder**:
-The absolute path the project is generated into, named exactly as the user
-asked (any script, e.g. `~/Desktop/測試devReady`). The [[Generation Skill]]
-confirms it can write there before generating, and never generates elsewhere
-to move the result afterwards.
+The absolute path the project is generated into, named as the user chose. The
+[[Generation Skill]] recommends an ASCII name, because Docker cannot build from a
+path in other scripts, but honours a name such as `~/Desktop/測試devReady` after
+one warning. It confirms it can write there before generating, and never
+generates elsewhere to move the result afterwards.
 _Avoid_: destination, output dir, workspace
 
 **Generation Intent**:

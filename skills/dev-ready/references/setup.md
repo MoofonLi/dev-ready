@@ -18,7 +18,19 @@ Run these steps right after filling `## Project context` in `AGENTS.md` and befo
 - **`superpowers`**: No additional flow setup is needed.
 - **`addyosmani`**: No additional flow setup is needed.
 
-## 3. Initial Git setup, FastAPI Cloud branch alignment, and hand-off (Steps 9–10)
+## 3. Code map program (Step 8, only when `graphify` was selected)
+
+The `graphify` skill drives a separate program, `graphifyy`, pinned in dev-ready's manifest.
+
+1. Check whether it is installed (`graphify --version`). If the pinned version is already installed, skip to step 3.
+2. Explain in the Conversation Language that the code map needs one small extra program, and ask for consent to install it. Install only with explicit consent, at the pinned version:
+   ```bash
+   uv tool install graphifyy==0.9.124
+   ```
+   Install it before the first map is built: the skill would otherwise install the newest, unpinned version on its own. If the user declines, say that the code map will not work until the program is installed.
+3. Tell the user to build the first map once the project has code of their own, by typing `/graphify .` in the agent session, and that the agent then uses the map to find things faster.
+
+## 4. Initial Git setup, FastAPI Cloud branch alignment, and hand-off (Steps 9–10)
 
 1. Check whether `<target_dir>/.git` exists. If absent, ask whether to run `git init`; run it only with explicit user consent.
 2. **FastAPI Cloud branch alignment**: If the chosen Deployment Route is **FastAPI Cloud** and the directory is a Git repository, inspect `<target_dir>/.github/workflows/deploy.yml` (`on.push.branches`, which upstream sets to `master`) and compare it with the repository's actual default branch (`git symbolic-ref --short HEAD`, typically `main`). If they differ, explain that pushes to `main` will not deploy until `deploy.yml` matches, and offer to update `deploy.yml`'s push branch to the actual default branch — modify `deploy.yml` **only with the user's explicit consent**.
@@ -28,4 +40,7 @@ Run these steps right after filling `## Project context` in `AGENTS.md` and befo
    docker compose run --rm backend bash scripts/prestart.sh
    docker compose watch
    ```
-5. Tell the user to open a **new agent session** rooted at `<target_dir>` so the generated skills load, and add: when you are ready to go live, type `/deploy`.
+5. Tell the user to open a **new agent session** rooted at `<target_dir>` so the generated skills load.
+6. Give the chosen flow's How to start from `references/flows.md` in the Conversation Language, and link the Flow Guide whose language matches (English when none matches).
+7. If `caveman` or `i-have-adhd` was installed, say in one or two sentences how to use them: type `/caveman` for brief answers or `/i-have-adhd` for structured, skimmable ones, and say "normal mode" to stop. They do not conflict, so the user switches each on when the moment calls for it.
+8. Add: when you are ready to go live, type `/deploy`.

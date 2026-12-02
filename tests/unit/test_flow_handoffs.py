@@ -1,0 +1,129 @@
+"""Hand-off closure: shipped skills only hand off to skills the project ships (FR-69)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from catalog_helpers import FLOW_IDS, skill_owners
+from dev_ready.intent import Answers, ProjectSelection
+from dev_ready.manifest import load_default_manifest
+from dev_ready.overlay import build_overlay_content
+
+
+_ID = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
+_FENCED_BLOCK_RE = re.compile(r"^```.*?^```$", flags=re.MULTILINE | re.DOTALL)
+# `/skill-id` written as a command in prose (not a path segment, URL, or closing tag).
+_SLASH_RE = re.compile(rf"(?<![A-Za-z0-9_./:~<}}-])/({_ID})(?![A-Za-z0-9_./-])")
+# `superpowers:skill-id` style namespaced references.
+_NAMESPACED_RE = re.compile(rf"\b(?:superpowers|agent-skills|mattpocock):({_ID})")
+# `` `skill-id` `` (hyphenated, so `ls` or `bd` stay out) on a line about skills.
+_TICKED_RE = re.compile(r"`([a-z][a-z0-9]*(?:-[a-z0-9]+)+)`")
+_SKILL_WORD_RE = re.compile(r"\bskills?\b", flags=re.IGNORECASE)
+
+# Mentions the detector finds that are not hand-offs to a skill the project is
+# missing. Adding an entry here is a visible decision: say why it is safe.
+KNOWN_NON_HANDOFFS: frozenset[str] = frozenset(
+    {
+        # improve-codebase-architecture: the `/tmp` fallback temp directory.
+        "tmp",
+        # using-git-worktrees: a host's own `/worktree` command, if it has one.
+        "worktree",
+        # planning-and-task-breakdown: the `bd`/beads external issue tracker.
+        "beads",
+        # addyosmani: `/build`, `/review` are that plugin's own slash commands,
+        # and `/loop` is a host command; none of them is a skill.
+        "build",
+        "review",
+        "loop",
+        # addyosmani skills outside the curated subset, named as optional
+        # companions rather than as the next step.
+        "context-engineering",
+        "browser-testing-with-devtools",
+        # caveman: `/caveman-compress` is named only to exempt it from the
+        # style rules; caveman's `ultra`/`wenyan` aliases name unshipped skills
+        # too, and FR-16 forbids editing the vendored skill (FR-69).
+        "caveman-compress",
+        # i-have-adhd: `/login` is a URL route in an example reply.
+        "login",
+        # superpowers meta-skills referenced for authoring and bootstrapping,
+        # not as a step of the flow.
+        "writing-skills",
+        "using-superpowers",
+    }
+)
+
+
+def _mentions(text: str) -> set[str]:
+    prose = _FENCED_BLOCK_RE.sub("", text)
+    found = set(_SLASH_RE.findall(prose)) | set(_NAMESPACED_RE.findall(prose))
+    for line in prose.splitlines():
+        if _SKILL_WORD_RE.search(line):
+            found |= set(_TICKED_RE.findall(line))
+    return found
+
+
+def _skill_name(path: str) -> str:
+    return Path(path).parent.name
+
+
+def _project_skills(overlay: dict[str, bytes]) -> dict[str, str]:
+    return {
+        _skill_name(path): data.decode("utf-8")
+        for path, data in overlay.items()
+        if path.startswith(".agents/skills/") and path.endswith("/SKILL.md")
+    }
+
+
+@pytest.mark.parametrize("flow_id", FLOW_IDS)
+def test_every_shipped_skill_hands_off_only_to_shipped_skills(
+    tmp_path: Path, flow_id: str
+) -> None:
+    catalog = load_default_manifest().components
+    optional_skill_items = {
+        item.id: item
+        for item in catalog["skills"]
+        if item.kind != "development-loop"
+    }
+    selection = ProjectSelection.from_items(
+        catalog,
+        skills=frozenset({flow_id, *optional_skill_items}),
+        docs_items=frozenset(),
+    )
+    overlay = build_overlay_content(
+        Answers("demo-app", tmp_path / flow_id, selection), catalog
+    )
+    skills = _project_skills(overlay)
+
+    owner = {
+        name: item_id
+        for name, item_id in skill_owners(catalog).items()
+        if item_id in optional_skill_items
+    }
+    flow_skills = {name for name in skills if name not in owner}
+    assert "deploy" in flow_skills
+
+    unresolved: list[str] = []
+    for name, text in sorted(skills.items()):
+        allowed = set(flow_skills)
+        if name in owner:
+            allowed |= {
+                skill for skill, item_id in owner.items() if item_id == owner[name]
+            }
+        for mention in sorted(_mentions(text) - allowed - KNOWN_NON_HANDOFFS):
+            unresolved.append(f"{name} -> {mention}")
+
+    assert not unresolved, (
+        f"{flow_id}: shipped skills hand off to skills this project lacks: {unresolved}"
+    )
+
+
+def test_detector_finds_the_v1_1_gaps() -> None:
+    wayfinder = "UI/logic code via the /prototype skill. Links the prototype."
+    interview = "The other skills: `idea-refine` generates variations from an idea."
+
+    assert "prototype" in _mentions(wayfinder)
+    assert "idea-refine" in _mentions(interview)
+    assert _mentions("```bash\n/static/path\n```\n") == set()

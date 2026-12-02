@@ -24,18 +24,18 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## Ce que la compétence fait pour vous
 
-- Dialogue dans votre langue et vérifie `uv`, Docker et `git` avant toute modification.
-- Mène un court entretien — nom du projet, données sensibles, flux d'ingénierie, direction UI/design, outils qualité React et cible de déploiement — puis affiche une commande `uvx dev-ready` épinglée pour validation.
+- Demande d'abord dans quelle langue échanger, s'y tient pour chaque message et vérifie `uv`, Docker et `git` avant toute modification.
+- Mène un court entretien en langage simple, une question à la fois avec une réponse recommandée — ce que vous construisez, l'emplacement du dossier du projet, données sensibles, degré de contrôle souhaité, apparence, outils qualité, compétences de réponse et carte du code optionnelles, et cible de déploiement — puis affiche une commande `uvx dev-ready` épinglée pour validation.
 - Génère le projet à partir d'un commit épinglé et vérifié par la CI, puis consigne vos choix dans `AGENTS.md` sous `## Project context`, sans jamais enregistrer de secrets.
 - Propose de configurer le premier super-utilisateur, exécute la configuration du flux choisi, propose d'aligner la branche de déploiement FastAPI Cloud si pertinent et propose un premier commit Git.
-- Transmet les deux commandes de démarrage, rappelle d'ouvrir une nouvelle session d'agent dans le dossier généré et mentionne `/deploy` pour le passage en production.
+- Transmet les deux commandes de démarrage, explique comment démarrer avec le flux choisi et renvoie vers son guide dans votre langue, rappelle d'ouvrir une nouvelle session d'agent dans le dossier généré et mentionne `/deploy` pour le passage en production.
 
 ## Ce que vous obtenez
 
 - **Socle full-stack** : Chaque projet généré assemble FastAPI, React, PostgreSQL et Docker Compose sur un commit épinglé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template), avec React servi sur `:8000` et Mailpit pour les e-mails locaux.
 - **Configuration agent** : `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), les compétences canoniques dans `.agents/skills/` et un lien symbolique versionné `.claude/skills -> ../.agents/skills` pour que Claude Code et Antigravity lisent exactement les mêmes fichiers.
 - **Flux d'ingénierie** : Un flux de développement structuré (`mattpocock`, `superpowers` ou `addyosmani`), des squelettes `docs/architecture.md` et `docs/requirements.md`, ainsi qu'un guide associant chaque situation aux compétences dans le `README.md` du projet.
-- **Extensions `--with` optionnelles** : `security-audit`, `react-doctor`, `webapp-testing`, `frontend-design` et les références design `design-*` lorsque vous les demandez.
+- **Extensions `--with` optionnelles** : `security-audit`, `react-doctor`, `webapp-testing`, `caveman` (réponses brèves), `i-have-adhd` (réponses structurées et faciles à parcourir), `graphify` (une carte locale du code), `frontend-design` et les références design `design-*` lorsque vous les demandez.
 - **Compétence `deploy` intégrée** : Une compétence `/deploy` invoquée uniquement par l'utilisateur qui configure les Secrets et Variables GitHub, exécute les vérifications préalables, contrôle la santé en production et étiquette chaque déploiement par date.
 
 ## Flux d'ingénierie

@@ -126,6 +126,7 @@ def test_mattpocock_notice_names_the_complete_spec_loop_subset() -> None:
         "codebase-design",
         "wayfinder",
         "research",
+        "prototype",
     ):
         assert skill_name in notices
 
@@ -174,10 +175,11 @@ def test_phase_five_notices_name_both_new_upstreams_and_their_subsets() -> None:
     assert "using-agent-skills" not in notices
     assert "context-engineering" not in notices
     assert "browser-testing-with-devtools" not in notices
-    assert "idea-refine" not in notices
+    assert "`skills/idea-refine`" in notices
     assert "constraint-driven-development" not in notices
-    assert "## JuliusBrussee/caveman" not in notices
-    assert "## ayghri/i-have-adhd" not in notices
+    assert "## JuliusBrussee/caveman" in notices
+    assert "## ayghri/i-have-adhd" in notices
+    assert "## Graphify-Labs/graphify" in notices
 
 
 
@@ -383,6 +385,37 @@ def test_check_notices_sync_apache_license_missing_fails(tmp_path: Path) -> None
     diffs = check_notices_sync_mod.check_notices_sync(manifest_path, notices_path, repo_root=tmp_path)
     assert len(diffs) == 1
     assert "has no notice file in its snapshot" in diffs[0]
+
+
+def test_nested_directory_is_covered_by_its_skill_directory_notice(
+    tmp_path: Path,
+) -> None:
+    skill_dir = "src/dev_ready/templates/claude/skills/nested-skill"
+    (tmp_path / skill_dir / "references").mkdir(parents=True)
+    (tmp_path / skill_dir / "SKILL.md").write_text("skill", encoding="utf-8")
+    (tmp_path / skill_dir / "references" / "a.md").write_text("ref", encoding="utf-8")
+    (tmp_path / skill_dir / "LICENSE").write_text("Apache License 2.0", encoding="utf-8")
+    manifest_path, notices_path = _write_vendored_fixture(
+        tmp_path,
+        repo="owner/nested-repo",
+        license_name="Apache-2.0",
+        paths=[
+            {"src": "pkg/skill.md", "dest": f"{skill_dir}/SKILL.md"},
+            {"src": "pkg/references", "dest": f"{skill_dir}/references"},
+            {"src": "LICENSE", "dest": f"{skill_dir}/LICENSE"},
+        ],
+    )
+
+    diffs = check_notices_sync_mod.check_notices_sync(
+        manifest_path, notices_path, repo_root=tmp_path
+    )
+    assert diffs == []
+
+    (tmp_path / skill_dir / "LICENSE").unlink()
+    diffs = check_notices_sync_mod.check_notices_sync(
+        manifest_path, notices_path, repo_root=tmp_path
+    )
+    assert any("has no notice file" in diff for diff in diffs)
 
 
 def test_check_notices_sync_mit_without_notice_fails(tmp_path: Path) -> None:

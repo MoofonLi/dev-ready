@@ -260,6 +260,7 @@ def test_spec_loop_snapshot_declares_every_support_path() -> None:
         "src/dev_ready/templates/claude/skills/setup-matt-pocock-skills",
         "src/dev_ready/templates/claude/skills/wayfinder",
         "src/dev_ready/templates/claude/skills/research",
+        "src/dev_ready/templates/claude/skills/prototype",
     }
     assert notice_paths == {f"{directory}/LICENSE" for directory in skill_directories}
 
@@ -307,6 +308,7 @@ def test_addyosmani_snapshot_declares_the_curated_skill_directories() -> None:
         "frontend-ui-engineering",
         "git-workflow-and-versioning",
         "incremental-implementation",
+        "idea-refine",
         "interview-me",
         "observability-and-instrumentation",
         "performance-optimization",
@@ -324,7 +326,7 @@ def test_addyosmani_snapshot_declares_the_curated_skill_directories() -> None:
     assert pin.commit == "d2c37ef6225dd8726cdd369a8030307f48592d26"
     assert skill_directories == expected_directories
     assert notice_paths == {f"{directory}/LICENSE" for directory in expected_directories}
-    assert pin.executable == ()
+    assert pin.executable == ("skills/idea-refine/scripts/idea-refine.sh",)
 
 
 def test_compare_executable_modes_detects_drift(

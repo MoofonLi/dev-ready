@@ -24,18 +24,18 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## What the skill does for you
 
-- Converses in your language and checks `uv`, Docker, and `git` before making changes.
-- Asks a short interview — project name, sensitive data, Engineering Flow, UI/design direction, React quality tooling, and where you plan to deploy — then shows one pinned `uvx dev-ready` command for your approval.
+- Asks which language to use before anything else, keeps every message in it, and checks `uv`, Docker, and `git` before making changes.
+- Asks a short, plain interview, one question at a time with a recommended answer — what you are building, where the project folder goes, sensitive data, how much you want to steer, the look, quality tooling, optional reply skills and code map, and where you plan to deploy — then shows one pinned `uvx dev-ready` command for your approval.
 - Scaffolds the project from a pinned, CI-verified commit and records your decisions in `AGENTS.md` under `## Project context` without ever storing secrets.
 - Offers first-superuser configuration, runs your flow's setup, offers to align FastAPI Cloud's deployment branch when relevant, and offers an initial Git commit.
-- Hands off the two startup commands, reminds you to open a fresh agent session in the new folder, and points you to `/deploy` when you are ready to go live.
+- Hands off the two startup commands, explains how to start with your chosen flow and links its guide in your language, reminds you to open a fresh agent session in the new folder, and points you to `/deploy` when you are ready to go live.
 
 ## What you get
 
 - **Full-stack base**: Every generated project is FastAPI, React, PostgreSQL, and Docker Compose at a pinned commit of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template), with React served on `:8000` and Mailpit for local email.
 - **Agent setup**: `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), canonical skills in `.agents/skills/`, and a committed `.claude/skills -> ../.agents/skills` symlink so Claude Code and Antigravity read the same files.
 - **Engineering Flow**: One structured development flow (`mattpocock`, `superpowers`, or `addyosmani`), `docs/architecture.md` and `docs/requirements.md` skeletons, and a situation-to-skill guide in the project's `README.md`.
-- **Optional `--with` enhancements**: `security-audit`, `react-doctor`, `webapp-testing`, `frontend-design`, and `design-*` Design References when you ask for them.
+- **Optional `--with` enhancements**: `security-audit`, `react-doctor`, `webapp-testing`, `caveman` (brief replies), `i-have-adhd` (structured, skimmable replies), `graphify` (a local code map), `frontend-design`, and `design-*` Design References when you ask for them.
 - **Built-in `deploy` skill**: A user-invoked `/deploy` skill that configures GitHub Secrets and Variables, runs pre-flight checks, verifies the live health check, and tags each release by date.
 
 ## Engineering Flows

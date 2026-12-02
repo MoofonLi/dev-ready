@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md) | **Français** | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md) | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)
 
-Créé par Jesse Vincent (Obra), Superpowers est un flux invoqué par le modèle : une fois la tâche décrite, l'agent sélectionne et enchaîne les compétences automatiquement, tandis que `/deploy` reste strictement invoqué par l'utilisateur. Sa chaîne principale est `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development ou /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`.
+Créé par Jesse Vincent (Obra). Une fois le plan validé avec vous, l'agent enchaîne les étapes de lui-même ; seul `/deploy` attend toujours votre feu vert. Il convient aux travaux plus vastes en plusieurs parties, qu'il répartit entre de nouvelles sessions d'assistance pour que l'agent reste efficace. Son travail s'arrête quand le résultat est vérifié et terminé sur sa propre branche. Pour commencer, décrivez ce que vous voulez : l'agent commence par réfléchir avec vous. Les étapes principales sont `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development ou /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`.
 
 | Situation | Compétences suggérées | Pourquoi |
 |---|---|---|

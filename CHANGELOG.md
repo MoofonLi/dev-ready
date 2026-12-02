@@ -2,6 +2,23 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+Planned as 1.2.0; the `release` skill dates this entry.
+
+### Changed
+
+- **The `dev-ready` skill talks to you in plain language, in the language you choose.** Its first question is which language to use (English, 繁體中文, 简体中文, Français, or another), and every later message stays in that language, including technical explanations and errors. The interview asks one question at a time, gives a recommended answer each time, explains each choice by what it means for your app, and keeps skill names and flags out of the conversation until the final command you approve.
+- **Your project lands in the folder you name.** The skill recommends an English folder name, because Docker cannot build the app from a folder path in other scripts, and warns you once if you keep a name such as `測試devReady`. It derives the internal English project name and tells you what it chose, and checks that it can write to that folder before generating. If it cannot reach the folder, as can happen in a sandboxed desktop session, it stops and explains how to give it access instead of generating somewhere else.
+- **Choosing a flow is a plain comparison.** Each Engineering Flow is described by who decides the next step, what it suits best, and where its work ends, with Matt Pocock's flow recommended when you are unsure. The Flow Guide introductions in all four languages are rewritten the same way.
+
+### Added
+
+- **The hand-off teaches your flow.** After generation, the skill explains in a few sentences how to start with the flow you chose and links its Flow Guide in your language.
+- **`prototype` in the `mattpocock` flow and `idea-refine` in the `addyosmani` flow.** `/wayfinder` can now send prototype tickets to `/prototype`, and `/interview-me` can hand off to `/idea-refine`. Existing projects pick them up through the skill's update mode.
+- **`caveman` and `i-have-adhd` return as optional skills.** `/caveman` makes the agent answer briefly, which helps while implementing; `/i-have-adhd` makes answers structured and easy to skim, which helps while learning or thinking a problem through. They do not conflict: install both and switch each on when the moment calls for it, and say "normal mode" to stop.
+- **`graphify`, an optional local code map.** The agent keeps a map of your code so it finds things faster as the project grows. It needs one small extra program, `graphifyy`, which the skill installs at a pinned version only with your consent.
+
 ## [1.1.0] — 2026-12-02
 
 ### Changed
