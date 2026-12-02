@@ -1,6 +1,6 @@
 # FR-62 – FR-65 — v1.1: four-language READMEs, Flow Guides, `wayfinder`, and a built-in `deploy` skill
 
-Status: **Draft**. It waits for Moofon's acceptance. Implementation starts only when this line reads **Accepted**.
+Status: **Accepted** by Moofon (2026-12-02) in the `grill-with-docs` session that produced ADR-033 and ADR-034.
 
 Version: v1.1.0 · Branch: `v1.1` · Review base: the commit that adds this file.
 
