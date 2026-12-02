@@ -23,14 +23,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
 
       - name: Resolve latest commits and update manifest
         id: bump
-        run: python3 scripts/bump_vendored.py
+        run: uv run python scripts/bump_vendored.py
 
       - name: Run vendored sync
         if: steps.bump.outputs.changed == 'true'
-        run: python3 scripts/sync_vendored.py
+        run: uv run python scripts/sync_vendored.py
 
       - name: Open pull request
         if: steps.bump.outputs.changed == 'true'

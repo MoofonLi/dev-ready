@@ -217,11 +217,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-docs/handoff/
-docs/temp/
-.bob/
-
+.scratch/
 .vscode/
 .sync-cache/
-
 .claude/settings.local.json

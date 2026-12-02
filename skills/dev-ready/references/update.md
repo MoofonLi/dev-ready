@@ -1,0 +1,23 @@
+# Update Mode — Refreshing Skills in an Existing v1.0 Project
+
+Run update mode when the user asks to update or refresh an existing project's dev-ready skills. There is no `dev-ready check` or `dev-ready upgrade` CLI command.
+
+## Procedure
+
+1. **Require Git.** Check that the target project is inside a Git repository (`git rev-parse --is-inside-work-tree`). Update mode relies on Git history to tell whether a skill was edited locally; if Git is absent, stop and tell the user that update mode requires Git.
+2. **Read `.dev-ready.json` (stamp version 6 only).**
+   - Parse `<project>/.dev-ready.json`.
+   - Require `"stamp_version": 6`. If the file is missing or has an older `stamp_version` (v3–v5 from dev-ready 0.x), refuse to run and explain that v1.0 update mode supports stamp version 6 projects only.
+   - Read the recorded `"project_name"`, `"flow"`, and `"with"` list.
+3. **Regenerate into a temporary directory at this skill's pinned CLI version.**
+   - Create an empty temporary directory outside the project tree (e.g. `mktemp -d`).
+   - Run `uvx dev-ready==0.13.0 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
+4. **Compare and update `.agents/skills/` directory by directory.**
+   - For each skill directory in `<temp_dir>/fresh/.agents/skills/<skill>/` and `<project>/.agents/skills/<skill>/`:
+     - **Unchanged locally since generation** (judged by `git log` / `git diff` on `.agents/skills/<skill>` showing no user edits since the commit that introduced or last updated `.agents/skills/<skill>`, and clean working tree): replace `<project>/.agents/skills/<skill>/` with the fresh copy.
+     - **Modified locally**: show a concise diff between the project's `.agents/skills/<skill>/` and the fresh copy, and ask the user whether to keep theirs, replace it, or merge specific changes.
+     - **New skill in the fresh copy**: copy it into `<project>/.agents/skills/<skill>/`.
+     - **Skill present in `<project>/.agents/skills/` that no longer exists in the fresh copy**: ask the user before removing it (it may be a custom project skill they authored).
+5. **Never touch application code, `.env`, or `## Project context`.** Leave `backend/`, `frontend/`, `compose*.yml`, `.env`, user docs, and the `## Project context` section of `AGENTS.md` completely untouched.
+6. **Offer (do not auto-apply) a diff of `AGENTS.md`'s fixed part.** Compare the portion of `AGENTS.md` above `## Project context` against the fresh `<temp_dir>/fresh/AGENTS.md`. If they differ, show the diff and let the user decide whether to apply it, preserving their `## Project context` verbatim.
+7. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "0.13.0"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.

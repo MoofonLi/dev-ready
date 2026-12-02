@@ -1,5 +1,6 @@
 # ADR-018: The Spec Loop is always generated; the catalog cap becomes a Default Set limit
 
+- Status update (2026-12-01): amended by [ADR-032](adr-032-v1-simplification-and-copier-free-upstream.md) — the Default Set is the default Engineering Flow (`mattpocock`) and nothing else.
 - Status: **Accepted** (2026-07-27, CEO Moofon). Targets v0.9 (spine, Default Set, cap retirement) and v0.10 (Mount Point injection); amends ADR-012 (the bundle stops being optional and stops counting against a cap) and the version-plan curation principles.
 - Status update (2026-08-02): the documentation skeletons leave the Default Set and become always-written infrastructure; see the amendment below. The Default Set is now the Spec Loop alone.
 - Status update (2026-08-13): the 2026-08-03 amendment's "a step of *every* declared development loop" rule is unchanged and is the reason [ADR-024](adr-024-engineering-flow-selection-spine.md) partitions an [[Announced Flow]] out of the catalog at load. An announced flow declares no steps and is not a declared loop, so it is never a counterexample to this rule; had it been carried as an ordinary loop, all six declared mounts would have failed at manifest load.

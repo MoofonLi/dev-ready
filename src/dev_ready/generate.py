@@ -4,8 +4,8 @@ Only `cli` (or this module, which only `cli` calls) sequences `fetch`,
 `overlay`, and `verify` — see docs/architecture.md, Dependency Rules.
 """
 
-import re
-import secrets
+import json
+import os
 import shutil
 import tempfile
 import time
@@ -15,22 +15,12 @@ from enum import Enum
 from pathlib import Path
 from typing import TypeVar
 
-from dev_ready.errors import TargetDirectoryError
+from dev_ready.errors import TargetDirectoryError, VerificationError
 from dev_ready.fetch import fetch_snapshot
 from dev_ready.inspection import REQUIRED_UPSTREAM_PATHS
-from dev_ready.manifest import ComponentCatalog, UpstreamPin, VendoredPin
-from dev_ready.overlay import (
-    apply_overlay,
-    build_overlay_content,
-    projected_skill_link_pairs,
-)
 from dev_ready.intent import Answers
-from dev_ready.skill_links import (
-    PathKind,
-    classify_path,
-    create_skill_link,
-    remove_link_object,
-)
+from dev_ready.manifest import ComponentCatalog, UpstreamPin, VendoredPin
+from dev_ready.overlay import apply_overlay, build_overlay_content
 from dev_ready.verify import verify_project
 
 __all__ = [
@@ -114,7 +104,11 @@ def preflight_generation(
 
     overlay_names = {
         Path(relative).parts[0]
-        for relative in (*build_overlay_content(answers, catalog), ".dev-ready.json")
+        for relative in (
+            *build_overlay_content(answers, catalog),
+            ".dev-ready.json",
+            ".claude/skills",
+        )
     }
     known_upstream_names = {
         Path(relative).parts[0] for relative in REQUIRED_UPSTREAM_PATHS
@@ -185,8 +179,6 @@ def generate(
             lambda: _finalize_project(
                 project_staging,
                 answers.target_dir,
-                answers,
-                catalog,
                 destination=destination,
             ),
         )
@@ -248,180 +240,53 @@ def _emit_event(progress: ProgressCallback | None, event: GenerationEvent) -> No
 
 
 def _fetch_and_clean(pin: UpstreamPin, project_staging: Path, answers: Answers) -> None:
-    fetch_snapshot(pin, project_staging, _template_data(answers))
-
-    # Copier metadata is generator machinery and never belongs in the output.
-    copier_dir = project_staging / ".copier"
-    if copier_dir.exists():
-        shutil.rmtree(copier_dir)
-    copier_answers = project_staging / ".copier-answers.yml"
-    if copier_answers.exists():
-        copier_answers.unlink()
-
-    _drop_third_party_cors_origin(project_staging)
+    fetch_snapshot(pin, project_staging)
+    _rewrite_project_name(project_staging, answers.project_name)
 
 
-# FR-38. Upstream's `.env` ships its author's own local-testing hostname — a DNS
-# record a third party controls — in the backend's cross-origin allowlist. It is
-# a literal in that file rather than a Copier question, so it cannot be answered
-# away and is corrected here instead, in the same staging cleanup that removes
-# Copier's metadata.
-_CORS_KEY = "BACKEND_CORS_ORIGINS"
-_THIRD_PARTY_CORS_HOST = "localhost.tiangolo.com"
-
-
-def _drop_third_party_cors_origin(project_staging: Path) -> None:
-    """Remove the third-party hostname from the generated CORS allowlist.
-
-    Rewrites that one key's value and nothing else, so the generated secrets
-    beside it stay byte-identical. An unreadable file, an absent key, or a value
-    the hostname has already left is a no-op: generation must not start failing
-    because an upstream default changed shape — the weekly bump job (ADR-002) is
-    where that gets noticed.
-    """
+def _rewrite_project_name(project_staging: Path, project_name: str) -> None:
+    """Set `PROJECT_NAME` in upstream `.env`, keeping every other byte identical."""
     env_path = project_staging / ".env"
     try:
         original = env_path.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError):
-        return
-    rewritten = "".join(
-        _without_third_party_origin(line) for line in original.splitlines(keepends=True)
-    )
-    if rewritten == original:
-        return
-    # A write failure here is a real staging fault, not an upstream shape change,
-    # so it propagates like the Copier-metadata cleanup above it: generation is
-    # all-or-nothing and never leaves a partial target.
-    env_path.write_bytes(rewritten.encode("utf-8"))
+    except (OSError, UnicodeDecodeError) as error:
+        raise VerificationError(
+            f"generated project is missing a readable .env file: {error}"
+        ) from error
 
+    encoded_name = json.dumps(project_name)
+    rewritten_lines: list[str] = []
+    replaced = False
+    for line in original.splitlines(keepends=True):
+        if line.startswith("PROJECT_NAME="):
+            body = line.rstrip("\r\n")
+            ending = line[len(body) :]
+            rewritten_lines.append(f"PROJECT_NAME={encoded_name}{ending}")
+            replaced = True
+        else:
+            rewritten_lines.append(line)
 
-def _without_third_party_origin(line: str) -> str:
-    """Return one `.env` line with the third-party origin removed, if present."""
-    if not line.startswith(f"{_CORS_KEY}="):
-        return line
-    body = line.rstrip("\r\n")
-    ending = line[len(body) :]
-    raw_value = body.partition("=")[2]
-    quote = (
-        raw_value[0]
-        if len(raw_value) >= 2 and raw_value[0] in "\"'" and raw_value[-1] == raw_value[0]
-        else ""
-    )
-    value = raw_value[len(quote) : len(raw_value) - len(quote)] if quote else raw_value
-    origins = value.split(",")
-    kept = [origin for origin in origins if not _is_third_party_origin(origin)]
-    if len(kept) == len(origins):
-        return line
-    return f"{_CORS_KEY}={quote}{','.join(kept)}{quote}{ending}"
+    if not replaced:
+        raise VerificationError(
+            "generated .env has no PROJECT_NAME= entry — upstream may have renamed or "
+            "dropped it. File an issue against dev-ready or check the upstream pin."
+        )
 
-
-def _is_third_party_origin(origin: str) -> bool:
-    host = origin.strip().rpartition("://")[2].split("/", 1)[0].partition(":")[0]
-    return host == _THIRD_PARTY_CORS_HOST
+    env_path.write_bytes("".join(rewritten_lines).encode("utf-8"))
 
 
 def _finalize_project(
     project_staging: Path,
     target_dir: Path,
-    answers: Answers,
-    catalog: ComponentCatalog,
     *,
     destination: DestinationState,
 ) -> None:
     _prune_empty_dirs(project_staging)
-    moved_entries = _finalize(
+    _finalize(
         project_staging,
         target_dir,
         destination=destination,
     )
-    created: list[Path] = []
-    try:
-        for link_rel, canonical_rel in projected_skill_link_pairs(answers, catalog):
-            canonical = target_dir / canonical_rel
-            if classify_path(canonical) != PathKind.DIRECTORY:
-                continue
-            link_path = target_dir / link_rel
-            create_skill_link(link_path, canonical)
-            created.append(link_path)
-    except OSError as error:
-        for link_path in created:
-            try:
-                remove_link_object(link_path)
-            except OSError:
-                pass
-        _restore_target_after_link_failure(
-            target_dir,
-            project_staging,
-            destination=destination,
-            moved_entries=moved_entries,
-            cause=error,
-        )
-
-
-def _restore_target_after_link_failure(
-    target_dir: Path,
-    staging_dir: Path,
-    *,
-    destination: DestinationState,
-    moved_entries: Collection[str],
-    cause: OSError,
-) -> None:
-    if destination.kind is DestinationKind.OCCUPIED:
-        staged_entries = tuple(staging_dir / name for name in moved_entries)
-        unrestored = _restore_moved_entries(staged_entries, staging_dir, target_dir)
-        if unrestored:
-            joined = ", ".join(unrestored)
-            raise TargetDirectoryError(
-                f"failed to create Skill Links in {target_dir}: {cause}; "
-                f"also failed to restore generated entries still in the target: {joined}. "
-                "Manual recovery may be required."
-            ) from cause
-        raise TargetDirectoryError(
-            f"failed to create Skill Links in {target_dir}: {cause}"
-        ) from cause
-
-    try:
-        if target_dir.exists():
-            shutil.rmtree(target_dir)
-        if destination.kind is DestinationKind.EMPTY:
-            target_dir.mkdir()
-    except OSError as restore_error:
-        raise TargetDirectoryError(
-            f"failed to create Skill Links in {target_dir}: {cause}; "
-            f"also failed to restore the original target ({target_dir}): {restore_error}. "
-            "Manual recovery may be required."
-        ) from cause
-    raise TargetDirectoryError(
-        f"failed to create Skill Links in {target_dir}: {cause}"
-    ) from cause
-
-
-def _template_data(answers: Answers) -> dict[str, str]:
-    """Answers for the upstream template's own copier.yml questions.
-
-    Anything not listed here falls back to the template's defaults
-    (fetch_snapshot runs Copier with defaults=True). Secrets are generated
-    per-project so a generated project never ships the upstream "changethis"
-    placeholders; the template's `_tasks` write them into the project's .env,
-    which is where users find them (including the first superuser password).
-
-    The question names are coupled to the pinned upstream commit; the weekly
-    bump CI (ADR-002) regenerates a real project, so a rename upstream fails
-    the bump PR rather than end users.
-    """
-    return {
-        "project_name": answers.project_name,
-        "stack_name": _slugify(answers.project_name),
-        "secret_key": secrets.token_urlsafe(32),
-        "postgres_password": secrets.token_urlsafe(32),
-        "first_superuser_password": secrets.token_urlsafe(16),
-    }
-
-
-def _slugify(name: str) -> str:
-    """Docker-Compose-label-safe stack name: lowercase, alnum and hyphens only."""
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-    return slug or "app"
 
 
 def _classify_destination(target_dir: Path) -> DestinationState:
@@ -536,7 +401,7 @@ def _restore_moved_entries(
         try:
             target_entry.rename(staging_dir / staged_entry.name)
         except OSError:
-            if classify_path(target_entry) is not PathKind.ABSENT:
+            if target_entry.exists() or target_entry.is_symlink():
                 unrestored.append(staged_entry.name)
     return tuple(sorted(unrestored))
 
@@ -588,10 +453,9 @@ def _filesystem_is_case_sensitive(directory: Path) -> bool:
 
 def _prune_empty_dirs(root: Path) -> None:
     """Recursively remove empty directories from bottom to top."""
-    import os
     for dirpath, _, _ in os.walk(root, topdown=False):
         path = Path(dirpath)
-        if path == root:
+        if path == root or path.is_symlink():
             continue
         if not any(path.iterdir()):
             try:

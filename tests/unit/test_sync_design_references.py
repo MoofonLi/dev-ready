@@ -28,7 +28,6 @@ def test_derivation_reproduces_shipped_identifiers_and_composes_catalog_fields()
         {
             "id": "design-linear",
             "title": "Linear",
-            "category": "design",
             "mount": "build",
             "description": "Linear-inspired DESIGN.md reference.",
             "mode": "vendor",
@@ -41,7 +40,6 @@ def test_derivation_reproduces_shipped_identifiers_and_composes_catalog_fields()
         {
             "id": "design-stripe",
             "title": "Stripe",
-            "category": "design",
             "mount": "build",
             "description": "Stripe-inspired DESIGN.md reference.",
             "mode": "vendor",
@@ -189,6 +187,13 @@ def test_synchronization_is_idempotent_and_check_detects_a_hand_edited_skill_blo
         encoding="utf-8",
     )
     edited = skill_path.read_bytes()
+    assert sync_design_references.DEFAULT_ITEMS_DOC_PATH == (
+        Path(__file__).resolve().parents[2]
+        / "skills"
+        / "dev-ready"
+        / "references"
+        / "items.md"
+    )
     assert sync_design_references.synchronize_outputs(
         manifest_path,
         skill_path,

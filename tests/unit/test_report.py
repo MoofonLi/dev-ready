@@ -25,10 +25,9 @@ def test_report_summarises_written_paths_with_a_count_and_breakdown() -> None:
     answers = Answers(project_name="my-app", target_dir=Path("/does/not/exist/my-app"))
     written = [
         Path("CLAUDE.md"),
-        Path(".agents") / "skills" / "caveman" / "SKILL.md",
-        Path(".mcp.json"),
+        Path(".dev-ready.json"),
+        Path(".agents") / "skills" / "security-audit" / "SKILL.md",
         Path("docs") / "requirements.md",
-        Path(".windsurf") / "skills" / "caveman" / "SKILL.md",
     ]
 
     report = render_report(answers, PIN, written)
@@ -36,17 +35,15 @@ def test_report_summarises_written_paths_with_a_count_and_breakdown() -> None:
 
     assert str(answers.target_dir) in report
     assert f"{PIN.repo}@{PIN.commit[:12]}" in report
-    assert "overlay files written: 5" in report
+    assert "overlay files written: 4" in report
     assert "root files: 2" in report
     assert "canonical agent content: 1" in report
     assert "documentation: 1" in report
-    assert "Agent Target artifacts: 1" in normalized_report
+    assert "Agent Target artifacts" not in normalized_report
     for path in written:
         assert str(path) not in report
-    assert '"inventory" entries in .dev-ready.json' in report
-    # FR-44 as amended 2026-08-14: the report points at the stamp's inventory,
-    # not at `dev-ready check`, which renders a drift verdict and never the paths.
     assert "dev-ready check" not in report
+    assert "inventory" not in report
 
 
 def test_report_contains_runnable_next_steps() -> None:
@@ -72,11 +69,12 @@ def test_report_omits_redundant_cd_and_renumbers_steps_in_current_directory(
     report = render_report(answers, PIN, [], CATALOG)
 
     assert f"cd {tmp_path}" not in report
-    assert "  1. ask your coding agent to run `/setup-project`" in report
-    assert "  2. docker compose watch" in report
-    assert "  3. read AGENTS.md" in report
-    assert "  4. after cloning" in report
-    assert "  5." not in report
+    assert "setup-project" not in report
+    assert "  1. docker compose run --rm backend bash scripts/prestart.sh" in report
+    assert "     docker compose watch" in report
+    assert "  2. read AGENTS.md" in report
+    assert "  3." not in report
+    assert "uvx dev-ready upgrade" not in report
 
 
 def test_report_colour_is_decoration_and_preserves_a_bracketed_destination() -> None:
@@ -105,7 +103,7 @@ def test_report_colour_is_decoration_and_preserves_a_bracketed_destination() -> 
     "selection",
     [ProjectSelection.default_set(CATALOG), ProjectSelection.all(CATALOG)],
 )
-def test_report_names_setup_project_before_first_start(
+def test_report_omits_removed_setup_project_and_names_prestart_before_watch(
     selection: ProjectSelection,
 ) -> None:
     answers = Answers(
@@ -116,8 +114,8 @@ def test_report_names_setup_project_before_first_start(
 
     report = render_report(answers, PIN, [], CATALOG)
 
-    assert report.index("setup-project") < report.index("docker compose watch")
-    assert "before the first start" in report
+    assert "setup-project" not in report
+    assert report.index("prestart.sh") < report.index("docker compose watch")
 
 
 def test_actionable_steps_precede_selection_login_and_overlay_summary() -> None:
@@ -131,8 +129,7 @@ def test_actionable_steps_precede_selection_login_and_overlay_summary() -> None:
 
     assert report.index("location:") < report.index("Next Steps:")
     assert report.index("Next Steps:") < report.index("Engineering Flow")
-    assert report.index("Engineering Flow") < report.index("standard-compliant agents")
-    assert report.index("standard-compliant agents") < report.index("First Login:")
+    assert report.index("Engineering Flow") < report.index("First Login:")
     assert report.index("First Login:") < report.index("Overlay Summary:")
 
 
@@ -157,7 +154,6 @@ def test_report_omits_flag_names_when_component_disabled() -> None:
     report = render_report(answers, PIN, [Path("CLAUDE.md")])
 
     assert "skills" not in report
-    assert "mcp" not in report
     assert "docs" not in report
 
 
@@ -191,62 +187,48 @@ def test_report_states_that_changing_the_password_after_first_start_does_nothing
     assert "reset" in report
 
 
-def test_report_names_the_password_key_but_never_a_value() -> None:
-    """The property that must survive the next edit to the renderer.
-
-    A secret echoed to a terminal lands in scrollback, in CI logs, and in
-    whatever captured the command's output. Naming the key is enough; together
-    with `test_report_does_not_touch_the_filesystem` this pins the renderer to
-    text it can compose without ever holding a secret.
-    """
+def test_report_names_the_password_key_and_upstream_local_default() -> None:
     answers = Answers(project_name="my-app", target_dir=Path("/does/not/exist/my-app"))
 
     report = render_report(answers, PIN, [Path("CLAUDE.md")], CATALOG)
 
+    assert "changethis" in report
     assert "FIRST_SUPERUSER_PASSWORD=" not in report
-    # The other two generated secrets have no reason to be mentioned at all.
     assert "SECRET_KEY" not in report
     assert "POSTGRES_PASSWORD" not in report
+    assert "http://localhost:8000" in report
 
 
-def test_report_states_selected_target_artifacts_and_manual_windsurf_mcp() -> None:
+def test_report_mentions_claude_link_without_agent_targets_section() -> None:
     answers = Answers(
         project_name="my-app",
         target_dir=Path("/does/not/exist/my-app"),
         selection=ProjectSelection.from_items(
             CATALOG,
-            skills=frozenset({"caveman"}),
-            mcp=frozenset({"code-memory"}),
-            agent_targets=frozenset({"claude", "windsurf"}),
+            skills=frozenset({"security-audit"}),
         ),
     )
 
     report = render_report(answers, PIN, [], CATALOG)
 
-    assert "claude:" in report
-    assert "CLAUDE.md" in report
-    assert ".claude/skills" in report
-    assert ".mcp.json" in report
-    assert "windsurf:" in report
-    assert ".windsurf/skills" in report
-    assert "MCP configuration must be set up manually" in report
+    assert "agent targets" not in report.casefold()
+    assert "standard-compliant" not in report.casefold()
+    assert ".claude/skills -> ../.agents/skills" in report
+    assert ".mcp.json" not in report
 
 
-def test_report_states_when_no_agent_targets_were_selected() -> None:
+def test_report_when_no_catalog_is_passed_lists_no_agent_targets() -> None:
     answers = Answers(
         project_name="my-app",
         target_dir=Path("/does/not/exist/my-app"),
-        selection=ProjectSelection.from_items(
-            CATALOG,
-            agent_targets=frozenset(),
-        ),
+        selection=ProjectSelection.default_set(CATALOG),
     )
 
-    report = render_report(answers, PIN, [], CATALOG)
+    report = render_report(answers, PIN, [])
 
-    assert "agent targets: (none)" in report
+    assert "agent targets" not in report.casefold()
     assert "AGENTS.md" in report
-    assert "setup-project" in report
+    assert "setup-project" not in report
 
 
 def test_report_distinguishes_required_loop_from_selected_enhancements() -> None:
@@ -276,37 +258,6 @@ def test_report_distinguishes_required_loop_from_selected_enhancements() -> None
     assert "Engineering Flow (required): mattpocock" in enhanced_report
     assert "documentation skeletons: architecture, requirements" in enhanced_report
     assert "enhancements: security-audit" in enhanced_report
-
-
-def test_report_states_standard_compliant_agents_needing_no_target_selection() -> None:
-    answers = Answers(
-        project_name="my-app",
-        target_dir=Path("/does/not/exist/my-app"),
-        selection=ProjectSelection.default_set(CATALOG),
-    )
-
-    report = render_report(answers, PIN, [], CATALOG)
-
-    assert "standard-compliant agents" in report
-    assert "read .agents/skills/ directly" in report
-    agent_summary = " ".join(
-        report[
-            report.index("standard-compliant agents") : report.index("\nagent targets")
-        ].split()
-    )
-    assert f"({len(CATALOG.standard_compliant_agents)};" in agent_summary
-    assert "codex, cursor, gemini-cli, …" in agent_summary
-    unfeatured_agents = set(CATALOG.standard_compliant_agents) - {
-        "codex",
-        "cursor",
-        "gemini-cli",
-    }
-    assert all(agent_id not in agent_summary for agent_id in unfeatured_agents)
-
-
-def test_report_example_agents_exist_in_the_standard_compliant_agent_list() -> None:
-    for agent_id in ("codex", "cursor", "gemini-cli"):
-        assert agent_id in CATALOG.standard_compliant_agents
 
 
 @pytest.mark.parametrize(

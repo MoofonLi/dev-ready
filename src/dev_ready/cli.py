@@ -12,8 +12,7 @@ from pathlib import Path
 from typing import TextIO
 
 from dev_ready import __version__
-from dev_ready.check import check_project
-from dev_ready.errors import AbortedError, DevReadyError, InvalidArgumentsError
+from dev_ready.errors import DevReadyError, InvalidArgumentsError
 from dev_ready.generate import (
     CleanupWarningEvent,
     GenerationEvent,
@@ -23,17 +22,10 @@ from dev_ready.generate import (
     generate,
     preflight_generation,
 )
-from dev_ready.manifest import ComponentCatalog, load_default_manifest
+from dev_ready.intent import Answers, ProjectSelection, validate_project_name
+from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog, load_default_manifest
 from dev_ready.presentation import detect_presentation_style
-from dev_ready.intent import Answers, PartialAnswers, ProjectSelection
-from dev_ready.prompts import (
-    agent_targets_from_flag,
-    collect_answers,
-    confirm_generation,
-    selection_from_flags,
-)
 from dev_ready.report import render_report
-from dev_ready.upgrade import upgrade_project
 
 _STAGE_POSITION = {
     GenerationStage.FETCH: 1,
@@ -42,16 +34,27 @@ _STAGE_POSITION = {
     GenerationStage.FINALIZE: 4,
 }
 
-_CATEGORY_FLAGS = ("dev", "security", "quality", "design", "token-optimize")
-_REMOVED_SELECTION_FLAGS = {
-    "--no-handoff": "it was removed because dev-ready no longer generates the Handoff Protocol",
-    "--no-agents": "it was removed because dev-ready no longer generates the Handoff Protocol",
-    "--skills": "use --categories and the per-Category item flags instead",
-    "--no-skills": "use --categories and the per-Category item flags instead",
-    "--mcp": "use --token-optimize to select code-memory instead",
-    "--no-mcp": "use --token-optimize none instead",
-    "--no-docs": "use --design none instead",
-}
+_REMOVED_SELECTION_FLAGS = frozenset(
+    {
+        "--categories",
+        "--dev",
+        "--security",
+        "--quality",
+        "--design",
+        "--token-optimize",
+        "--agents",
+        "--development-loop",
+        "--skills",
+        "--no-skills",
+        "--mcp",
+        "--no-mcp",
+        "--docs",
+        "--no-docs",
+        "--no-handoff",
+        "--no-agents",
+    }
+)
+_RETIRED_FLOW_ALIAS = "spec-loop"
 
 
 def _resolved_path(value: str) -> Path:
@@ -158,6 +161,7 @@ class ProgressRenderer:
             # Rendering is observational and must not affect generation.
             pass
 
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dev-ready",
@@ -173,9 +177,6 @@ def build_parser() -> argparse.ArgumentParser:
         "project_name", nargs="?", help="Name of the project to generate"
     )
     init_parser.add_argument(
-        "-y", "--yes", action="store_true", help="Accept the Default Set, no prompts"
-    )
-    init_parser.add_argument(
         "--dir",
         dest="target_dir",
         type=_resolved_path,
@@ -183,126 +184,118 @@ def build_parser() -> argparse.ArgumentParser:
         help="Target directory (default: ./PROJECT_NAME; use --dir . for current directory)",
     )
     init_parser.add_argument(
-        "--categories",
-        default=None,
-        help="Category selection: comma-separated ids, or 'all' / 'none'.",
-    )
-    init_parser.add_argument(
         "--flow",
-        "--development-loop",
-        dest="development_loop",
+        dest="flow",
         metavar="ID",
         default=None,
         help="Mandatory Engineering Flow id (defaults to the manifest Default Set).",
     )
-    for category in _CATEGORY_FLAGS:
-        init_parser.add_argument(
-            f"--{category}",
-            dest=category.replace("-", "_"),
-            default=None,
-            help=(
-                f"{category.replace('-', ' ').title()} item selection: "
-                "comma-separated ids, or 'all' / 'none'."
-            ),
-        )
     init_parser.add_argument(
-        "--agents",
+        "--with",
+        dest="with_items",
+        metavar="IDS",
         default=None,
-        help="Agent Target selection: comma-separated ids, or 'all' / 'none'.",
+        help="Comma-separated optional catalog item ids.",
     )
-    check_parser = subparsers.add_parser(
-        "check", help="Inspect an existing project for structural or pin drift"
-    )
-    check_parser.add_argument(
-        "target_dir",
-        nargs="?",
-        type=Path,
-        default=Path("."),
-        help="Target project directory to check (default: .)",
-    )
-    check_parser.add_argument(
-        "--json",
+    init_parser.add_argument(
+        "-y",
+        "--yes",
         action="store_true",
-        help="Output report in JSON format",
-    )
-
-    upgrade_parser = subparsers.add_parser(
-        "upgrade", help="Re-apply managed overlay files without touching application code"
-    )
-    upgrade_parser.add_argument(
-        "target_dir",
-        nargs="?",
-        type=Path,
-        default=Path("."),
-        help="Target project directory to upgrade (default: .)",
-    )
-    upgrade_parser.add_argument(
-        "--dry-run", action="store_true", help="Report planned changes without writing files"
+        help="Accepted as a no-op for compatibility; init is non-interactive.",
     )
     return parser
 
 
+def _resolve_target(args: argparse.Namespace) -> tuple[str, Path]:
+    project_name: str | None = args.project_name
+    target_dir: Path | None = args.target_dir
+    if project_name is None:
+        if target_dir is None:
+            raise InvalidArgumentsError(
+                "project name is required (pass PROJECT_NAME or --dir PATH)"
+            )
+        if not target_dir.is_dir():
+            raise InvalidArgumentsError(
+                f"project name is required when --dir does not name an existing "
+                f"directory ({target_dir})"
+            )
+        project_name = target_dir.name
+        validate_project_name(project_name)
+        return project_name, target_dir
+    validate_project_name(project_name)
+    resolved_dir = target_dir if target_dir is not None else Path.cwd() / project_name
+    return project_name, resolved_dir
 
-def build_answers(
-    args: argparse.Namespace, catalog: ComponentCatalog
-) -> Answers:
-    """Turn parsed flags into the shared Answers model.
 
-    Used only on the --yes path, where all values must come from the command
-    line; the interactive path goes through `_build_partial_answers` +
-    `collect_answers` instead.
-    """
-    selection = selection_from_flags(
-        catalog=catalog,
-        categories=args.categories,
-        category_items=_category_items_from_args(args),
-        development_loop=getattr(args, "development_loop", None),
-    ) or ProjectSelection.default_set(catalog)
-    if args.agents is not None:
-        selection = selection.with_agent_targets(
+def _resolve_flow(raw_flow: str | None, catalog: ComponentCatalog) -> str:
+    if raw_flow is None:
+        default_flow = catalog.default_development_loop
+        if not default_flow:
+            raise InvalidArgumentsError("catalog does not declare a Default Set")
+        return default_flow
+    if raw_flow == _RETIRED_FLOW_ALIAS:
+        raise InvalidArgumentsError(
+            "Engineering Flow id 'spec-loop' was renamed to 'mattpocock'"
+        )
+    valid = catalog.development_loop_ids
+    if raw_flow not in valid:
+        raise InvalidArgumentsError(
+            f"unknown Engineering Flow id {raw_flow!r}; valid ids: {sorted(valid)!r}"
+        )
+    return raw_flow
+
+
+def _resolve_with_items(
+    raw_with: str | None,
+    catalog: ComponentCatalog,
+) -> dict[str, frozenset[str]]:
+    by_component: dict[str, set[str]] = {comp: set() for comp in CATALOG_COMPONENTS}
+    if raw_with is None:
+        return {comp: frozenset() for comp in CATALOG_COMPONENTS}
+
+    optional_component = {
+        item.id: component
+        for component in CATALOG_COMPONENTS
+        for item in catalog.get(component, ())
+        if item.kind != "development-loop"
+    }
+    valid_ids = sorted(optional_component)
+    tokens = [part.strip() for part in raw_with.split(",")]
+    if any(not token for token in tokens):
+        raise InvalidArgumentsError(
+            f"empty item id in --with; valid ids: {valid_ids!r}"
+        )
+    unknown = sorted(set(tokens) - set(optional_component))
+    if unknown:
+        raise InvalidArgumentsError(
+            f"unknown --with item ids: {unknown!r}; valid ids: {valid_ids!r}"
+        )
+    for token in tokens:
+        by_component[optional_component[token]].add(token)
+    return {comp: frozenset(ids) for comp, ids in by_component.items()}
+
+
+def build_answers(args: argparse.Namespace, catalog: ComponentCatalog) -> Answers:
+    """Turn parsed CLI flags into validated generation Answers."""
+    project_name, target_dir = _resolve_target(args)
+    raw_flow = getattr(args, "flow", None)
+    raw_with = getattr(args, "with_items", None)
+
+    if raw_flow is None and raw_with is None:
+        selection = ProjectSelection.default_set(catalog)
+    else:
+        flow = _resolve_flow(raw_flow, catalog)
+        selected = _resolve_with_items(raw_with, catalog)
+        selection = ProjectSelection.from_items(
             catalog,
-            agent_targets_from_flag(catalog, args.agents),
+            skills=selected["skills"] | frozenset({flow}),
+            docs_items=selected["docs"],
         )
 
-    return collect_answers(
-        PartialAnswers(
-            project_name=args.project_name,
-            target_dir=args.target_dir,
-            selection=selection,
-            assume_yes=args.yes,
-        ),
-        catalog=catalog,
-    )
-
-
-def _build_partial_answers(
-    args: argparse.Namespace, catalog: ComponentCatalog
-) -> PartialAnswers:
-    """Same flag mapping as `build_answers`, but tolerates a missing name —
-    `collect_answers` prompts for whatever this leaves unanswered.
-    """
-    name = args.project_name
-    selection = selection_from_flags(
-        catalog=catalog,
-        categories=args.categories,
-        category_items=_category_items_from_args(args),
-        development_loop=getattr(args, "development_loop", None),
-    )
-    agent_targets = (
-        agent_targets_from_flag(catalog, args.agents)
-        if args.agents is not None
-        else None
-    )
-    if selection is not None and agent_targets is not None:
-        selection = selection.with_agent_targets(catalog, agent_targets)
-        agent_targets = None
-
-    return PartialAnswers(
-        project_name=name,
-        target_dir=args.target_dir,
+    return Answers(
+        project_name=project_name,
+        target_dir=target_dir,
         selection=selection,
-        agent_targets=agent_targets,
-        assume_yes=args.yes,
     )
 
 
@@ -310,26 +303,9 @@ def _run_init(args: argparse.Namespace) -> int:
     manifest = load_default_manifest()
     pin = manifest.upstream["base_template"]
     presentation_style = detect_presentation_style(sys.stdout)
+    answers = build_answers(args, manifest.components)
 
-    if args.yes:
-        answers = build_answers(args, manifest.components)
-    else:
-        partial = _build_partial_answers(args, manifest.components)
-        answers = collect_answers(
-            partial,
-            catalog=manifest.components,
-            style=presentation_style,
-        )
-
-    destination = preflight_generation(answers, manifest.components)
-    if not args.yes and not confirm_generation(
-        answers,
-        pin,
-        style=presentation_style,
-        occupied_entry_count=len(destination.existing_names),
-    ):
-        print("aborted: nothing was written", file=sys.stderr)
-        return 1
+    preflight_generation(answers, manifest.components)
 
     progress = ProgressRenderer(sys.stderr)
     try:
@@ -354,33 +330,24 @@ def _run_init(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_check(args: argparse.Namespace) -> int:
-    target_dir = args.target_dir if args.target_dir is not None else Path(".")
-    report = check_project(target_dir, json_output=args.json)
-    print(report, end="")
-    return 0
-
-
-def _run_upgrade(args: argparse.Namespace) -> int:
-    report = upgrade_project(args.target_dir, dry_run=args.dry_run)
-    print(report, end="")
-    return 0
-
-
-def _category_items_from_args(args: argparse.Namespace) -> dict[str, str | None]:
-    return {
-        category: getattr(args, category.replace("-", "_"))
-        for category in _CATEGORY_FLAGS
-    }
+def _reject_removed_commands(argv: list[str]) -> None:
+    if argv and argv[0] in {"check", "upgrade"}:
+        cmd = argv[0]
+        raise InvalidArgumentsError(
+            f"'{cmd}' was removed in dev-ready 1.0; reinstall the skill with: "
+            "npx skills add MoofonLi/dev-ready --skill dev-ready"
+        )
 
 
 def _reject_removed_selection_flags(argv: list[str]) -> None:
     for argument in argv:
+        if argument == "--":
+            break
         flag = argument.partition("=")[0]
-        replacement = _REMOVED_SELECTION_FLAGS.get(flag)
-        if replacement is not None:
+        if flag in _REMOVED_SELECTION_FLAGS:
             raise InvalidArgumentsError(
-                f"{flag} was removed; {replacement}"
+                f"{flag} was removed in dev-ready 1.0; reinstall the skill with: "
+                "npx skills add MoofonLi/dev-ready --skill dev-ready"
             )
 
 
@@ -388,6 +355,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     resolved_argv = sys.argv[1:] if argv is None else argv
     try:
+        _reject_removed_commands(resolved_argv)
         _reject_removed_selection_flags(resolved_argv)
         args = parser.parse_args(resolved_argv)
         if args.command is None:
@@ -395,14 +363,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "init":
             return _run_init(args)
-        if args.command == "check":
-            return _run_check(args)
-        if args.command == "upgrade":
-            return _run_upgrade(args)
         raise InvalidArgumentsError(f"unknown command: {args.command}")
-    except AbortedError:
-        print("aborted: nothing was written", file=sys.stderr)
-        return 1
     except DevReadyError as error:
         print(f"error: {error}", file=sys.stderr)
         return error.exit_code

@@ -2,24 +2,20 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from importlib import resources
 from importlib.resources.abc import Traversable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from dev_ready.agent_targets import (
-    CANONICAL_SKILLS_ROOT,
-    TargetProjection,
-    canonical_skill_names,
-    project_targets,
-    skill_names_from_content,
-)
-from dev_ready.overlay.infrastructure import skill_infrastructure_paths
-from dev_ready.skill_links import PathKind, classify_path, has_link_component
 from dev_ready.catalog_effects import CatalogEffectError
-from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog, ItemPath
-from dev_ready.overlay.rendering import TEMPLATE_SUFFIX
 from dev_ready.intent import ProjectSelection
+from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog, ItemPath
+from dev_ready.overlay.infrastructure import CANONICAL_SKILLS_ROOT
+from dev_ready.overlay.rendering import TEMPLATE_SUFFIX
+
+CLAUDE_SKILL_LINK = Path(".claude", "skills")
+CLAUDE_SKILL_LINK_TARGET = "../.agents/skills"
 
 REQUIRED_UPSTREAM_PATHS: tuple[str, ...] = (
     "backend",
@@ -40,16 +36,15 @@ FORBIDDEN_PATHS: tuple[str, ...] = (
     ".copier-answers.yml",
 )
 
-_CORE_OVERLAY_FILES = ("AGENTS.md", "README.md")
+_CORE_OVERLAY_FILES = ("AGENTS.md", "CLAUDE.md", "README.md")
 
 
 @dataclass(frozen=True)
 class ProjectExpectation:
-    """Structural state expected by one lifecycle policy."""
+    """Structural state expected for a generated project."""
 
     selection: ProjectSelection
     exact_catalog_selection: bool
-    require_lifecycle_overlay: bool
     forbid_template_repository_paths: bool
 
     @classmethod
@@ -57,17 +52,7 @@ class ProjectExpectation:
         return cls(
             selection=selection,
             exact_catalog_selection=True,
-            require_lifecycle_overlay=False,
             forbid_template_repository_paths=True,
-        )
-
-    @classmethod
-    def lifecycle(cls, selection: ProjectSelection) -> ProjectExpectation:
-        return cls(
-            selection=selection,
-            exact_catalog_selection=False,
-            require_lifecycle_overlay=True,
-            forbid_template_repository_paths=False,
         )
 
 
@@ -95,9 +80,6 @@ def inspect_project(
     required_development_loop = expectation.selection.development_loop
     if expectation.exact_catalog_selection and not required_development_loop:
         required_development_loop = catalog.default_development_loop
-    # Every declared target, not only the selected ones: generation must also
-    # observe that an unselected Agent Target left nothing behind.
-    declared = project_targets(catalog, catalog.agent_target_ids)
     selected_catalog_assets = _selected_catalog_assets(
         catalog,
         expectation.selection,
@@ -134,7 +116,8 @@ def inspect_project(
             )
 
     for relative in _CORE_OVERLAY_FILES:
-        if not (root / relative).exists():
+        target = root / relative
+        if target.is_symlink() or not target.is_file():
             issues.append(
                 ProjectIssue(
                     "missing overlay file",
@@ -155,8 +138,8 @@ def inspect_project(
                     ProjectIssue(
                         "forbidden path present",
                         f"target directory contains forbidden path {relative!r}",
-                        f"generated project contains forbidden path {relative!r} — an upstream/Copier "
-                        "change reintroduced a template-repo leak (.git worktree or copier.yml). "
+                        f"generated project contains forbidden path {relative!r} — an upstream "
+                        "change reintroduced a template-repo leak (.git worktree or copier files). "
                         "Action: file an issue against dev-ready; do not use this pin.",
                     )
                 )
@@ -164,16 +147,6 @@ def inspect_project(
     for name in CATALOG_COMPONENTS:
         selected = expectation.selection.items(name)
         for item in catalog.get(name, ()):
-            if name == "mcp":
-                _inspect_target_mcp_item(
-                    root,
-                    item,
-                    declared,
-                    expectation.selection,
-                    expectation.exact_catalog_selection,
-                    issues,
-                )
-                continue
             is_development_loop = item.kind == "development-loop"
             expected = item.id in selected or (
                 is_development_loop and item.id == required_development_loop
@@ -190,262 +163,67 @@ def inspect_project(
                 )
                 _inspect_item_effect(root, item_group, item, expected, issues)
 
-    _inspect_agent_target_artifacts(
-        root,
-        catalog,
-        expectation.selection,
-        required_development_loop,
-        issues,
-    )
+    _inspect_claude_skill_link(root, issues)
 
     return tuple(issues)
 
 
-def _inspect_target_mcp_item(
-    root: Path,
-    item: CatalogItem,
-    declared: TargetProjection,
-    selection: ProjectSelection,
-    exact_catalog_selection: bool,
-    issues: list[ProjectIssue],
-) -> None:
-    for target, retargeted in declared.retarget_mcp(item):
-        expected = item.id in selection.mcp and target.id in selection.agent_targets
-        if not expected and not exact_catalog_selection:
-            continue
-        _inspect_item_paths(root, "mcp", retargeted, expected, issues)
-        _inspect_item_effect(root, "mcp", retargeted, expected, issues)
+def _inspect_claude_skill_link(root: Path, issues: list[ProjectIssue]) -> None:
+    path_text = CLAUDE_SKILL_LINK.as_posix()
+    link_path = root / CLAUDE_SKILL_LINK
+    canonical_dir = root.joinpath(*CANONICAL_SKILLS_ROOT)
 
-
-def _desired_skill_names(
-    catalog: ComponentCatalog, selection: ProjectSelection, required_development_loop: str
-) -> tuple[str, ...]:
-    catalog_names = canonical_skill_names(
-        catalog, selection.skills | frozenset({required_development_loop})
-    )
-    infrastructure = (
-        f"{destination.as_posix()}/SKILL.md"
-        for _, destination in skill_infrastructure_paths()
-    )
-    extra = skill_names_from_content(infrastructure)
-    return tuple(sorted(set(catalog_names) | set(extra)))
-
-
-def _inspect_agent_target_artifacts(
-    root: Path,
-    catalog: ComponentCatalog,
-    selection: ProjectSelection,
-    required_development_loop: str,
-    issues: list[ProjectIssue],
-) -> None:
-    selected = project_targets(catalog, selection.agent_targets)
-    skill_names = _desired_skill_names(catalog, selection, required_development_loop)
-    for target in selected.skill_targets:
-        expected_files: list[Path] = []
-        if target.rules_file is not None:
-            expected_files.append(Path(target.rules_file))
-        if selection.mcp and target.mcp_file is not None:
-            expected_files.append(Path(target.mcp_file))
-        for relative in expected_files:
-            path_text = relative.as_posix()
-            artifact = root / relative
-            if not _is_safe(root, artifact):
-                issues.append(_unsafe_path(path_text))
-            elif artifact.is_symlink() or artifact.is_junction():
-                issues.append(
-                    ProjectIssue(
-                        "invalid agent target artifact",
-                        f"agent target {target.id!r} artifact {path_text!r} must not be a link",
-                    )
-                )
-            elif not artifact.is_file():
-                issues.append(
-                    ProjectIssue(
-                        "missing agent target artifact",
-                        f"agent target {target.id!r} artifact {path_text!r} is missing",
-                    )
-                )
-        skills_dir = Path(target.skills_dir)
-        if has_link_component(root, root / skills_dir):
+    if not link_path.is_symlink():
+        if link_path.exists():
             issues.append(
                 ProjectIssue(
-                    "invalid agent target artifact",
-                    f"agent target {target.id!r} skills directory {target.skills_dir!r} "
-                    "must not be a link",
+                    "invalid claude skill link",
+                    f"path {path_text!r} must be a symbolic link to {CLAUDE_SKILL_LINK_TARGET!r}",
                 )
             )
-            continue
-        if skill_names:
-            _inspect_ignore_anchor(
-                root,
-                target.id,
-                selected.ignore_anchor_path(target),
-                skill_names,
-                issues,
-            )
-        for skill_name in skill_names:
-            relative = selected.link_path(target, skill_name)
-            _inspect_skill_link(root, target.id, relative, skill_name, issues)
-        _inspect_stale_skill_links(
-            root, target.id, skills_dir, skill_names, issues
-        )
-
-    selected_dirs = {target.skills_dir for target in selected.skill_targets}
-    declared = project_targets(catalog, catalog.agent_target_ids)
-    for target in declared.skill_targets:
-        if target.skills_dir in selected_dirs:
-            continue
-        skills_dir = Path(target.skills_dir)
-        if has_link_component(root, root / skills_dir):
-            continue
-        anchor = declared.ignore_anchor_path(target)
-        if classify_path(root / anchor) == PathKind.FILE:
-            issues.append(
-                ProjectIssue(
-                    "invalid agent target artifact",
-                    f"agent target {target.id!r} ignore file {anchor.as_posix()!r} "
-                    "is an obsolete managed anchor",
-                )
-            )
-        _inspect_stale_skill_links(root, target.id, skills_dir, (), issues)
-
-
-def _inspect_ignore_anchor(
-    root: Path,
-    target_id: str,
-    relative: Path,
-    skill_names: tuple[str, ...],
-    issues: list[ProjectIssue],
-) -> None:
-    path_text = relative.as_posix()
-    artifact = root / relative
-    kind = classify_path(artifact)
-    if kind == PathKind.ABSENT:
+            return
         issues.append(
             ProjectIssue(
-                "missing agent target artifact",
-                f"agent target {target_id!r} ignore file {path_text!r} is missing",
+                "missing claude skill link",
+                f"required symlink {path_text!r} is missing",
+                f"generated project is missing required symlink {path_text!r} -> "
+                f"{CLAUDE_SKILL_LINK_TARGET!r}. Run dev-ready inside WSL or enable "
+                "Windows Developer Mode.",
             )
         )
         return
-    if kind != PathKind.FILE:
-        issues.append(
-            ProjectIssue(
-                "invalid agent target artifact",
-                f"agent target {target_id!r} ignore file {path_text!r} must be a file",
-            )
-        )
-        return
-    current_names = [
-        line
-        for line in artifact.read_text(encoding="utf-8", errors="replace").splitlines()
-        if line and not line.startswith("#")
-    ]
-    missing = [name for name in skill_names if name not in current_names]
-    extra = [name for name in current_names if name not in skill_names]
-    if missing:
-        issues.append(
-            ProjectIssue(
-                "invalid agent target artifact",
-                f"agent target {target_id!r} ignore file {path_text!r} "
-                "does not match the desired Skill Link set; "
-                f"missing {', '.join(missing)}",
-            )
-        )
-    if extra:
-        issues.append(
-            ProjectIssue(
-                "invalid agent target artifact",
-                f"agent target {target_id!r} ignore file {path_text!r} "
-                f"has extra generated entries {', '.join(extra)}",
-            )
-        )
 
-
-def _inspect_stale_skill_links(
-    root: Path,
-    target_id: str,
-    skills_dir: Path,
-    skill_names: tuple[str, ...],
-    issues: list[ProjectIssue],
-) -> None:
-    directory = root / skills_dir
-    if classify_path(directory) != PathKind.DIRECTORY:
-        return
-    desired = set(skill_names)
-    for child in directory.iterdir():
-        if child.name in desired or child.name == ".gitignore":
-            continue
-        kind = classify_path(child)
-        if kind not in {PathKind.SYMBOLIC_LINK, PathKind.JUNCTION}:
-            continue
-        path_text = (skills_dir / child.name).as_posix()
-        issues.append(
-            ProjectIssue(
-                "invalid agent target artifact",
-                f"agent target {target_id!r} Skill Link {path_text!r} is stale",
-            )
-        )
-
-
-def _inspect_skill_link(
-    root: Path,
-    target_id: str,
-    relative: Path,
-    skill_name: str,
-    issues: list[ProjectIssue],
-) -> None:
-    path_text = relative.as_posix()
-    artifact = root / relative
-    kind = classify_path(artifact)
-    if kind not in {PathKind.SYMBOLIC_LINK, PathKind.JUNCTION}:
-        if kind == PathKind.ABSENT:
-            issues.append(
-                ProjectIssue(
-                    "missing agent target artifact",
-                    f"agent target {target_id!r} artifact {path_text!r} is missing",
-                )
-            )
-        else:
-            issues.append(
-                ProjectIssue(
-                    "invalid agent target artifact",
-                    f"agent target {target_id!r} artifact {path_text!r} must be a Skill Link",
-                )
-            )
-        return
-    canonical = root.joinpath(*CANONICAL_SKILLS_ROOT, skill_name)
-    if (
-        classify_path(canonical) != PathKind.DIRECTORY
-        or classify_path(canonical / "SKILL.md") != PathKind.FILE
-    ):
-        issues.append(
-            ProjectIssue(
-                "invalid agent target artifact",
-                f"agent target {target_id!r} Skill Link {path_text!r} "
-                "does not target a real canonical skill",
-            )
-        )
-        return
     try:
-        resolved = artifact.resolve()
+        resolved = link_path.resolve()
+        raw_target = os.readlink(link_path)
     except OSError:
         issues.append(
             ProjectIssue(
-                "invalid agent target artifact",
-                f"agent target {target_id!r} Skill Link {path_text!r} is unresolvable",
+                "invalid claude skill link",
+                f"symlink {path_text!r} is unresolvable",
             )
         )
         return
+
     if not _is_safe(root, resolved):
         issues.append(_unsafe_path(path_text))
         return
-    if resolved != canonical.resolve():
+
+    normalized_target = PurePosixPath(raw_target.replace("\\", "/")).as_posix()
+    if normalized_target != CLAUDE_SKILL_LINK_TARGET:
         issues.append(
             ProjectIssue(
-                "invalid agent target artifact",
-                f"agent target {target_id!r} Skill Link {path_text!r} "
-                "does not point at the corresponding canonical skill",
+                "invalid claude skill link",
+                f"symlink {path_text!r} points to {raw_target!r} instead of {CLAUDE_SKILL_LINK_TARGET!r}",
+            )
+        )
+        return
+
+    if canonical_dir.is_symlink() or not canonical_dir.is_dir() or resolved != canonical_dir.resolve():
+        issues.append(
+            ProjectIssue(
+                "invalid claude skill link",
+                f"symlink {path_text!r} must resolve to the '.agents/skills' directory",
             )
         )
 
@@ -535,8 +313,6 @@ def _selected_catalog_assets(
 ) -> frozenset[Path]:
     assets: set[Path] = set()
     for name in CATALOG_COMPONENTS:
-        if name == "mcp":
-            continue
         selected = selection.items(name)
         for item in catalog.get(name, ()):
             expected = item.id in selected or (

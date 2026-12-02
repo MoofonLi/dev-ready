@@ -4,7 +4,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -12,23 +11,14 @@ import pytest
 from dev_ready.cli import main
 
 pytestmark = pytest.mark.network
-_WINDOWS = sys.platform == "win32"
 
 
-def _assert_native_skill_link(link: Path, canonical_dir: Path) -> None:
-    if _WINDOWS:
-        assert link.is_junction(), f"{link} is not a Windows junction"
-        assert not link.is_symlink()
-        stored = os.readlink(link).removeprefix("\\\\?\\")
-        assert Path(stored).resolve() == canonical_dir.resolve()
-    else:
-        assert link.is_symlink(), f"{link} is not a POSIX symbolic link"
-        assert not link.is_junction()
-        assert os.readlink(link) == os.path.relpath(canonical_dir, start=link.parent)
+def _assert_claude_directory_symlink(link: Path, canonical_dir: Path) -> None:
+    assert link.is_symlink(), f"{link} is not a POSIX symbolic link"
+    assert os.readlink(link) == "../.agents/skills"
     assert link.resolve() == canonical_dir.resolve()
-    assert (canonical_dir / "SKILL.md").is_file()
+    assert (link / "implement" / "SKILL.md").is_file()
     assert not canonical_dir.is_symlink()
-    assert not canonical_dir.is_junction()
 
 
 def test_init_real_end_to_end(
@@ -46,14 +36,10 @@ def test_init_real_end_to_end(
     assert "my-app" in agents_md
     assert (target_dir / "CLAUDE.md").read_text(encoding="utf-8") == "@AGENTS.md\n"
     canonical_skill = target_dir / ".agents/skills/implement/SKILL.md"
-    claude_link = target_dir / ".claude/skills/implement"
+    claude_skills_link = target_dir / ".claude/skills"
     assert canonical_skill.is_file()
-    _assert_native_skill_link(claude_link, canonical_skill.parent)
-    assert (target_dir / ".claude/skills/.gitignore").is_file()
-    # FR-33 changed the `--yes` Agent Target default from every declared target
-    # to `claude` alone: at 57 targets the old default wrote 684 Pointer Stub
-    # files. An unselected target gets no directory at all. A second target's
-    # own-path projection is covered by the N-1 gate, which selects one by name.
+    _assert_claude_directory_symlink(claude_skills_link, target_dir / ".agents/skills")
+    assert not (target_dir / ".claude/skills/.gitignore").exists()
     assert not (target_dir / ".windsurf").exists()
 
     assert (target_dir / "docs/architecture.md").is_file()
@@ -61,12 +47,9 @@ def test_init_real_end_to_end(
     assert not (target_dir / ".agents/skills/caveman").exists()
     assert not (target_dir / ".mcp.json").exists()
     stamp = json.loads((target_dir / ".dev-ready.json").read_text(encoding="utf-8"))
-    assert stamp["development_loop"] == "mattpocock"
-    assert not any(
-        str(entry["path"]).endswith("/SKILL.md")
-        and str(entry["path"]).startswith(".claude/")
-        for entry in stamp.get("inventory", [])
-    )
+    assert stamp["stamp_version"] == 6
+    assert stamp["flow"] == "mattpocock"
+    assert stamp["with"] == []
 
     captured = capsys.readouterr()
     assert "[1/4] Fetching base template" in captured.err
@@ -107,14 +90,15 @@ def test_init_real_end_to_end(
             path for path in staged if path.endswith("implement/SKILL.md")
         ]
         assert implement_copies == [".agents/skills/implement/SKILL.md"]
-        assert ".claude/skills/.gitignore" in staged
+        assert ".claude/skills" in staged
+        assert ".claude/skills/.gitignore" not in staged
         assert ".claude/skills/implement/SKILL.md" not in staged
         assert not any(
-            path.startswith(".claude/skills/implement/") for path in staged
+            path.startswith(".claude/skills/") for path in staged
         )
 
 
-def test_init_into_git_initialised_directory_then_check_is_clean(
+def test_init_into_git_initialised_directory_leaves_git_intact(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     git = shutil.which("git")
@@ -135,48 +119,21 @@ def test_init_into_git_initialised_directory_then_check_is_clean(
     assert stamp["project_name"] == "occupied-app"
     capsys.readouterr()
 
-    assert main(["check", str(target_dir)]) == 0
-    assert "Status: CLEAN" in capsys.readouterr().out
 
-
-def test_init_applies_project_names_and_fresh_secrets(
+def test_init_applies_project_name_and_preserves_upstream_env_defaults(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    generated_secrets: list[dict[str, str]] = []
-    secret_keys = ("SECRET_KEY", "POSTGRES_PASSWORD", "FIRST_SUPERUSER_PASSWORD")
     for name in ("first-app", "second-app"):
         target = tmp_path / name
         assert main(["init", name, "--yes", "--dir", str(target)]) == 0
         capsys.readouterr()
+        assert (target / ".gitignore").is_file()
         settings = dict(
             line.split("=", 1)
             for line in (target / ".env").read_text(encoding="utf-8").splitlines()
             if line and not line.startswith("#") and "=" in line
         )
         assert settings["PROJECT_NAME"].strip("\"'") == name
-        secrets = {key: settings[key].strip("\"'") for key in secret_keys}
-        assert all(value and value != "changethis" for value in secrets.values())
-        generated_secrets.append(secrets)
-
-    assert all(
-        generated_secrets[0][key] != generated_secrets[1][key] for key in secret_keys
-    )
-
-
-@pytest.mark.skipif(not _WINDOWS, reason="junctions store absolute paths")
-def test_moved_windows_project_is_repaired_by_one_upgrade(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    original = tmp_path / "original"
-    assert main(["init", "original", "--yes", "--dir", str(original)]) == 0
-    capsys.readouterr()
-    moved = tmp_path / "moved"
-    original.rename(moved)
-    link = moved / ".claude" / "skills" / "implement"
-    canonical = moved / ".agents" / "skills" / "implement"
-
-    assert main(["check", str(moved)]) == 7
-    assert main(["upgrade", str(moved)]) == 0
-    assert main(["check", str(moved)]) == 0
-    assert main(["upgrade", str(moved)]) == 0
-    _assert_native_skill_link(link, canonical)
+        assert settings["FASTAPI_ENV"].strip("\"'") == "development"
+        for key in ("SECRET_KEY", "POSTGRES_PASSWORD", "FIRST_SUPERUSER_PASSWORD"):
+            assert settings[key].strip("\"'") == "changethis"

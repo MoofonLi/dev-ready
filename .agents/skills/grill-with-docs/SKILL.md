@@ -6,15 +6,8 @@ disable-model-invocation: true
 
 Run a `/grilling` session, using the `/domain-modeling` skill.
 
-## dev-ready conventions (ADR-021)
+## dev-ready conventions (ADR-021, amended by ADR-032)
 
-This is the first step of the internal Spec Loop — **grill-with-docs** → to-spec
-→ to-tickets → implement — run wearing the Tech Lead hat.
+This is the first step of the three-step internal Spec Loop — **grill-with-docs** → to-spec → implement.
 
-Grill the phase's scope against what is already on disk, not against intuition:
-the FRs in `docs/requirements.md`, the phase section of
-`docs/handoff/<version>/<version>-plan.md`, the binding ADRs in
-`docs/decisions/`, the module boundaries in `docs/architecture.md`, and the exit
-codes in `docs/cli-spec.md`. Anything the interview settles that outlives the
-phase belongs in a doc before you move on — a new ADR in `docs/decisions/`, a
-term in `CONTEXT.md`. Everything else flows into the spec at the next step.
+Grill the work's scope against what is already on disk, not against intuition: the FRs in `docs/requirements.md`, the roadmap in `docs/roadmap.md`, the binding ADRs in `docs/decisions/`, the module boundaries in `docs/architecture.md`, and the CLI contract in `docs/cli-spec.md`. Anything the interview settles that outlives the change belongs in a doc before you move on — a new ADR in `docs/decisions/` or a term in `CONTEXT.md`. Everything else flows into the spec at the next step.

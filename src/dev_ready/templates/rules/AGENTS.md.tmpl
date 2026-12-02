@@ -1,53 +1,63 @@
 # {{project_name}}
 
-{{project_name}} is a FastAPI full-stack project, scaffolded by [dev-ready](https://github.com/MoofonLi/dev-ready) on top of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template): a FastAPI + SQLModel + PostgreSQL backend and a React + TypeScript + Vite frontend, wired together with Docker Compose.
+{{project_name}} is a FastAPI full-stack project, scaffolded by [dev-ready](https://github.com/MoofonLi/dev-ready) on top of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template): a FastAPI + SQLModel + PostgreSQL backend and a React + TypeScript + Vite frontend (built into the backend and served by FastAPI), wired together with Docker Compose.
 
 ## Stack
 
 - **Backend**: FastAPI, SQLModel, PostgreSQL, Pydantic, Alembic - `backend/`
 - **Frontend**: React, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query, TanStack Router, TanStack Table, `react-hook-form` with `zod` - `frontend/`
-- **Infra**: Docker Compose, Traefik reverse proxy - `compose.yml`
+- **Infra**: Docker Compose, Traefik - `compose.yml`
 
 ## Commands
 
-- `docker compose up -d` - start the full stack (backend, frontend, database, proxy)
-- `docker compose watch` - start with live reload for local development
-- `docker compose down` - stop the stack
+- First start: `docker compose run --rm backend bash scripts/prestart.sh`, then `docker compose watch` (or `docker compose up -d`)
+- `docker compose down` - stop the stack (backend, database, proxy)
 - Backend serve: `cd backend && uv run fastapi dev app/main.py`
-- Backend tests: run `docker compose up -d db mailcatcher`, then run `bash scripts/prestart.sh` and `bash scripts/tests-start.sh` from `backend/` (pytest with coverage; live services required)
+- Backend tests: run `docker compose up -d db mailpit`, then run `bash scripts/prestart.sh` and `bash scripts/tests-start.sh` from `backend/` (pytest with coverage; live services required)
 - Backend checks: `cd backend && bash scripts/lint.sh` (mypy strict, ty, ruff check, ruff format); format: `cd backend && bash scripts/format.sh`; coverage floor: 90%
+- Client generation: `bash scripts/generate-client.sh` (from the repository root)
 - Frontend install: use Bun: `bun install` from the repository root; serve: `cd frontend && bun run dev`
 - Frontend tests: `cd frontend && bunx playwright test` (Playwright)
 - Frontend checks: `cd frontend && bunx biome check ./`; type-check: `cd frontend && bunx tsc -p tsconfig.build.json`; format: `cd frontend && bunx biome format --write ./`
 
 ## Repo layout
 
-- `backend/` - FastAPI application, SQLModel models, Alembic migrations
+- `backend/` - FastAPI application, SQLModel models, Alembic migrations (serves the built React frontend at `http://localhost:8000`)
 - `frontend/` - React application
-- `compose.yml` - local development orchestration (`compose.override.yml` adds the local-dev overrides)
+- `compose.yml` - local development orchestration (`compose.override.yml` adds the local-dev overrides and Mailpit)
+- `deployment.md` and `deployment-docker-compose.md` - FastAPI Cloud and Docker Compose deployment guides
 
 {{engineering_flow_guidance}}
 
 {{documentation_guidance}}
 
+## Changing configuration
+
+- `.env` is tracked by git and holds local-development defaults only (`FASTAPI_ENV=development`); upstream refuses `changethis` placeholders outside development.
+- The backend creates the superuser (`FIRST_SUPERUSER` / `FIRST_SUPERUSER_PASSWORD`) on first start via `scripts/prestart.sh` and the user is looked up by email. Editing `FIRST_SUPERUSER_PASSWORD` after the first start has no effect unless the database is reset, and `docker compose down -v` destroys all database data — never run `docker compose down -v` without the user's explicit consent.
+- Local Compose captures email in Mailpit (`http://localhost:8025`).
+- Keep deployment secrets where `deployment.md` and `deployment-docker-compose.md` specify, never in `.env`.
+- When you change project configuration, update the Project context section of this file.
+
 ## Standards Source
 
 This `AGENTS.md` is the project's Standards Source. Keep the guardrails below and the rules here current; tools cannot enforce all of them.
 
-- Never hand-edit the generated frontend API client or the generated route tree; regenerate them with the upstream client-generation script.
+- Never hand-edit the generated frontend API client or the generated route tree; regenerate them with `bash scripts/generate-client.sh` (the upstream client-generation script).
 - A model change requires an Alembic migration.
 - The backend tests mirror the application package's layout.
 
 ## Development guardrails
 
-Behavioral guardrails that reduce common AI-coding mistakes - adapted from
-[multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills)
-(MIT, per its README), after Andrej Karpathy's notes on LLM coding pitfalls. They
-bias toward caution over speed; use judgment on trivial changes.
+Behavioral guardrails that reduce common AI-coding mistakes - adapted from [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) (MIT, per its README), after Andrej Karpathy's notes on LLM coding pitfalls (use judgment on trivial changes).
 
 - **Think before coding.** State assumptions; when intent is ambiguous, ask instead of guessing. Surface tradeoffs and push back when a simpler path exists.
 - **Simplicity first.** Write the minimum code that solves the task - no speculative abstractions, options, or handling for impossible cases. If 200 lines could be 50, rewrite it.
 - **Surgical changes.** Touch only what the task requires; don't refactor or reformat adjacent code, match the existing style, and flag unrelated dead code rather than deleting it.
 - **Goal-driven execution.** Turn each task into a verifiable goal - write the failing test, then make it pass - and loop until the criteria are met.
 
-This file and any selected `.agents/skills/` were added by dev-ready; everything else in the tree comes from the upstream template linked above.
+Generated by dev-ready {{dev_ready_version}}. Every file is yours to edit. To pull newer dev-ready skills, ask your agent to run the dev-ready skill's update mode; there is no `dev-ready upgrade` command.
+
+## Project context
+
+_Filled by the dev-ready skill during project setup; edit freely to record what this project builds, who it serves, and any configuration decisions._

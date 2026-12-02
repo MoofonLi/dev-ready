@@ -10,7 +10,6 @@ from dev_ready.manifest.loader import (
     parse_manifest,
 )
 from dev_ready.manifest.models import (
-    AgentTarget,
     CATALOG_COMPONENTS,
     CatalogItem,
     ComponentCatalog,
@@ -24,7 +23,6 @@ from dev_ready.manifest.models import (
 __all__ = [
     "CATALOG_COMPONENTS",
     "SUPPORTED_MANIFEST_VERSION",
-    "AgentTarget",
     "CatalogItem",
     "ComponentCatalog",
     "DefaultSet",

@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-SUPPORTED_EFFECT_KINDS = ("mcp-server", "npm-dev-dependency")
+SUPPORTED_EFFECT_KINDS = ("npm-dev-dependency",)
 
 
 class CatalogEffectError(Exception):
@@ -19,18 +18,6 @@ class CatalogEffectError(Exception):
 class _EffectItem(Protocol):
     id: str
     effect: CatalogEffect | None
-
-
-class _Selection(Protocol):
-    def items(self, name: str) -> frozenset[str]: ...
-
-
-@dataclass(frozen=True)
-class SharedTargets:
-    """All shared targets and the subset owned by the current selection."""
-
-    all: frozenset[str]
-    selected: frozenset[str]
 
 
 @dataclass(frozen=True)
@@ -92,44 +79,6 @@ class CatalogEffect(ABC):
 
 
 @dataclass(frozen=True)
-class _McpServerEffect(CatalogEffect):
-    package: str
-    pin: str
-    server_name: str
-    command: str
-
-    def apply(self, project_dir: Path) -> None:
-        target_path, data = self._read_target(project_dir)
-        servers = data.setdefault("mcpServers", {})
-        if not isinstance(servers, dict):
-            raise CatalogEffectError(f"'mcpServers' field in {self.target} must be a JSON object")
-        if self.server_name in servers:
-            raise CatalogEffectError(
-                f"server {self.server_name!r} already exists in {self.target}"
-            )
-        servers[self.server_name] = {
-            "command": self.command,
-            "args": [f"{self.package}=={self.pin}"],
-        }
-        self._write_target(target_path, data)
-
-    def is_present(self, project_dir: Path) -> bool:
-        target_path = self._target_path(project_dir)
-        if not target_path.exists():
-            return False
-        _, data = self._read_target(project_dir)
-        servers = data.get("mcpServers")
-        if not isinstance(servers, dict):
-            return False
-        configured = servers.get(self.server_name)
-        return (
-            isinstance(configured, dict)
-            and configured.get("command") == self.command
-            and configured.get("args") == [f"{self.package}=={self.pin}"]
-        )
-
-
-@dataclass(frozen=True)
 class _NpmDevDependencyEffect(CatalogEffect):
     package: str
     pin: str
@@ -174,24 +123,6 @@ class _NpmDevDependencyEffect(CatalogEffect):
         )
 
 
-def classify_shared_targets(
-    catalog: Mapping[str, Iterable[_EffectItem]],
-    selection: _Selection,
-) -> SharedTargets:
-    """Classify effect-owned shared targets for lifecycle planning."""
-    all_targets: set[str] = set()
-    selected_targets: set[str] = set()
-    for name, items in catalog.items():
-        selected = selection.items(name) if name in {"skills", "mcp"} else frozenset()
-        for item in items:
-            if item.effect is None:
-                continue
-            all_targets.add(item.effect.target)
-            if item.id in selected:
-                selected_targets.add(item.effect.target)
-    return SharedTargets(frozenset(all_targets), frozenset(selected_targets))
-
-
 def parse_catalog_effect(
     raw: object,
     *,
@@ -218,20 +149,6 @@ def parse_catalog_effect(
         )
     target = _relative_path(raw.get("target"), location, "target")
     package = _non_empty_string(raw.get("package"), location, "package")
-
-    if kind == "mcp-server":
-        if "scripts" in raw and raw.get("scripts") is not None:
-            raise CatalogEffectError(
-                f"{location} inject kind 'mcp-server' must not have 'scripts'"
-            )
-        return _McpServerEffect(
-            target=target,
-            _location=location,
-            package=package,
-            pin=pin,
-            server_name=_non_empty_string(raw.get("server_name"), location, "server_name"),
-            command=_non_empty_string(raw.get("command"), location, "command"),
-        )
 
     if ("server_name" in raw and raw.get("server_name") is not None) or (
         "command" in raw and raw.get("command") is not None

@@ -18,7 +18,11 @@ def test_fetch_real_pinned_snapshot(tmp_path: Path) -> None:
     result = fetch_snapshot(pin, dest)
 
     assert result == dest
-    # Root README.md is in the manifest prune list since phase 2 (FR-8):
-    # the snapshot must NOT contain it, while subdir READMEs survive.
     assert not (dest / "README.md").exists()
     assert (dest / "backend" / "README.md").exists()
+    assert (dest / ".gitignore").is_file()
+    assert (dest / ".env").is_file()
+    assert not (dest / ".claude").exists()
+    assert not (dest / ".agents" / "skills" / "fastapi").exists()
+    assert not (dest / ".agents" / "skills" / "fastapi").is_symlink()
+    assert (dest / ".agents" / "skills" / "library-skills" / "SKILL.md").is_file()

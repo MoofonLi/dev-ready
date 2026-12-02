@@ -13,11 +13,8 @@ check_notices_sync_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_notices_sync_mod)
 
 _CURRENT_CATALOG_JSON = """"default_set": {
-    "development_loop": "sample-loop",
-    "documentation": ["architecture", "requirements"],
-    "enhancements": []
+    "development_loop": "sample-loop"
   },
-  "categories": {"dev": {"description": "Development loop."}},
   "components": {
     "skills": {"items": [{
       "id": "sample-loop",
@@ -27,7 +24,6 @@ _CURRENT_CATALOG_JSON = """"default_set": {
       "invocation": "user",
       "chain": ["sample-step"],
       "roles": {"build": ["sample-step"]},
-      "category": "dev",
       "description": "Sample loop.",
       "mode": "builtin",
       "license": "MIT",
@@ -36,7 +32,6 @@ _CURRENT_CATALOG_JSON = """"default_set": {
         "dest": ".agents/skills/sample-step"
       }]
     }]},
-    "mcp": {"items": []},
     "docs": {"items": []}
   }"""
 
@@ -55,7 +50,6 @@ def _write_vendored_fixture(
     manifest_path.write_text(
         f"""{{
   "manifest_version": 1,
-  "agent_targets": {{"claude": {{"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md", "mcp_file": ".mcp.json"}}}},
   "upstream": {{
     "base_template": {{
       "repo": "fastapi/full-stack-fastapi-template",
@@ -180,25 +174,18 @@ def test_phase_five_notices_name_both_new_upstreams_and_their_subsets() -> None:
     assert "browser-testing-with-devtools" not in notices
     assert "idea-refine" not in notices
     assert "constraint-driven-development" not in notices
-
-    assert "## ayghri/i-have-adhd" in notices
-    assert "cbe69fb83c08a37cf54d5ec9ec6bb88c8bc9973c" in notices
-    assert "`skills/i-have-adhd`" in notices
+    assert "## JuliusBrussee/caveman" not in notices
+    assert "## ayghri/i-have-adhd" not in notices
 
 
 
-def test_reference_installer_notice_records_pathless_derived_data() -> None:
+def test_reference_installer_entry_is_removed() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     notices_path = repo_root / "THIRD_PARTY_NOTICES.md"
     notices = notices_path.read_text(encoding="utf-8")
     parsed = check_notices_sync_mod.parse_notices_content(notices)
 
-    assert parsed["vercel-labs/skills"] == {
-        "commit": "1164afa5f0e21ebd01e6fc11249759353f494ad1",
-        "license": "MIT",
-    }
-    assert "derived data" in notices
-    assert "no files are copied" in notices
+    assert "vercel-labs/skills" not in parsed
     assert check_notices_sync_mod.check_notices_sync(
         repo_root / "src/dev_ready/manifest.json", notices_path, repo_root
     ) == []
@@ -212,7 +199,6 @@ def test_check_notices_sync_success_when_matching(tmp_path: Path) -> None:
     manifest_path.write_text(
         f"""{{
   "manifest_version": 1,
-  "agent_targets": {{"claude": {{"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md", "mcp_file": ".mcp.json"}}}},
   "upstream": {{
     "base_template": {{
       "repo": "fastapi/full-stack-fastapi-template",
@@ -256,7 +242,6 @@ def test_check_notices_sync_detects_missing_in_notices(tmp_path: Path) -> None:
     manifest_path.write_text(
         f"""{{
   "manifest_version": 1,
-  "agent_targets": {{"claude": {{"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md", "mcp_file": ".mcp.json"}}}},
   "upstream": {{
     "base_template": {{
       "repo": "fastapi/full-stack-fastapi-template",
@@ -294,7 +279,6 @@ def test_check_notices_sync_detects_missing_in_manifest(tmp_path: Path) -> None:
     manifest_path.write_text(
         f"""{{
   "manifest_version": 1,
-  "agent_targets": {{"claude": {{"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md", "mcp_file": ".mcp.json"}}}},
   "upstream": {{
     "base_template": {{
       "repo": "fastapi/full-stack-fastapi-template",
@@ -333,7 +317,6 @@ def test_check_notices_sync_detects_commit_or_license_mismatch(tmp_path: Path) -
     manifest_path.write_text(
         f"""{{
   "manifest_version": 1,
-  "agent_targets": {{"claude": {{"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md", "mcp_file": ".mcp.json"}}}},
   "upstream": {{
     "base_template": {{
       "repo": "fastapi/full-stack-fastapi-template",
@@ -456,7 +439,6 @@ def test_attribution_only_entry_is_recognized(tmp_path: Path) -> None:
     manifest_path.write_text(
         f"""{{
   "manifest_version": 1,
-  "agent_targets": {{"claude": {{"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md", "mcp_file": ".mcp.json"}}}},
   "upstream": {{"base_template": {{"repo": "fastapi/full-stack-fastapi-template", "ref": "master", "commit": "{'a' * 40}", "license": "MIT"}}}},
   "vendored": [],
   {_CURRENT_CATALOG_JSON},
@@ -485,7 +467,6 @@ def test_attribution_only_without_marker_is_orphan(tmp_path: Path) -> None:
     manifest_path.write_text(
         f"""{{
   "manifest_version": 1,
-  "agent_targets": {{"claude": {{"description": "Claude Code.", "skills_dir": ".claude/skills", "rules_file": "CLAUDE.md", "mcp_file": ".mcp.json"}}}},
   "upstream": {{"base_template": {{"repo": "fastapi/full-stack-fastapi-template", "ref": "master", "commit": "{'a' * 40}", "license": "MIT"}}}},
   "vendored": [],
   {_CURRENT_CATALOG_JSON},

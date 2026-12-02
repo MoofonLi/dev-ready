@@ -8,15 +8,13 @@ always carries the pin it was released and tested with.
 import json
 import re
 from importlib import resources
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 from dev_ready.catalog_effects import CatalogEffectError, parse_catalog_effect
 from dev_ready.errors import ManifestError
 from dev_ready.manifest.models import (
-    AgentTarget,
     CATALOG_COMPONENTS,
     CatalogItem,
-    Category,
     ComponentCatalog,
     DefaultSet,
     ItemPath,
@@ -29,7 +27,6 @@ from dev_ready.manifest.models import (
 SUPPORTED_MANIFEST_VERSION = 1
 ALLOWED_MODES = ("builtin", "vendor", "pinned-dependency")
 ANNOUNCED_FLOW_STATUS = "coming-soon"
-DEFAULT_SET_SIZE_LIMIT = 3
 _ITEM_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _PIN_PATTERN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+.][0-9A-Za-z.-]+)?$")
 _COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}$")
@@ -81,24 +78,16 @@ def parse_manifest(raw: str, source: str = "<string>") -> Manifest:
         raise ManifestError(f"{source}: 'upstream' must be a non-empty object")
     upstream = {name: _parse_pin(name, entry, source) for name, entry in upstream_raw.items()}
 
-    categories = _parse_categories(data, source)
-    agent_targets = _parse_agent_targets(data, source)
-    standard_compliant_agents = _parse_standard_compliant_agents(
-        data, agent_targets, source
-    )
     vendored = _parse_vendored(data, source)
     components, announced_loops = _parse_components(
         data,
         source,
         vendored,
-        categories,
     )
-    _validate_non_empty_categories(components, categories, source)
     _validate_catalog_requirements(components, source)
     development_loop_ids = _validate_development_loops(components, source)
     default_set = _parse_default_set(
         data,
-        components,
         development_loop_ids,
         source,
     )
@@ -109,10 +98,7 @@ def parse_manifest(raw: str, source: str = "<string>") -> Manifest:
 
     catalog = ComponentCatalog(
         components,
-        agent_targets,
-        categories,
         default_set,
-        standard_compliant_agents,
         announced_loops,
     )
     return Manifest(
@@ -120,10 +106,7 @@ def parse_manifest(raw: str, source: str = "<string>") -> Manifest:
         upstream=upstream,
         overlay_version=overlay_version,
         components=catalog,
-        agent_targets=agent_targets,
-        categories=categories,
         default_set=default_set,
-        standard_compliant_agents=standard_compliant_agents,
         vendored=vendored,
     )
 
@@ -143,7 +126,7 @@ def _validate_development_loops(
 
     if not loops:
         raise ManifestError(
-            f"{source}: Dev Category must declare at least one development loop"
+            f"{source}: catalog must declare at least one development loop"
         )
 
     loop_ids = {item.id for item in loops}
@@ -176,7 +159,6 @@ def _validate_development_loops(
 
 def _parse_default_set(
     data: dict,
-    components: dict[str, tuple[CatalogItem, ...]],
     development_loop_ids: tuple[str, ...],
     source: str,
 ) -> DefaultSet:
@@ -191,202 +173,7 @@ def _parse_default_set(
             f"{list(development_loop_ids)!r}"
         )
 
-    enhancements = _parse_default_set_ids(
-        raw.get("enhancements"),
-        field="enhancements",
-        source=source,
-    )
-    item_by_id = {
-        item.id: item for component_items in components.values() for item in component_items
-    }
-    unknown_enhancements = sorted(set(enhancements) - set(item_by_id))
-    if unknown_enhancements:
-        raise ManifestError(
-            f"{source}: Default Set has unknown Enhancement ids "
-            f"{unknown_enhancements!r}"
-        )
-    non_enhancements = sorted(
-        item_id for item_id in enhancements if item_by_id[item_id].kind != "enhancement"
-    )
-    if non_enhancements:
-        raise ManifestError(
-            f"{source}: Default Set Enhancement ids must not name development loops: "
-            f"{non_enhancements!r}"
-        )
-
-    current_size = 1 + len(enhancements)
-    if current_size > DEFAULT_SET_SIZE_LIMIT:
-        raise ManifestError(
-            f"{source}: Default Set size {current_size} exceeds limit "
-            f"{DEFAULT_SET_SIZE_LIMIT}; change DEFAULT_SET_SIZE_LIMIT in "
-            "dev_ready.manifest.loader.py to revise the budget"
-        )
-    return DefaultSet(
-        development_loop=development_loop,
-        enhancements=enhancements,
-    )
-
-
-def _parse_default_set_ids(
-    raw: object,
-    *,
-    field: str,
-    source: str,
-) -> tuple[str, ...]:
-    if not isinstance(raw, list):
-        raise ManifestError(f"{source}: Default Set field {field!r} must be a list")
-    values: list[str] = []
-    for value in raw:
-        if not isinstance(value, str) or not value or not _ITEM_ID_PATTERN.fullmatch(value):
-            raise ManifestError(
-                f"{source}: Default Set field {field!r} entries must be identifiers"
-            )
-        if value in values:
-            raise ManifestError(
-                f"{source}: Default Set field {field!r} has duplicate id {value!r}"
-            )
-        values.append(value)
-    return tuple(values)
-
-
-def _parse_categories(data: dict, source: str) -> dict[str, Category]:
-    raw = data.get("categories")
-    if raw is None:
-        return {}
-    if not isinstance(raw, dict):
-        raise ManifestError(f"{source}: 'categories' must be an object")
-
-    categories: dict[str, Category] = {}
-    for category_id, entry in raw.items():
-        if (
-            not isinstance(category_id, str)
-            or not category_id
-            or not _ITEM_ID_PATTERN.fullmatch(category_id)
-        ):
-            raise ManifestError(
-                f"{source}: category id must match pattern, got {category_id!r}"
-            )
-        if not isinstance(entry, dict):
-            raise ManifestError(f"{source}: category {category_id!r} must be an object")
-        description = entry.get("description")
-        if not isinstance(description, str) or not description:
-            raise ManifestError(
-                f"{source}: category {category_id!r} field 'description' "
-                "must be a non-empty string"
-            )
-        categories[category_id] = Category(
-            id=category_id,
-            description=description,
-        )
-    return categories
-
-
-def _parse_agent_targets(data: dict, source: str) -> dict[str, AgentTarget]:
-    raw = data.get("agent_targets")
-    if not isinstance(raw, dict) or not raw:
-        raise ManifestError(f"{source}: 'agent_targets' must be a non-empty object")
-
-    targets: dict[str, AgentTarget] = {}
-    for target_id, entry in raw.items():
-        if (
-            not isinstance(target_id, str)
-            or not target_id
-            or not _ITEM_ID_PATTERN.fullmatch(target_id)
-        ):
-            raise ManifestError(
-                f"{source}: agent target id must match pattern, got {target_id!r}"
-            )
-        if not isinstance(entry, dict):
-            raise ManifestError(f"{source}: agent target {target_id!r} must be an object")
-
-        description = entry.get("description")
-        if description is not None and (
-            not isinstance(description, str) or not description
-        ):
-            raise ManifestError(
-                f"{source}: agent target {target_id!r} field 'description' "
-                "must be a non-empty string or null"
-            )
-        skills_dir = _parse_agent_target_path(
-            target_id, "skills_dir", entry.get("skills_dir"), source, nullable=False
-        )
-        rules_file = _parse_agent_target_path(
-            target_id, "rules_file", entry.get("rules_file"), source, nullable=True
-        )
-        mcp_file = _parse_agent_target_path(
-            target_id, "mcp_file", entry.get("mcp_file"), source, nullable=True
-        )
-        assert skills_dir is not None
-        targets[target_id] = AgentTarget(
-            id=target_id,
-            description=description,
-            skills_dir=skills_dir,
-            rules_file=rules_file,
-            mcp_file=mcp_file,
-        )
-    return targets
-
-
-def _parse_standard_compliant_agents(
-    data: dict,
-    agent_targets: dict[str, AgentTarget],
-    source: str,
-) -> tuple[str, ...]:
-    raw = data.get("standard_compliant_agents", [])
-    if not isinstance(raw, list):
-        raise ManifestError(
-            f"{source}: 'standard_compliant_agents' must be a list"
-        )
-    agents: list[str] = []
-    for identifier in raw:
-        if (
-            not isinstance(identifier, str)
-            or not _ITEM_ID_PATTERN.fullmatch(identifier)
-        ):
-            raise ManifestError(
-                f"{source}: standard-compliant agent id must match pattern, "
-                f"got {identifier!r}"
-            )
-        if identifier in agents:
-            raise ManifestError(
-                f"{source}: duplicate standard-compliant agent id {identifier!r}"
-            )
-        if identifier in agent_targets:
-            raise ManifestError(
-                f"{source}: agent id {identifier!r} cannot be both an Agent Target "
-                "and standard-compliant"
-            )
-        agents.append(identifier)
-    return tuple(agents)
-
-
-def _parse_agent_target_path(
-    target_id: str,
-    field: str,
-    value: object,
-    source: str,
-    *,
-    nullable: bool,
-) -> str | None:
-    if value is None and nullable:
-        return None
-    if not isinstance(value, str) or not value:
-        expected = "a relative path or null" if nullable else "a non-empty relative path"
-        raise ManifestError(
-            f"{source}: agent target {target_id!r} field {field!r} must be {expected}"
-        )
-    if (
-        value.startswith(("/", "\\"))
-        or bool(PureWindowsPath(value).drive)
-        or "\\" in value
-        or any(segment in {"", ".."} for segment in value.split("/"))
-    ):
-        raise ManifestError(
-            f"{source}: agent target {target_id!r} field {field!r} must be a relative path "
-            f"without '..', got {value!r}"
-        )
-    return value
-
+    return DefaultSet(development_loop=development_loop)
 
 
 def _parse_pin(name: str, entry: object, source: str) -> UpstreamPin:
@@ -436,8 +223,8 @@ def _parse_pin(name: str, entry: object, source: str) -> UpstreamPin:
 def _parse_path_list(name: str, entry: dict, source: str, field: str) -> tuple[str, ...]:
     """Validate optional per-pin path lists (exclude or prune).
 
-    Entries are gitwildmatch patterns handed to Copier's path matcher, never to
-    filesystem APIs. Two accepted shapes:
+    Entries are gitwildmatch-style patterns matched by ``dev_ready.fetch.snapshot`` against
+    tarball member paths, never handed to filesystem APIs. Two accepted shapes:
 
     - relative pattern (``img/**``, ``CONTRIBUTING.md``): gitwildmatch treats a
       slash-free pattern as matching at ANY depth.
@@ -573,7 +360,6 @@ def _parse_components(
     data: dict,
     source: str,
     vendored: tuple[VendoredPin, ...],
-    categories: dict[str, Category],
 ) -> tuple[dict[str, tuple[CatalogItem, ...]], tuple[CatalogItem, ...]]:
     raw = data.get("components")
     if not isinstance(raw, dict):
@@ -614,18 +400,6 @@ def _parse_components(
                 )
             seen_ids.add(item_id)
 
-            category = item_entry.get("category")
-            if not isinstance(category, str) or not category:
-                raise ManifestError(
-                    f"{source}: component '{comp_name}' item '{item_id}' field "
-                    "'category' must be a non-empty string"
-                )
-            if category not in categories:
-                raise ManifestError(
-                    f"{source}: component '{comp_name}' item '{item_id}' references "
-                    f"unknown category {category!r}"
-                )
-
             title = item_entry.get("title")
             if title is not None and (
                 not isinstance(title, str) or not title
@@ -635,6 +409,12 @@ def _parse_components(
                     "'title' must be a non-empty string or null"
                 )
 
+            if "setup_contribution" in item_entry:
+                raise ManifestError(
+                    f"{source}: component '{comp_name}' item '{item_id}' field "
+                    "'setup_contribution' was removed in v1.0"
+                )
+
             status = item_entry.get("status")
             if "status" in item_entry:
                 if status != ANNOUNCED_FLOW_STATUS:
@@ -642,10 +422,10 @@ def _parse_components(
                         f"{source}: component '{comp_name}' item '{item_id}' field "
                         f"'status' must be {ANNOUNCED_FLOW_STATUS!r}"
                     )
-                if comp_name != "skills" or category != "dev":
+                if comp_name != "skills":
                     raise ManifestError(
                         f"{source}: announced flow {item_id!r} must be in the skills "
-                        "Component and Dev Category"
+                        "Component"
                     )
                 kind = item_entry.get("kind", "development-loop")
                 if kind != "development-loop":
@@ -668,7 +448,6 @@ def _parse_components(
                         "pin",
                         "requires",
                         "roles",
-                        "setup_contribution",
                         "steps",
                         "vendored_repo",
                     }
@@ -688,7 +467,6 @@ def _parse_components(
                 announced_loops.append(
                     CatalogItem(
                         id=item_id,
-                        category=category,
                         kind=kind,
                         title=title,
                         status=status,
@@ -703,7 +481,6 @@ def _parse_components(
                 item_entry,
                 component=comp_name,
                 item_id=item_id,
-                category=category,
                 source=source,
             )
             mount = item_entry.get("mount")
@@ -807,7 +584,6 @@ def _parse_components(
                     "choose_when",
                     "roles",
                     "convention",
-                    "setup_contribution",
                 ):
                     if prohibited in item_entry:
                         raise ManifestError(
@@ -819,7 +595,6 @@ def _parse_components(
                 choose_when = ()
                 roles = ()
                 convention = None
-                setup_contribution = None
             else:
                 invocation = _parse_loop_invocation(comp_name, item_id, item_entry, source)
                 chain = _parse_loop_chain(comp_name, item_id, item_entry, steps, source)
@@ -829,9 +604,6 @@ def _parse_components(
                 roles = _parse_loop_roles(comp_name, item_id, item_entry, steps, source)
                 convention = _parse_optional_overlay_src(
                     comp_name, item_id, "convention", item_entry, source
-                )
-                setup_contribution = _parse_optional_overlay_src(
-                    comp_name, item_id, "setup_contribution", item_entry, source
                 )
                 dest_leaves = {Path(p.dest).name for p in parsed_paths}
                 for step in steps:
@@ -845,7 +617,6 @@ def _parse_components(
                 CatalogItem(
                     id=item_id,
                     title=title,
-                    category=category,
                     mount=mount if isinstance(mount, str) else None,
                     kind=kind,
                     steps=steps,
@@ -862,7 +633,6 @@ def _parse_components(
                     chain=chain,
                     role_bindings=roles,
                     convention=convention,
-                    setup_contribution=setup_contribution,
                 )
             )
 
@@ -875,7 +645,6 @@ def _parse_item_kind_and_steps(
     *,
     component: str,
     item_id: str,
-    category: str,
     source: str,
 ) -> tuple[str, tuple[str, ...]]:
     kind = entry.get("kind", "enhancement")
@@ -891,9 +660,9 @@ def _parse_item_kind_and_steps(
                 "is only allowed for a development loop"
             )
         return kind, ()
-    if category != "dev":
+    if component != "skills":
         raise ManifestError(
-            f"{source}: development loop {item_id!r} must belong to the Dev Category"
+            f"{source}: development loop {item_id!r} must belong to the 'skills' component"
         )
     raw_steps = entry.get("steps")
     if not isinstance(raw_steps, list) or not raw_steps:
@@ -1065,19 +834,6 @@ def _parse_loop_roles(
             role_targets.append(step)
         roles[role_name] = tuple(role_targets)
     return tuple(roles.items())
-
-
-def _validate_non_empty_categories(
-    components: dict[str, tuple[CatalogItem, ...]],
-    categories: dict[str, Category],
-    source: str,
-) -> None:
-    used = {item.category for items in components.values() for item in items}
-    for category_id in categories:
-        if category_id not in used:
-            raise ManifestError(
-                f"{source}: category {category_id!r} contains no catalog items"
-            )
 
 
 def _parse_requirements(

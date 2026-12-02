@@ -1,7 +1,5 @@
-"""dev-ready: scaffold AI-development-ready FastAPI projects via uvx.
+"""dev-ready: scaffold AI-development-ready FastAPI projects via uvx."""
 
-Bootstrap phase: package structure only, no business logic yet.
-See docs/architecture.md for module boundaries.
-"""
+from importlib.metadata import version
 
-__version__ = "0.13.0"
+__version__ = version("dev-ready")

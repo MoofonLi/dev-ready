@@ -6,7 +6,6 @@ on:
       - 'docs/**'
       - '*.md'
       - '.agents/skills/**'
-      - '.bob/**'
       - '.claude/**'
       - '.vscode/**'
       - '.gitignore'
@@ -17,7 +16,6 @@ on:
       - 'docs/**'
       - '*.md'
       - '.agents/skills/**'
-      - '.bob/**'
       - '.claude/**'
       - '.vscode/**'
       - '.gitignore'
@@ -49,45 +47,13 @@ jobs:
         run: uv sync --dev
       - name: Run vendored drift check
         run: |
-          python3 scripts/sync_vendored.py --check
+          uv run python scripts/sync_vendored.py --check
       - name: Run Design Reference drift check
         run: |
-          python3 scripts/sync_design_references.py --check
+          uv run python scripts/sync_design_references.py --check
       - name: Run NOTICES sync check
         run: |
-          python3 scripts/check_notices_sync.py
-      # FR-38: dev-ready owns the generated project's root ignore file, and
-      # prune keeps upstream's out of the generated tree entirely — so an
-      # upstream change to it can only be noticed against the pinned commit.
-      - name: Run root ignore file drift check
-        run: |
-          python3 scripts/check_ignore_drift.py
-
-  # ADR-019 drift guard. The script is stdlib-only and fetches the pinned
-  # reference installer itself, so this job needs network but no project
-  # environment.
-  agent-target-drift:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Run Agent Target Map drift check
-        run: python3 scripts/sync_agent_targets.py --check
-
-  # Permanent N-1 -> N lifecycle gate (FR-22 / ADR-014). The test owns all
-  # orchestration and assertions; this job only provides network access and
-  # invokes it separately from the offline unit suite.
-  upgrade-from-release:
-    needs: test
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - name: Sync dependencies
-        run: uv sync --dev
-      - name: Run N-1 lifecycle gate
-        run: uv run pytest -m network tests/e2e/test_upgrade_from_release.py -s
+          uv run python scripts/check_notices_sync.py
 
   # FR-5 lives here, not on the user's machine (docs/architecture.md,
   # Deployment Architecture): generate a real project against the
@@ -105,14 +71,18 @@ jobs:
         run: uv sync --dev
       - name: Generate demo project
         id: generate
-        run: uv run dev-ready init demo-app --yes
+        run: uv run dev-ready init demo-app
 
       - name: Check generated stack facts
-        run: python3 scripts/check_stack_facts.py demo-app
+        run: uv run python scripts/check_stack_facts.py demo-app
 
       - name: Build containers
         working-directory: demo-app
         run: docker compose build
+
+      - name: Prepare database and initial data
+        working-directory: demo-app
+        run: docker compose run --rm backend bash scripts/prestart.sh
 
       - name: Start containers
         working-directory: demo-app
@@ -149,27 +119,3 @@ jobs:
         if: always() && steps.generate.outcome == 'success'
         working-directory: demo-app
         run: docker compose down -v
-
-  # ADR-028 / FR-46. Windows junctions, Git exclusion, and moved-project
-  # repair cannot be proven on Ubuntu. Existing Ubuntu jobs stay unchanged.
-  windows-lifecycle:
-    needs: test
-    runs-on: windows-latest
-    timeout-minutes: 40
-    # Forces UTF-8 for pytest's own stdio and everything it spawns (PEP 540).
-    # Without it, windows-latest defaults console I/O to the cp1252 codepage;
-    # a subprocess's non-ASCII output (e.g. the em dash in a released wheel's
-    # report text) decodes cleanly as UTF-8 but then can't be re-printed on a
-    # cp1252 stdout, crashing the test harness with UnicodeEncodeError before
-    # any assertion runs.
-    env:
-      PYTHONUTF8: "1"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - name: Sync dependencies
-        run: uv sync --dev
-      - name: Run full offline suite
-        run: uv run pytest
-      - name: Run real generation and N-1 lifecycle
-        run: uv run pytest -m network tests/e2e/test_init_real.py tests/e2e/test_upgrade_from_release.py -s

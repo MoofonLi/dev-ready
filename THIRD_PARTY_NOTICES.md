@@ -9,20 +9,6 @@ dev-ready vendors curated snapshots of third-party open-source components under 
 
 dev-ready does not ship a copy of this template inside the wheel. At generation time (`dev-ready init`), the CLI downloads a snapshot of this repository at the exact commit pinned in `src/dev_ready/manifest.json` (see ADR-002, `docs/architecture.md`) directly onto the end user's machine. The upstream `LICENSE` file is part of that snapshot and arrives inside every generated project unmodified.
 
-## vercel-labs/skills
-
-- License: MIT
-- Pinned Commit: 1164afa5f0e21ebd01e6fc11249759353f494ad1
-- Source: https://github.com/vercel-labs/skills
-- Integration: Agent Target Map and standard-compliant agent identifiers are derived data; no files are copied from this repository.
-
-## JuliusBrussee/caveman
-
-- License: MIT
-- Pinned Commit: 0d95a81d35a9f2d123a5e9430d1cfc43d55f1bb0
-- Source: https://github.com/JuliusBrussee/caveman
-- Subset: `skills/caveman` (token-discipline skill) vendored into `src/dev_ready/templates/claude/skills/caveman`; the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
-
 ## mattpocock/skills
 
 - License: MIT
@@ -50,14 +36,6 @@ Copies of these skills written into generated projects may be modified by dev-re
 - Source: https://github.com/addyosmani/agent-skills
 - Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
 - Notice paths: the upstream `LICENSE` is vendored into each of those twenty skill directories and travels with each generated copy.
-
-## ayghri/i-have-adhd
-
-- License: MIT
-- Pinned Commit: cbe69fb83c08a37cf54d5ec9ec6bb88c8bc9973c
-- Source: https://github.com/ayghri/i-have-adhd
-- Subset: the whole `skills/i-have-adhd` directory, including its `agents/` runtime configuration files, vendored into `src/dev_ready/templates/claude/skills/i-have-adhd`.
-- Notice path: the upstream `LICENSE` is vendored into that skill directory and travels with the generated copy.
 
 ## cloudflare/security-audit-skill
 
@@ -93,4 +71,4 @@ Copies of these skills written into generated projects may be modified by dev-re
 
 Unless attributed above, content authored by dev-ready and written into a generated project is original to this project and is not derived from a third-party source.
 
-Runtime Python dependencies (e.g. `questionary`) are ordinary PyPI packages resolved by the installer at install time; they are not vendored into this package and each carries its own license via its own PyPI distribution.
+Runtime Python dependencies (e.g. `rich`) are ordinary PyPI packages resolved by the installer at install time; they are not vendored into this package and each carries its own license via its own PyPI distribution.

@@ -1,13 +1,11 @@
 [project]
 name = "dev-ready"
 version = "0.13.0"
-description = "Scaffold AI-development-ready FastAPI projects with canonical agent guidance, Agent Targets, MCP config, and design docs"
+description = "Scaffold AI-development-ready FastAPI projects from a pinned template with skills, engineering flows, and design references"
 readme = "README-pypi.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"
 dependencies = [
-    "copier>=9.4,<10",
-    "questionary>=2.1,<3",
     "rich>=13,<16",
 ]
 
@@ -16,9 +14,6 @@ dev-ready = "dev_ready.cli:main"
 
 [dependency-groups]
 dev = [
-    # Drives QuestionaryAsker headlessly in tests (pipe input + dummy output).
-    # questionary pulls it in anyway, but far too loosely (>=2.0,<4.0) to rely on.
-    "prompt-toolkit>=3.0.29,<4",
     "pytest>=8.0",
     "ruff>=0.8",
 ]
