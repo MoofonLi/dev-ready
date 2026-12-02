@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md) | **简体中文** | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-TW.md)
 
-本流程由 Matt Pocock 的工程技能组合而成，采用用户手动触发模式：每个步骤都由你亲自启动，而不是让模型自动串联推进。其主链为 `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`，并辅以 `/tdd`、`/code-review`、`/diagnosing-bugs`、`/wayfinder` 与 `/research` 等专项工具。
+本流程由 Matt Pocock 的工程技能组合而成。每一步都由你亲自启动，你不开口，流程就不会往下走。它适合想法还很模糊的时候：智能体会一直追问，直到细节清楚，再在同一段对话里把它做出来。代码写好、测试通过并完成审查时，它的工作就结束了。开始时，描述你想做什么，然后输入 `/grill-with-docs`。主要步骤是 `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`。
 
 | 场景 | 建议技能 | 原因 |
 |---|---|---|

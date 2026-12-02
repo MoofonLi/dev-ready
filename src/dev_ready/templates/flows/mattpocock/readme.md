@@ -1,6 +1,6 @@
 ## Matt Pocock Engineering Flow
 
-Assembled from Matt Pocock's engineering skills, this flow is user-invoked: you start each step yourself rather than letting the model advance automatically. Its main chain is `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`, supported by focused tools such as `/tdd`, `/code-review`, `/diagnosing-bugs`, `/wayfinder`, and `/research`.
+Built from Matt Pocock's engineering skills. You start every step yourself, and nothing moves on until you say so. It suits work where the idea is still fuzzy: the agent questions you until the details are clear, then builds it in one conversation. Its work ends when the code is built, tested, and reviewed. To start, describe what you want and type `/grill-with-docs`. The main steps are `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`.
 
 | Situation | Suggested skills | Why |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md) | **Français** | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-CN.md) | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-TW.md)
 
-Assemblé à partir des compétences d'ingénierie de Matt Pocock, ce flux est invoqué par l'utilisateur : vous déclenchez chaque étape vous-même au lieu de laisser le modèle enchaîner automatiquement. Sa chaîne principale est `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`, épaulée par des outils ciblés comme `/tdd`, `/code-review`, `/diagnosing-bugs`, `/wayfinder` et `/research`.
+Construit à partir des compétences d'ingénierie de Matt Pocock. Vous lancez chaque étape vous-même, et rien n'avance tant que vous ne l'avez pas dit. Il convient quand l'idée est encore floue : l'agent vous pose des questions jusqu'à ce que les détails soient clairs, puis la construit en une seule conversation. Son travail s'arrête quand le code est écrit, testé et relu. Pour commencer, décrivez ce que vous voulez et tapez `/grill-with-docs`. Les étapes principales sont `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`.
 
 | Situation | Compétences suggérées | Pourquoi |
 |---|---|---|

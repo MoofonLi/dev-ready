@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-CN.md) | **繁體中文**
 
-本流程由 Matt Pocock 的工程技能組合而成，採用使用者手動啟動模式：每個步驟都由你親自觸發，而非交由模型自動往下推進。其主鏈為 `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`，並搭配 `/tdd`、`/code-review`、`/diagnosing-bugs`、`/wayfinder` 與 `/research` 等專職工具。
+本流程由 Matt Pocock 的工程技能組合而成。每一步都由你親自啟動，你不開口，流程就不會往下走。它適合想法還很模糊的時候：代理會一直追問，直到細節清楚，再在同一段對話裡把它做出來。程式碼寫好、測試通過並完成審查時，它的工作就結束了。開始時，描述你想做什麼，然後輸入 `/grill-with-docs`。主要步驟是 `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`。
 
 | 情境 | 建議技能 | 原因 |
 |---|---|---|
