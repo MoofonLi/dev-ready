@@ -6,7 +6,7 @@ Rules for all AI agents working in this repository (`CLAUDE.md` imports this fil
 
 dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
 
-Current phase: **v1.0.0 released; v1.1 specified** (governed by [ADR-033](docs/decisions/adr-033-four-language-readmes-and-flow-guides.md), [ADR-034](docs/decisions/adr-034-built-in-deploy-skill.md), and [docs/specs/v1.1/fr-62-fr-65-readmes-flow-guides-and-deploy.md](docs/specs/v1.1/fr-62-fr-65-readmes-flow-guides-and-deploy.md)).
+Current phase: **v1.1 reviewed and merged into `main` (awaiting release)** (governed by [ADR-033](docs/decisions/adr-033-four-language-readmes-and-flow-guides.md), [ADR-034](docs/decisions/adr-034-built-in-deploy-skill.md), and [docs/specs/v1.1/fr-62-fr-65-readmes-flow-guides-and-deploy.md](docs/specs/v1.1/fr-62-fr-65-readmes-flow-guides-and-deploy.md)).
 
 ### v1.1 handoff note
 
@@ -25,7 +25,7 @@ Moofon does not read code. Report progress to him in plain Traditional Chinese.
 
 ## Read before writing code
 
-1. `docs/requirements.md` — v1.0 product contract and out-of-scope boundaries
+1. `docs/requirements.md` — v1.0 / v1.1 product contract and out-of-scope boundaries
 2. `docs/architecture.md` — system overview, ADR index, module boundaries, dependency rules
 3. `docs/decisions/` — active ADRs (superseded ADRs are archived under `docs/decisions/archive/`)
 4. `docs/cli-spec.md` — CLI synopsis, removed-flag behavior, and exit codes (`0`–`5`)
@@ -48,7 +48,8 @@ Moofon does not read code. Report progress to him in plain Traditional Chinese.
 - Unit tests: no network access, no filesystem writes outside `tmp_path`.
 - Package version lives only in `pyproject.toml` (`src/dev_ready/__init__.py` reads `importlib.metadata.version("dev-ready")`), and every `uvx dev-ready==X.Y.Z` pin in `skills/dev-ready/` must match it.
 - Conventional Commits on all commits.
-- English everywhere dev-ready authors, emits, or generates — CLI output, generated content, source, tests, and `docs/` (ADR-016, ADR-032). The Generation Skill converses in the user's own language at runtime. `README.zh-TW.md` is the single Chinese file authored in this repository and stays a focused product overview pointing to `README.md` for flag/CLI details.
+- English everywhere dev-ready authors, emits, or generates — CLI output, generated content, source, tests, and internal `docs/` (ADR-016, ADR-032, ADR-033). The Generation Skill converses in the user's own language at runtime. The root README translations (`README.fr.md`, `README.zh-CN.md`, `README.zh-TW.md`) and the per-flow Flow Guide translations (`docs/flows/<flow-id>/README.{fr,zh-CN,zh-TW}.md`) are the only non-English authored files in this repository.
+- Any change to an English README (`README.md`) or English Flow Guide (`docs/flows/<flow-id>/README.md` / `src/dev_ready/templates/flows/<flow-id>/readme.md`) must update its three translations (`.fr.md`, `.zh-CN.md`, `.zh-TW.md`) in the same commit (ADR-033).
 
 ## How this repo is developed (ADR-021, amended by ADR-032)
 

@@ -14,8 +14,8 @@ dev-ready does not ship a copy of this template inside the wheel. At generation 
 - License: MIT
 - Pinned Commit: ed37663cc5fbef691ddfecd080dff42f7e7e350d
 - Source: https://github.com/mattpocock/skills
-- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, and `skills/engineering/setup-matt-pocock-skills` vendored into `src/dev_ready/templates/claude/skills/`.
-- Notice paths: the upstream `LICENSE` is vendored into each of those twelve skill directories and travels with each generated copy.
+- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, and `skills/engineering/research` vendored into `src/dev_ready/templates/claude/skills/`.
+- Notice paths: the upstream `LICENSE` is vendored into each of those fourteen skill directories and travels with each generated copy.
 
 Copies of these skills written into generated projects may be modified by dev-ready and are distributed as derived works under the same MIT license. The vendored source snapshots in this repository remain byte-checked against the pinned commit.
 

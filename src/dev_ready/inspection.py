@@ -36,7 +36,12 @@ FORBIDDEN_PATHS: tuple[str, ...] = (
     ".copier-answers.yml",
 )
 
-_CORE_OVERLAY_FILES = ("AGENTS.md", "CLAUDE.md", "README.md")
+_CORE_OVERLAY_FILES = (
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    ".agents/skills/deploy/SKILL.md",
+)
 
 
 @dataclass(frozen=True)

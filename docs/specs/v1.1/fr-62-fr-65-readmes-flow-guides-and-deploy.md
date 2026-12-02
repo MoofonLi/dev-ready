@@ -211,13 +211,13 @@ A hard bug means stop and report. Do not grind, and do not relax a guard to get 
 
 ## Review checklist (for the reviewing session)
 
-- [ ] Four READMEs exist, all links absolute, switcher correct; `README-pypi.md` gone; PyPI `readme` is `README.md`.
-- [ ] The README follows the 10-section journey order with no flag tables or verbatim `choose_when`.
-- [ ] Twelve Flow Guide files exist (three flows × four languages), all with the same eight situations, naming only shipped skills.
-- [ ] A generated project's README carries the English situation table for its flow, identical to the guide.
-- [ ] `mattpocock` projects contain `wayfinder` and `research`, and the vendored drift check passes.
-- [ ] Every generated project contains a user-invoked `deploy` skill. Read it in full: route handling, secret hygiene, pre-flight, health poll, date tag, rollback, and unsupported-platform warning.
-- [ ] The Generation Skill asks the Deployment Route, records it, offers the FastAPI Cloud branch alignment with consent, and mentions `/deploy`.
-- [ ] The stack-facts guard covers every `deploy` claim about upstream.
-- [ ] `AGENTS.md`'s language rule and translation rule are updated. ADR index links resolve.
-- [ ] Generate one real project, run the Docker verification, and inspect `deploy` against the real workflow files.
+- [x] Four READMEs exist, all links absolute, switcher correct; `README-pypi.md` gone; PyPI `readme` is `README.md`.
+- [x] The README follows the 10-section journey order with no flag tables or verbatim `choose_when`.
+- [x] Twelve Flow Guide files exist (three flows × four languages), all with the same eight situations, naming only shipped skills.
+- [x] A generated project's README carries the English situation table for its flow, identical to the guide.
+- [x] `mattpocock` projects contain `wayfinder` and `research`, and the vendored drift check passes.
+- [x] Every generated project contains a user-invoked `deploy` skill. Read it in full: route handling, secret hygiene, pre-flight, health poll, date tag, rollback, and unsupported-platform warning.
+- [x] The Generation Skill asks the Deployment Route, records it, offers the FastAPI Cloud branch alignment with consent, and mentions `/deploy`.
+- [x] The stack-facts guard covers every `deploy` claim about upstream.
+- [x] `AGENTS.md`'s language rule and translation rule are updated. ADR index links resolve.
+- [x] Generate one real project, run the Docker verification, and inspect `deploy` against the real workflow files.

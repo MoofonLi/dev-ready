@@ -43,7 +43,12 @@ def materialize_project_structure(
     (root / ".dev-ready.json").write_text("{}", encoding="utf-8")
 
     (root / "docs").mkdir(exist_ok=True)
-    (root / ".agents" / "skills").mkdir(parents=True, exist_ok=True)
+    deploy_dir = root / ".agents" / "skills" / "deploy"
+    deploy_dir.mkdir(parents=True, exist_ok=True)
+    (deploy_dir / "SKILL.md").write_text(
+        "---\nname: deploy\ndisable-model-invocation: true\n---\n",
+        encoding="utf-8",
+    )
 
     for name in CATALOG_COMPONENTS:
         selected = selection.items(name)

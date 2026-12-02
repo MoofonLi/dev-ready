@@ -1,0 +1,69 @@
+# dev-ready
+
+[![CI](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/dev-ready)](https://pypi.org/project/dev-ready/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE)
+
+[English](https://github.com/MoofonLi/dev-ready/blob/main/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/README.fr.md) | **简体中文** | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/README.zh-TW.md)
+
+告诉你的编程智能体你想构建什么，dev-ready 就能为你生成一个可直接运行、并为 AI 辅助开发配置妥当的 FastAPI + React 应用。
+
+## 快速开始
+
+1. 将 `dev-ready` 技能安装到你的编程智能体中：
+
+```bash
+npx skills add MoofonLi/dev-ready --skill dev-ready
+```
+
+2. 打开 Claude Code 或 Antigravity，直接用你自己的语言说出需求：
+
+> “用 dev-ready 帮小型工作室搭建一个客户账单门户网站。”
+
+3. 运行智能体提供的两条启动命令（`prestart.sh` 与 `docker compose watch`），然后打开 `http://localhost:8000`。
+
+## 这项技能会为你做什么
+
+- 使用你的语言沟通，并在执行任何改动前检查 `uv`、Docker 与 `git`。
+- 进行简短访谈——确认项目名称、敏感数据、工程流程、界面与设计风格、React 质量工具以及计划部署的位置——然后展示一条固定版本的 `uvx dev-ready` 命令供你确认。
+- 基于经 CI 验证的固定提交生成项目，并将你的选择记录到 `AGENTS.md` 的 `## Project context` 中，绝不写入任何密钥。
+- 提供初始超级管理员设置、运行所选流程的初始化配置、在选用 FastAPI Cloud 时提供部署分支对齐建议，并询问是否创建首个 Git 提交。
+- 交接两条启动命令，提醒你在新项目目录中开启全新的智能体会话，并告知准备上线时可输入 `/deploy`。
+
+## 你会得到什么
+
+- **全栈底座**：每个生成的项目都基于 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定提交，集成 FastAPI、React、PostgreSQL 与 Docker Compose，React 由后端在 `:8000` 提供服务，本地邮件由 Mailpit 捕获。
+- **智能体配置**：包含 `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位于 `.agents/skills/` 的规范技能目录，以及一条纳入版本控制的相对符号链接 `.claude/skills -> ../.agents/skills`，让 Claude Code 与 Antigravity 读取完全相同的文件。
+- **工程流程**：一套结构化开发流程（`mattpocock`、`superpowers` 或 `addyosmani`）、`docs/architecture.md` 与 `docs/requirements.md` 文档骨架，以及写入项目 `README.md` 的场景到技能路由表。
+- **可选 `--with` 增强项**：按需启用 `security-audit`、`react-doctor`、`webapp-testing`、`frontend-design` 以及 `design-*` 设计参考。
+- **内置 `deploy` 技能**：仅由用户触发的 `/deploy` 技能，负责配置 GitHub Secrets 与 Variables、执行上线前检查、轮询线上健康检查，并按日期为每次上线打标签。
+
+## 工程流程
+
+- **`mattpocock`**（默认）—— 由你在同一工作会话中逐步手动触发技能，从推敲想法、编写规格说明到 TDD 实现与代码审查（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-CN.md)）。
+- **`superpowers`** —— 由智能体驱动的流程，模型会从头脑风暴与规划推进到并行子智能体执行与完成前验证（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md)）。
+- **`addyosmani`** —— 由智能体驱动的流程，涵盖前期规格制定、渐进式实现、安全与性能加固以及上线准备（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md)）。
+
+## 保持技能更新
+
+生成的每一个文件从第一天起都完全归你所有。当 dev-ready 发布新版本时，让你的编程智能体运行 `dev-ready` 技能的更新模式：它会刷新 `.agents/skills/` 中未改动的技能，在修改任何你编辑过的技能前先展示差异对比，且绝不触碰应用代码、`.env` 或 `## Project context`。
+
+## 环境要求
+
+需要 Python 3.12+（推荐使用 [uv](https://docs.astral.sh/uv/)）以及生成时访问 `github.com` 的网络连接。运行应用栈需要 Docker；提交记录、技能更新与 `/deploy` 需要 `git`（`/deploy` 还需安装 `gh`）。支持 macOS、Linux，以及通过 WSL 使用的 Windows。
+
+## 进阶：直接使用命令行
+
+如果你已经明确所需参数，也可以直接运行非交互式 CLI：
+
+```bash
+uvx dev-ready init my-app
+```
+
+关于 `--dir`、`--flow`、`--with` 及退出码的完整说明，请参阅 [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md)。
+
+## 参与贡献与许可证
+
+仓库开发规范与命令请参阅 [AGENTS.md](https://github.com/MoofonLi/dev-ready/blob/main/AGENTS.md)，问题反馈请提交至 [github.com/MoofonLi/dev-ready/issues](https://github.com/MoofonLi/dev-ready/issues)。
+
+MIT 许可证 —— 详见 [LICENSE](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE) 与 [THIRD_PARTY_NOTICES.md](https://github.com/MoofonLi/dev-ready/blob/main/THIRD_PARTY_NOTICES.md)。

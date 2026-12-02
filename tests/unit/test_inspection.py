@@ -277,6 +277,7 @@ def test_inspection_requires_claude_md_and_relative_claude_skills_symlink(
     ) == ()
 
     (tmp_path / "CLAUDE.md").unlink()
+    (tmp_path / ".agents" / "skills" / "deploy" / "SKILL.md").unlink()
     (tmp_path / ".claude" / "skills").unlink()
     issues = inspect_project(
         tmp_path,
@@ -284,6 +285,7 @@ def test_inspection_requires_claude_md_and_relative_claude_skills_symlink(
         ProjectExpectation.generation(selection),
     )
     assert any("CLAUDE.md" in issue.detail for issue in issues)
+    assert any(".agents/skills/deploy/SKILL.md" in issue.detail for issue in issues)
     missing_link_issues = [
         issue for issue in issues if ".claude/skills" in issue.verification_message
     ]

@@ -84,9 +84,10 @@ _Avoid_: flow intro, cheat sheet, playbook, routing table
 **Flow Selection Criteria**:
 The ordered list of observable situations that tell a user which
 [[Engineering Flow]] to pick, declared per flow in `manifest.json` as
-`choose_when` (ADR-024, amended by ADR-032). Every clause names a declared flow
-field or step id in backticks and is quoted verbatim in the [[Generation Skill]]
-(`skills/dev-ready/references/flows.md`) and the public READMEs.
+`choose_when` (ADR-024, amended by ADR-032 and ADR-033). Every clause names a
+declared flow field or step id in backticks and is quoted verbatim in the
+[[Generation Skill]] (`skills/dev-ready/references/flows.md`), while public
+READMEs link to each flow's [[Flow Guide]].
 _Avoid_: flow recommendation, flow comparison, which-flow guidance, pick-this-if
 
 **Workflow**:

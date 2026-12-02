@@ -2,7 +2,7 @@
 
 ## What dev-ready is
 
-dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-ready`) backed by a small non-interactive Python CLI (`uvx dev-ready`). It scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` commit, layers on a selected Engineering Flow and optional enhancements, and guides initial project setup.
+dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-ready`) backed by a small non-interactive Python CLI (`uvx dev-ready`). It scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` commit, layers on a selected Engineering Flow and optional enhancements, and guides initial project setup and production deployment.
 
 ## What v1.0 contains
 
@@ -12,8 +12,15 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 - **Curated flat catalog**: three Engineering Flows (`mattpocock`, `superpowers`, `addyosmani`), three optional skills (`security-audit`, `react-doctor`, `webapp-testing`), `frontend-design`, and derived `design-*` Design References.
 - **Automated drift & boot gates**: weekly upstream-pin PRs gated by real generation, `check_stack_facts.py`, and live Docker Compose `prestart.sh` + health-check verification, plus monthly vendored-snapshot drift checks.
 
+## What v1.1 adds
+
+- **Four-language READMEs and Flow Guides (ADR-033)**: full user-journey READMEs and per-flow situation-to-skill Flow Guides in English, French, Simplified Chinese, and Traditional Chinese, kept in sync by commit rule and offline structure tests, with the English situation table rendered into each generated project's `README.md`.
+- **`wayfinder` and `research` for `mattpocock` (FR-64)**: byte-identical vendored skills for charting large or ambiguous goals before specification.
+- **Built-in `/deploy` skill and Deployment Route (ADR-034)**: every generated project ships a user-invoked `deploy` skill paired with a Deployment Route interview question (`FastAPI Cloud` or `Docker Compose on a Linux VM`), GitHub Secrets/Variables setup, pre-flight checks, live health-check polling, date-based release tags (`vYYYY.MM.DD`), rollback guidance, and upstream workflow drift guards.
+
 ## Known candidates (unscheduled)
 
+- **Container platforms (Cloud Run, App Runner, Render, Railway, Fly.io) as supported Deployment Routes** — evaluate dedicated workflows and verification beyond FastAPI Cloud and Linux VMs.
 - **Issue #11 (`pc-init`)** — evaluate project-context initialization patterns against `## Project context`.
 - **`headroom`** — evaluate context/output compression approaches only if real usage demonstrates a measurable need.
 

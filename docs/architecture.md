@@ -1,6 +1,6 @@
 # Architecture — dev-ready
 
-Status: v1.0 (2026-12-01, governed by [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md))
+Status: v1.1 (2026-12-02, governed by [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md), [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md), and [ADR-034](decisions/adr-034-built-in-deploy-skill.md))
 
 ## System Overview
 
@@ -70,10 +70,10 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | `manifest` | Load and validate `manifest.json` (`UpstreamPin`, `VendoredPin`, `CatalogItem`, `ComponentCatalog`, `DefaultSet`) | be bypassed by other modules reading `manifest.json` directly |
 | `fetch` | Download the pinned upstream GitHub tarball via `urllib.request`, pre-filter `exclude` + `prune`, and extract with `tarfile` (`filter="data"`) | know about overlay content or invoke external `git`/`copier` processes |
 | `generate` | Sequence destination preflight, `fetch`, `.env` `PROJECT_NAME` rewrite, `overlay`, `verify`, and atomic or Occupied Target `finalize` | perform network I/O outside `fetch`, overwrite/move pre-existing user files, or fall back to cross-filesystem copies |
-| `overlay` | Render templates (`AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`), copy selected `.agents/skills/` and `docs/`, inject Mount Points, apply executable modes, apply `catalog_effects`, and write `.dev-ready.json` v6 | perform network I/O |
+| `overlay` | Render templates (`AGENTS.md`, `CLAUDE.md`, `README.md` with the selected flow's Flow Guide situation table, `.agents/skills/deploy/`, `docs/`), copy selected `.agents/skills/` and `docs/`, inject Mount Points, apply executable modes, apply `catalog_effects`, and write `.dev-ready.json` v6 | perform network I/O |
 | `catalog_effects` | Validate, apply, and inspect catalog-declared mutations to upstream files (e.g. `react-doctor` in `frontend/package.json`) | read `manifest.json`, perform network I/O, or choose CLI exit codes |
 | `executable_modes` | Resolve manifest-declared executable paths and check/report their POSIX executable bits | perform network I/O, read `manifest.json`, or choose CLI exit codes |
-| `inspection` | Read-only structural verification of staging/generated project trees (upstream paths, overlay files, forbidden template-repo leaks, catalog items, `.claude/skills` symlink) | mutate the project, perform network I/O, or choose CLI exit codes |
+| `inspection` | Read-only structural verification of staging/generated project trees (upstream paths, core overlay files including `.agents/skills/deploy/SKILL.md`, forbidden template-repo leaks, catalog items, `.claude/skills` symlink) | mutate the project, perform network I/O, or choose CLI exit codes |
 | `verify` | Materialize `.claude/skills -> ../.agents/skills` in staging and map structural/executable issues to `VerificationError` (exit `5`) | perform network I/O or duplicate `inspection` traversal |
 | `presentation` | Render frameless `rich` screen blocks and detect stream colour/width capabilities | touch the filesystem, perform network I/O, or decide CLI policy |
 | `report` | Pure post-generation summary and first-start instructions | touch the filesystem or mutate the generated project |

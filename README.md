@@ -2,62 +2,68 @@
 
 [![CI](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/dev-ready)](https://pypi.org/project/dev-ready/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE)
 
-繁體中文導覽：[README.zh-TW.md](README.zh-TW.md)
+**English** | [Français](https://github.com/MoofonLi/dev-ready/blob/main/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/README.zh-CN.md) | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/README.zh-TW.md)
 
-dev-ready is an Agent Skill backed by a small non-interactive CLI that scaffolds AI-development-ready FastAPI + React projects. Install the skill into your coding agent first:
+Tell your coding agent what you want to build, and dev-ready gives you a running FastAPI + React app set up for AI-assisted development.
+
+## Quick start
+
+1. Install the `dev-ready` skill into your coding agent:
 
 ```bash
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-Ask your agent (in your own language) to create a project. The skill interviews you, runs a version-pinned `uvx dev-ready` command, writes `## Project context` into `AGENTS.md`, sets up the initial superuser and chosen flow before first start, and offers an initial Git commit. You can also run the CLI directly:
+2. Open Claude Code or Antigravity and say what you want in your own language:
+
+> "Use dev-ready to build a client billing portal for small studios."
+
+3. Run the two startup commands the agent gives you (`prestart.sh` and `docker compose watch`) and open `http://localhost:8000`.
+
+## What the skill does for you
+
+- Converses in your language and checks `uv`, Docker, and `git` before making changes.
+- Asks a short interview — project name, sensitive data, Engineering Flow, UI/design direction, React quality tooling, and where you plan to deploy — then shows one pinned `uvx dev-ready` command for your approval.
+- Scaffolds the project from a pinned, CI-verified commit and records your decisions in `AGENTS.md` under `## Project context` without ever storing secrets.
+- Offers first-superuser configuration, runs your flow's setup, offers to align FastAPI Cloud's deployment branch when relevant, and offers an initial Git commit.
+- Hands off the two startup commands, reminds you to open a fresh agent session in the new folder, and points you to `/deploy` when you are ready to go live.
+
+## What you get
+
+- **Full-stack base**: Every generated project is FastAPI, React, PostgreSQL, and Docker Compose at a pinned commit of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template), with React served on `:8000` and Mailpit for local email.
+- **Agent setup**: `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), canonical skills in `.agents/skills/`, and a committed `.claude/skills -> ../.agents/skills` symlink so Claude Code and Antigravity read the same files.
+- **Engineering Flow**: One structured development flow (`mattpocock`, `superpowers`, or `addyosmani`), `docs/architecture.md` and `docs/requirements.md` skeletons, and a situation-to-skill guide in the project's `README.md`.
+- **Optional `--with` enhancements**: `security-audit`, `react-doctor`, `webapp-testing`, `frontend-design`, and `design-*` Design References when you ask for them.
+- **Built-in `deploy` skill**: A user-invoked `/deploy` skill that configures GitHub Secrets and Variables, runs pre-flight checks, verifies the live health check, and tags each release by date.
+
+## Engineering Flows
+
+- **`mattpocock`** (default) — Step-by-step skills you start yourself in one working session, from grilling an idea and writing a spec to TDD implementation and code review ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md)).
+- **`superpowers`** — An agent-driven flow where the model moves from brainstorming and planning to parallel subagent execution and completion verification ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md)).
+- **`addyosmani`** — An agent-driven flow covering upfront specification, incremental implementation, security and performance hardening, and launch readiness ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md)).
+
+## Keeping skills up to date
+
+Every generated file is yours to edit from day one. When a new version of dev-ready ships, ask your coding agent to run the `dev-ready` skill's update mode: it refreshes untouched skills in `.agents/skills/`, shows a diff before changing any skill you edited, and never touches your application code, `.env`, or `## Project context`.
+
+## Requirements
+
+Python 3.12+ (with [uv](https://docs.astral.sh/uv/) recommended) and network access to `github.com` during generation. Docker is required to run the stack, and `git` is needed for commits, skill updates, and `/deploy` (`gh` is also needed for `/deploy`). Supported on macOS, Linux, and Windows via WSL.
+
+## Advanced: use the CLI directly
+
+If you already know the exact options you want, run the non-interactive CLI directly:
 
 ```bash
 uvx dev-ready init my-app
 ```
 
-## What a generated project receives
+See [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md) for `--dir`, `--flow`, `--with`, and exit codes.
 
-| Layer | Contents |
-|---|---|
-| Base | Every generated project is FastAPI, React, PostgreSQL, and Docker Compose at a pinned commit of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) (React built into and served by FastAPI on `:8000`, Mailpit for local email). |
-| Agent rules & skills | `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), canonical skills under `.agents/skills/`, and one committed relative symlink `.claude/skills -> ../.agents/skills` so Antigravity and Claude Code read the exact same files. |
-| Engineering Flow | Selected with `--flow`: `mattpocock` (default), `superpowers`, or `addyosmani`, plus `docs/architecture.md` and `docs/requirements.md` skeletons. |
-| Optional `--with` items | `security-audit`, `react-doctor`, `webapp-testing`, `frontend-design`, and `design-*` Design References. Off by default. |
-| Ownership & updates | `.dev-ready.json` (v6 provenance record). Every generated file is yours to edit; ask your agent to run the skill's update mode to refresh `.agents/skills/` later. |
+## Contributing and license
 
-## Engineering Flows
+See [AGENTS.md](https://github.com/MoofonLi/dev-ready/blob/main/AGENTS.md) for repository development rules and commands, and report issues at [github.com/MoofonLi/dev-ready/issues](https://github.com/MoofonLi/dev-ready/issues).
 
-**Matt Pocock's skills** (`mattpocock`) — A user-driven Engineering Flow whose steps stay in one working session.
-
-- Choose this flow when you want to start each `chain` entry yourself.
-- Choose it when the work's shape needs `grill-with-docs`, `grilling`, or `domain-modeling` before specification.
-- Choose it when one session should carry the work through `to-spec`, `to-tickets`, and `implement`.
-
-**Superpowers** (`superpowers`) — A model-driven Engineering Flow whose implementation can fan out across fresh subagents.
-
-- Choose this flow when its model-driven `invocation` should start each chain entry after setup.
-- Choose it when implementation should fan out through `subagent-driven-development` or `executing-plans`.
-- Choose it when `verification-before-completion` should run before work is declared complete.
-
-**Addy Osmani's Agent Skills** (`addyosmani`) — A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping.
-
-- Choose this flow when `spec-driven-development` should produce a written spec before any code exists.
-- Choose it when the work runs to production and wants `security-and-hardening`, `performance-optimization`, and `observability-and-instrumentation` beside the build steps.
-- Choose it when its `chain` should end at `shipping-and-launch` rather than at a finished branch.
-
-## Requirements
-
-Python 3.12+ (`uv` recommended) and network access to `github.com` during generation (`git` is not required to generate). Docker is needed to run the stack. Supported on macOS, Linux, and Windows via WSL.
-
-## Development & Links
-
-```bash
-uv sync --dev && uv run pytest && uv run ruff check .
-```
-
-Skill source: [skills/dev-ready/SKILL.md](skills/dev-ready/SKILL.md) · CLI contract: [docs/cli-spec.md](docs/cli-spec.md) · Roadmap: [docs/roadmap.md](docs/roadmap.md) · Issues: <https://github.com/MoofonLi/dev-ready/issues>
-
-MIT — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT — see [LICENSE](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE) and [THIRD_PARTY_NOTICES.md](https://github.com/MoofonLi/dev-ready/blob/main/THIRD_PARTY_NOTICES.md).

@@ -2,45 +2,68 @@
 
 [![CI](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/dev-ready)](https://pypi.org/project/dev-ready/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE)
 
-> 本頁是給中文讀者的重點導覽，說明 dev-ready 是什麼、產出什麼、以及如何開始使用。
-> 完整的命令列參數與開發說明請見 [English README](README.md) 與 [CLI 規格](docs/cli-spec.md)。
-> dev-ready 的 CLI 輸出與產生的專案檔案皆為英文，但透過技能互動時，agent 會直接使用你的語言對話（[ADR-016](docs/decisions/adr-016-language-boundary.md)、[ADR-032](docs/decisions/adr-032-v1-simplification-and-copier-free-upstream.md)）。
+[English](https://github.com/MoofonLi/dev-ready/blob/main/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/README.zh-CN.md) | **繁體中文**
 
-dev-ready 是一套搭配輕量非互動 CLI 的 Agent Skill，用來從固定並通過驗證的上游範本快速建立 AI 協作就緒的 FastAPI + React 全端專案。推薦的使用入口是先把技能安裝進你的 coding agent：
+告訴你的程式開發代理你想做什麼，dev-ready 就能給你一個可直接執行、並為 AI 協作開發設定好的 FastAPI + React 應用程式。
+
+## 快速開始
+
+1. 將 `dev-ready` 技能安裝進你的程式開發代理：
 
 ```bash
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-接著直接用中文請你的 agent 建立專案。技能會先與你確認專案需求、執行固定版本的 `uvx dev-ready` 產生專案，接著把專案背景寫入 `AGENTS.md` 的 `## Project context`、在第一次啟動前協助設定初始管理員帳號與開發流程，並詢問是否建立第一個 Git commit。若已知選項，也可直接執行非互動指令：
+2. 打開 Claude Code 或 Antigravity，直接用你習慣的語言說出需求：
+
+> 「用 dev-ready 幫小型工作室建立一個客戶請款入口網站。」
+
+3. 執行代理提供的兩行啟動指令（`prestart.sh` 與 `docker compose watch`），接著打開 `http://localhost:8000`。
+
+## 這項技能會為你做什麼
+
+- 直接用你的語言對話，並在進行任何變更前檢查 `uv`、Docker 與 `git`。
+- 進行簡短訪談——確認專案名稱、敏感資料、開發流程、介面與設計風格、React 品質工具以及預計部署的位置——再列出固定版本的 `uvx dev-ready` 指令請你確認。
+- 從通過 CI 驗證的固定提交版本建立專案，並將你的選擇寫入 `AGENTS.md` 的 `## Project context`，絕不存入任何密碼或金鑰。
+- 協助設定初始管理員帳號、執行所選開發流程的初始設定、在選用 FastAPI Cloud 時主動詢問是否對齊部署分支，並詢問是否建立第一個 Git commit。
+- 交付兩行啟動指令、提醒你在新專案資料夾開啟新的代理工作階段，並告知準備上線時可輸入 `/deploy`。
+
+## 你會得到什麼
+
+- **全端基底**：每個產生的專案都基於 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定提交版本，整合 FastAPI、React、PostgreSQL 與 Docker Compose，React 由後端於 `:8000` 提供服務，本機信件由 Mailpit 接收。
+- **代理設定**：包含 `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位於 `.agents/skills/` 的標準技能目錄，以及一條納入版控的相對符號連結 `.claude/skills -> ../.agents/skills`，讓 Claude Code 與 Antigravity 讀取同一份檔案。
+- **開發流程**：一套結構化開發流程（`mattpocock`、`superpowers` 或 `addyosmani`）、`docs/architecture.md` 與 `docs/requirements.md` 文件骨架，以及寫入專案 `README.md` 的情境對應技能指南。
+- **可選 `--with` 強化項目**：依需求加裝 `security-audit`、`react-doctor`、`webapp-testing`、`frontend-design` 與 `design-*` 設計參考。
+- **內建 `deploy` 技能**：僅由使用者手動啟動的 `/deploy` 技能，負責設定 GitHub Secrets 與 Variables、執行部署前檢查、確認正式環境健康檢查，並依日期為每次上線加上標籤。
+
+## 開發流程
+
+- **`mattpocock`**（預設）—— 由你在同一個工作階段逐步手動啟動技能，從釐清想法、撰寫規格到 TDD 實作與程式碼審查（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-TW.md)）。
+- **`superpowers`** —— 由代理驅動的流程，模型會從腦力激盪與規劃推進到平行子代理實作與完成前驗證（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)）。
+- **`addyosmani`** —— 由代理驅動的流程，涵蓋前期規格撰寫、漸進式實作、安全與效能強化以及上線準備（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md)）。
+
+## 保持技能更新
+
+產生的每個檔案從第一天起就完全屬於你。當 dev-ready 發布新版本時，請你的程式開發代理執行 `dev-ready` 技能的更新模式：它會更新 `.agents/skills/` 中未修改過的技能，在更動任何你編輯過的技能前先顯示差異比對，且絕不觸碰應用程式碼、`.env` 或 `## Project context`。
+
+## 環境需求
+
+需要 Python 3.12 以上（推薦使用 [uv](https://docs.astral.sh/uv/)）以及產生專案時連往 `github.com` 的網路連線。啟動服務需要 Docker；建立提交、更新技能與執行 `/deploy` 需要 `git`（`/deploy` 另需安裝 `gh`）。支援 macOS、Linux，以及透過 WSL 使用的 Windows。
+
+## 進階：直接使用命令列
+
+若你已經確定所需選項，也可以直接執行非互動式 CLI：
 
 ```bash
 uvx dev-ready init my-app
 ```
 
-產生過程不會抓取未測試的「最新版」，也不會留下半成品：空目錄採用單次原子搬移；已有內容的目錄只要頂層名稱不衝突即可安全寫入，絕不觸碰或刪除你原有的檔案。
+關於 `--dir`、`--flow`、`--with` 與結束代碼的詳細說明，請見 [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md)。
 
-## 你會得到什麼
+## 參與貢獻與授權
 
-一個以 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 固定版本為基底的專案（FastAPI、SQLModel、PostgreSQL、React 前端整合由 FastAPI 服務於 `:8000`、本機信件由 Mailpit 接收、Docker Compose 編排），並加上：
+儲存庫開發規範與指令請見 [AGENTS.md](https://github.com/MoofonLi/dev-ready/blob/main/AGENTS.md)，問題回報請至 [github.com/MoofonLi/dev-ready/issues](https://github.com/MoofonLi/dev-ready/issues)。
 
-- **共用的規則與技能目錄** — `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位於 `.agents/skills/` 的實體技能，以及一條可進版控的相對連結 `.claude/skills -> ../.agents/skills`，讓 Antigravity 與 Claude Code 在 clone 後直接讀取同一份技能，無須額外同步。
-- **三套可選的 Engineering Flow** — 預設為使用者逐步驅動的 `mattpocock`，也可選擇由模型驅動的 `superpowers` 或 `addyosmani`，並內建 `docs/architecture.md` 與 `docs/requirements.md` 文件骨架。
-- **精簡可選的強化項目** — 需要時再加掛安全稽核、React 健檢、瀏覽器測試、前端介面設計與各品牌設計語言參考文件。
-- **本機開發預設 `.env` 與完整所有權** — 依循上游設計保留本機開發專用的 `.env`（部署機密請依部署文件設定，切勿寫入 `.env`）。專案自產生起即完全屬於你；日後若想拉取新版技能，請讓 agent 執行技能的更新模式（已移除舊版 CLI 的檢查與升級子指令），它會透過 Git 紀錄比對差異，絕不更動應用程式碼、`.env` 或你的 `Project context`。
-
-## 環境需求
-
-- Python 3.12 以上（推薦使用 [uv](https://docs.astral.sh/uv/)）與連往 `github.com` 的網路
-- **產生專案不需要安裝 git，也不需要 Docker**；Docker 僅在啟動專案容器時需要（執行技能的更新模式或初始 commit 則需要 git）
-- 支援 macOS、Linux，以及透過 **WSL** 使用的 Windows 環境
-
-## 運作方式與問題回報
-
-版本固定值集中於套件內的 `manifest.json`。GitHub Actions 會定期為上游範本開 PR，並真的產生專案、執行 `prestart.sh` 與 Docker Compose 健康檢查通過後才允許合併。若遇到任何問題，歡迎至 <https://github.com/MoofonLi/dev-ready/issues> 開 issue（中文或英文皆可）。
-
-## 授權
-
-MIT，見 [LICENSE](LICENSE)。產生的專案包含第三方授權內容，詳見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+MIT 授權 —— 詳見 [LICENSE](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE) 與 [THIRD_PARTY_NOTICES.md](https://github.com/MoofonLi/dev-ready/blob/main/THIRD_PARTY_NOTICES.md)。

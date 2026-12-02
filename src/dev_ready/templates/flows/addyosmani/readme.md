@@ -1,21 +1,14 @@
 ## Addy Osmani Engineering Flow
 
-This project uses Addy Osmani's Agent Skills as a model-driven Engineering Flow.
-It is a default path through a change, not a rule that every task must traverse
-from beginning to end. Every step is model-invoked, and supporting skills are
-used by the agent as needed.
+Authored by Addy Osmani, this flow is model-invoked: the agent selects and chains skills automatically as you work, while `/deploy` remains strictly user-invoked. Its main chain is `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`, backed by specialist skills for interviewing, debugging, security, performance, and observability.
 
-### Flow steps
-
-1. **`spec-driven-development`** — Define the problem and write its durable specification before implementation begins.
-2. **`planning-and-task-breakdown`** — Turn the accepted specification into an implementation plan at `tasks/plan.md` and a task list at `tasks/todo.md`.
-3. **`incremental-implementation`** — Build the planned work in small, verifiable slices while keeping the project working between slices.
-4. **`test-driven-development`** — Drive each behaviour through a failing test, minimal passing implementation, and cleanup once green.
-5. **`code-review-and-quality`** — Review the implementation for correctness, maintainability, and alignment with the specification.
-6. **`shipping-and-launch`** — Prepare the completed work for release and carry the change through shipping.
-
-### Checkpoints and upstream entry points
-
-The flow does not need to finish in one session. A written specification, an accepted plan, and a completed task slice are useful checkpoints rather than failed runs.
-
-dev-ready vendors the selected skill directories, not Addy Osmani's upstream slash commands or personas. A skill may therefore refer to an entry point such as `/build` or a persona such as `code-reviewer` that is not installed in this project; follow the skill's underlying instructions within the Engineering Flow instead.
+| Situation | Suggested skills | Why |
+|---|---|---|
+| Tiny change / single behaviour (requirements fully clear) | `/test-driven-development → /code-review-and-quality` | Skip upfront spec writing and task breakdown when behaviour is clear; drive the change with a failing test first and review before committing. |
+| Feature that fits in one session | `/spec-driven-development → /incremental-implementation → /test-driven-development → /code-review-and-quality` | Write a concise spec before touching code, build in small working slices with TDD, and run a multi-axis quality review in the same session. |
+| Feature that spans several sessions | `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality` | Persist the specification alongside `tasks/plan.md` and `tasks/todo.md` so each session can deliver and verify one slice cleanly. |
+| Huge or very ambiguous goal | `/interview-me → /spec-driven-development → /planning-and-task-breakdown` | Surface hidden assumptions one question at a time with `/interview-me` (and record architectural trade-offs with `/documentation-and-adrs`) before locking a spec and task breakdown. |
+| Bug or performance regression | `/debugging-and-error-recovery → /test-driven-development → /code-review-and-quality` | Isolate the root cause first (pairing `/performance-optimization` when latency or queries regress), lock the fix behind a regression test, and review. |
+| First deployment | `/shipping-and-launch → /deploy` (user types `/deploy`) | Run the pre-launch readiness pass (pairing `/security-and-hardening` or `/observability-and-instrumentation` as needed), then type `/deploy` yourself to configure GitHub Secrets and Variables, verify live health, and tag the release by date. |
+| Every later deployment | `/shipping-and-launch → /deploy` (user types `/deploy`) | The agent never deploys unprompted; after `/shipping-and-launch` finishes, type `/deploy` to run pre-flight checks, ship, poll the health endpoint, and tag `vYYYY.MM.DD`. |
+| Not sure which path to take | Ask your agent | Describe what you want to do and ask your agent which skill path fits; it reads this table in your project's `README.md`. |

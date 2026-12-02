@@ -124,6 +124,8 @@ def test_mattpocock_notice_names_the_complete_spec_loop_subset() -> None:
         "to-tickets",
         "improve-codebase-architecture",
         "codebase-design",
+        "wayfinder",
+        "research",
     ):
         assert skill_name in notices
 

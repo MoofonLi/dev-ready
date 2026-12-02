@@ -527,17 +527,17 @@ def test_selected_flow_folds_its_human_explainer_into_readme(
     assert "Matt Pocock Engineering Flow" in readme
     assert "Matt Pocock Engineering Flow" not in unselected_readme
     for step in (
-        "grill-with-docs",
-        "to-spec",
-        "to-tickets",
-        "implement",
-        "improve-codebase-architecture",
+        "/grill-with-docs",
+        "/to-spec",
+        "/to-tickets",
+        "/implement",
+        "/improve-codebase-architecture",
+        "/deploy",
     ):
-        assert f"`{step}`" in readme
+        assert step in readme
     assert "setup-project" not in readme
-    assert "does not need to finish in one session" in readme
-    assert "no behaviour a user can observe" in readme
-    assert "start at `grill-with-docs`" in readme.casefold()
+    assert "| Situation | Suggested skills | Why |" in readme
+    assert "Tiny change / single behaviour (requirements fully clear)" in readme
 
 
 def test_superpowers_flow_overlay_generation(tmp_path: Path) -> None:
@@ -550,9 +550,9 @@ def test_superpowers_flow_overlay_generation(tmp_path: Path) -> None:
 
     readme = content["README.md"].decode("utf-8")
     assert "Superpowers Engineering Flow" in readme
-    assert "subagent-driven-development" in readme
-    assert "executing-plans" in readme
-    assert "does not need to finish in one session" in readme
+    assert "/subagent-driven-development" in readme
+    assert "/executing-plans" in readme
+    assert "| Situation | Suggested skills | Why |" in readme
     assert "setup-project" not in readme
 
     agents_md = content["AGENTS.md"].decode("utf-8")
@@ -608,6 +608,7 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
         "source-driven-development",
         "spec-driven-development",
         "test-driven-development",
+        "deploy",
     }
     generated_skills = {
         Path(path).parent.name
@@ -632,9 +633,9 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
 
     readme = content["README.md"].decode("utf-8")
     assert "Addy Osmani Engineering Flow" in readme
-    assert "does not need to finish in one session" in readme
-    assert "`/build`" in readme
-    assert "`code-reviewer`" in readme
+    assert "| Situation | Suggested skills | Why |" in readme
+    assert "/spec-driven-development" in readme
+    assert "/shipping-and-launch" in readme
     assert "setup-project" not in readme
 
 
@@ -1347,6 +1348,8 @@ def test_lean_selection_carries_the_notice_in_every_engineering_flow_skill(
         "improve-codebase-architecture",
         "codebase-design",
         "setup-matt-pocock-skills",
+        "wayfinder",
+        "research",
     )
 
     for skill in flow_skills:
@@ -1356,6 +1359,62 @@ def test_lean_selection_carries_the_notice_in_every_engineering_flow_skill(
             .joinpath("templates", "claude", "skills", skill, "LICENSE")
             .read_bytes()
         )
+
+
+def test_wayfinder_and_research_ship_only_with_mattpocock_and_not_ask_matt(
+    tmp_path: Path,
+) -> None:
+    for flow_id in ("mattpocock", "superpowers", "addyosmani"):
+        selection = ProjectSelection.from_items(
+            CATALOG,
+            skills=frozenset({flow_id}),
+            docs_items=frozenset(),
+        )
+        content = build_overlay_content(
+            Answers("my-app", tmp_path / flow_id, selection), CATALOG
+        )
+        if flow_id == "mattpocock":
+            assert ".agents/skills/wayfinder/SKILL.md" in content
+            assert ".agents/skills/research/SKILL.md" in content
+        else:
+            assert ".agents/skills/wayfinder/SKILL.md" not in content
+            assert ".agents/skills/research/SKILL.md" not in content
+        assert ".agents/skills/ask-matt/SKILL.md" not in content
+
+
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+def test_deploy_skill_ships_in_every_flow_and_disables_model_invocation(
+    tmp_path: Path, flow_id: str
+) -> None:
+    selection = ProjectSelection.from_items(
+        CATALOG,
+        skills=frozenset({flow_id}),
+        docs_items=frozenset(),
+    )
+    content = build_overlay_content(
+        Answers("my-app", tmp_path / flow_id, selection), CATALOG
+    )
+    assert ".agents/skills/deploy/SKILL.md" in content
+    deploy_text = content[".agents/skills/deploy/SKILL.md"].decode("utf-8")
+
+    assert deploy_text.startswith("---\n")
+    frontmatter = deploy_text.split("---\n", 2)[1].splitlines()
+    assert "name: deploy" in frontmatter
+    assert "disable-model-invocation: true" in frontmatter
+    assert "my-app" not in deploy_text
+
+    lower = deploy_text.casefold()
+    assert "project context" in lower
+    assert "fastapi cloud" in lower
+    assert "docker compose" in lower
+    assert "gh secret set" in deploy_text
+    assert "gh variable set" in deploy_text
+    assert "changethis" in deploy_text
+    assert "/api/v1/utils/health-check/" in deploy_text
+    assert "vyyyy.mm.dd" in lower
+    assert "changelog" in lower
+    assert "vercel" in lower
+    assert "architecture" in lower
 
 
 @pytest.mark.parametrize("skill", ["security-audit"])
