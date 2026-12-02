@@ -1,5 +1,6 @@
 # ADR-021: Internal process v3 — the Spec Loop only, no generated gate documents (supersedes ADR-007's protocol; amends ADR-011, ADR-013)
 
+- Status update (2026-12-01): amended by [ADR-032](adr-032-v1-simplification-and-copier-free-upstream.md) — the repo process becomes `grill-with-docs → to-spec → implement` (tickets optional inside the spec), version overviews are retired, and one `"release vX.Y.Z"` authorizes that release's git sequence.
 - Status: Accepted (2026-07-31)
 - Status update (2026-08-09): the `release` skill still ordered a per-phase
   execution report, the one surviving instance of the document set this ADR

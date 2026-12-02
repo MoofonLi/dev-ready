@@ -6,19 +6,20 @@ disable-model-invocation: true
 
 This skill takes the current conversation context and codebase understanding and produces a spec (you may know this document as a PRD). Do NOT interview the user — just synthesize what you already know.
 
-## dev-ready conventions (ADR-021)
+## dev-ready conventions (ADR-021, amended by ADR-032)
 
-This is the second step of the internal Spec Loop — grill-with-docs → **to-spec**
-→ to-tickets → implement. In this repo the "tracker" is the filesystem:
+This is the second step of the three-step internal Spec Loop — grill-with-docs → **to-spec**
+→ implement. In this repo the "tracker" is the filesystem:
 
-- Specs are **durable, committed docs**: write to `docs/specs/<version>/fr-NN-<slug>.md`
-  (e.g. `docs/specs/v0.7/fr-28-spec-loop.md`), aligned with the FR numbering in
-  requirements.md / version-plan.md. The spec is the only durable record of the
-  phase — nothing else survives it, so it carries the whole "what and why".
+- Specs are **durable, committed docs**: write to `docs/specs/<version>/fr-NN-<slug>.md`,
+  aligned with the FR numbering in `docs/requirements.md`. The spec is the only
+  durable record of the change — nothing else survives it, so it carries the
+  whole "what and why". For large work that benefits from slicing, include an
+  ordered implementation steps or tickets list directly inside the spec.
 - Use the vocabulary in the root `CONTEXT.md` glossary and respect the ADRs in
   `docs/decisions/`.
 - No triage labels here; the spec's Status line (`Draft` → `Accepted`) is the
-  gate to `to-tickets`. Moofon accepts it — do not move on without that.
+  gate to `implement`. Moofon accepts it — do not move on without that.
 
 ## Process
 

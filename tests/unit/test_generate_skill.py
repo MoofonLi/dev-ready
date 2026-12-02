@@ -53,6 +53,18 @@ REPEATED_FLOW_SURFACES = (
     RepeatedFlowSurface(FLOWS_REF_PATH, "superpowers", "choose_when", None, 1),
     RepeatedFlowSurface(FLOWS_REF_PATH, "addyosmani", "description", None, 1),
     RepeatedFlowSurface(FLOWS_REF_PATH, "addyosmani", "choose_when", None, 1),
+    RepeatedFlowSurface(README_PATHS[0], "mattpocock", "description", None, 1),
+    RepeatedFlowSurface(README_PATHS[0], "mattpocock", "choose_when", None, 1),
+    RepeatedFlowSurface(README_PATHS[0], "superpowers", "description", None, 1),
+    RepeatedFlowSurface(README_PATHS[0], "superpowers", "choose_when", None, 1),
+    RepeatedFlowSurface(README_PATHS[0], "addyosmani", "description", None, 1),
+    RepeatedFlowSurface(README_PATHS[0], "addyosmani", "choose_when", None, 1),
+    RepeatedFlowSurface(README_PATHS[1], "mattpocock", "description", None, 1),
+    RepeatedFlowSurface(README_PATHS[1], "mattpocock", "choose_when", None, 1),
+    RepeatedFlowSurface(README_PATHS[1], "superpowers", "description", None, 1),
+    RepeatedFlowSurface(README_PATHS[1], "superpowers", "choose_when", None, 1),
+    RepeatedFlowSurface(README_PATHS[1], "addyosmani", "description", None, 1),
+    RepeatedFlowSurface(README_PATHS[1], "addyosmani", "choose_when", None, 1),
 )
 
 
@@ -287,3 +299,34 @@ def test_skills_directory_ships_only_the_distributed_skill() -> None:
     )
     assert skill_entries == ["dev-ready"]
     assert SKILL_PATH.is_file()
+
+
+def test_public_readmes_are_skill_first_and_within_budget() -> None:
+    absolute_link = re.compile(r"^(?:https?:|mailto:|#)")
+    for path in README_PATHS:
+        text = path.read_text(encoding="utf-8")
+        assert len(text.splitlines()) < 100, path
+        assert INSTALL_COMMAND in text, path
+        assert ISSUES_URL in text, path
+        assert "demo.gif" not in text, path
+        assert "dev-ready check" not in text, path
+        assert "dev-ready upgrade" not in text, path
+        assert "WSL" in text, path
+
+    pypi_text = README_PATHS[1].read_text(encoding="utf-8")
+    destinations = [
+        dest
+        for pair in re.findall(
+            r"\[[^\]]*\]\(([^)]+)\)|<((?:https?|mailto):[^>]+)>", pypi_text
+        )
+        for dest in pair
+        if dest
+    ]
+    assert [d for d in destinations if not absolute_link.match(d)] == []
+
+    zh_text = ZH_README_PATH.read_text(encoding="utf-8")
+    assert INSTALL_COMMAND in zh_text
+    assert "demo.gif" not in zh_text
+    assert "uvx dev-ready upgrade" not in zh_text
+    assert "WSL" in zh_text
+

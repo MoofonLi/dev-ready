@@ -13,6 +13,18 @@ _INDEX_ROW = re.compile(
     r"^\| \[ADR-\d+\]\((decisions/[^)]+)\) \|",
     re.MULTILINE,
 )
+_ARCHIVED_NUMBERS = {
+    "004",
+    "005",
+    "007",
+    "014",
+    "017",
+    "019",
+    "025",
+    "026",
+    "027",
+    "028",
+}
 
 
 def indexed_decision_files(architecture_text: str) -> list[str]:
@@ -20,7 +32,14 @@ def indexed_decision_files(architecture_text: str) -> list[str]:
 
 
 def decision_record_names(decisions_dir: Path) -> set[str]:
-    return {path.name for path in decisions_dir.glob("adr-*.md")}
+    active = {path.name for path in decisions_dir.glob("adr-*.md")}
+    archive_dir = decisions_dir / "archive"
+    archived = (
+        {path.name for path in archive_dir.glob("adr-*.md")}
+        if archive_dir.is_dir()
+        else set()
+    )
+    return active | archived
 
 
 def missing_from_index(architecture_text: str, decisions_dir: Path) -> list[str]:
@@ -46,6 +65,19 @@ def test_every_index_row_links_a_file_that_exists() -> None:
         ARCHITECTURE.read_text(encoding="utf-8"), REPO_ROOT / "docs"
     )
     assert missing == [], f"ADR index rows link missing files: {missing}"
+
+
+def test_superseded_adrs_live_in_decisions_archive() -> None:
+    archive_dir = DECISIONS / "archive"
+    assert archive_dir.is_dir()
+    archived_nums = {
+        path.name.split("-")[1] for path in archive_dir.glob("adr-*.md")
+    }
+    active_nums = {
+        path.name.split("-")[1] for path in DECISIONS.glob("adr-*.md")
+    }
+    assert archived_nums == _ARCHIVED_NUMBERS
+    assert archived_nums.isdisjoint(active_nums)
 
 
 def test_a_row_that_links_a_missing_file_is_reported(tmp_path: Path) -> None:

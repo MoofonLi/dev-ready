@@ -1,5 +1,6 @@
 # ADR-024: Engineering Flow is the user-facing selection spine, named after its source
 
+- Status update (2026-12-01): amended by [ADR-032](adr-032-v1-simplification-and-copier-free-upstream.md) — Flow Selection Criteria render in the Generation Skill (`skills/dev-ready/references/flows.md`) and READMEs only; interactive CLI comparison screens are removed.
 - Status: **Accepted** (2026-08-12, CEO Moofon). Targets v0.11; amends ADR-017 (removes Dev from the presented Category set), amends ADR-018 (the Default Set stops being an interactive question), and renames the identifier ADR-012 froze.
 - Context: v0.9 built a three-stage interactive selection — development loop, then Categories, then items — and the shipped v0.10.1 surface runs two stages, one of which does nothing. Measured against the code rather than the design:
   - `_prompt_development_loop` returns early when the catalog declares one loop (`collect.py:258`), so **the loop question has never been asked**. A user is never told what development method their project is getting.

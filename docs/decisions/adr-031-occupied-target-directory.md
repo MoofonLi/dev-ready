@@ -1,5 +1,6 @@
 # ADR-031: `init` may generate into an occupied directory when nothing collides at the top level
 
+- Status update (2026-12-01): amended by [ADR-032](adr-032-v1-simplification-and-copier-free-upstream.md) — `init` never prompts interactively for an invalid directory name (exits 2 directly), and `check` / `upgrade` are removed.
 - Status: **Accepted** (2026-08-23, CEO Moofon), from the `grill-with-docs` session of 2026-08-22/23. Targets v0.13 (FR-53). Narrows the all-or-nothing guarantee `init` has carried since ADR-002, and rescopes the forbidden-path rule `inspection.py` applies.
 - Context: `init` refuses any destination that exists and is not empty (`generate.py:353-364`, exit 4). Measured against how a project is actually started, that refusal fires on the ordinary case rather than the dangerous one: a developer who has already run `mkdir my-app && cd my-app && git init` owns a destination that is non-empty by exactly one entry, and dev-ready tells them to remove or rename it. The empty-destination case already works — `_validate_target_dir` returns `True` for an existing empty directory and finalize restores it on failure — so the gap is narrow and is entirely about content that was there first.
 
