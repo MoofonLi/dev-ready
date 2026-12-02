@@ -28,8 +28,8 @@ _TITLE_OVERRIDES = {
     "theverge": "The Verge",
 }
 _FRONTEND_DESIGN_SKILL_LINE = (
-    "- `frontend-design`: You want a distinctive, polished frontend rather than a "
-    "generic interface."
+    "- `frontend-design`: The app gets a distinctive, polished look instead of a "
+    "plain standard one."
 )
 
 
@@ -89,7 +89,7 @@ def derive_design_references(
     items = [item for _, item in derived]
     skill_lines = [_FRONTEND_DESIGN_SKILL_LINE]
     skill_lines.extend(
-        f"- `{item['id']}`: You want {item['title']}'s design language as a reference."
+        f"- `{item['id']}`: The app follows {item['title']}'s look, using its design guide as a reference."
         for item in items
     )
     skill_section = "### design items\n\n" + "\n".join(skill_lines) + "\n\n"

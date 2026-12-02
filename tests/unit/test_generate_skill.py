@@ -159,15 +159,11 @@ def test_skill_procedure_covers_all_ten_steps_and_fixed_stack_facts() -> None:
     assert "The frontend is React." in normalized
 
     # Procedure obligations from FR-60(2):
-    assert "user's language" in normalized or "developer's language" in normalized
+    assert "Conversation Language" in text
     for tool in ("uv", "Docker", "git"):
         assert tool in text
     assert "never install" in normalized.casefold()
     for must_ask_topic in (
-        "security-audit",
-        "frontend-design",
-        "react-doctor",
-        "webapp-testing",
         "references/flows.md",
         "references/items.md",
         "references/project-context.md",
@@ -371,3 +367,143 @@ def test_public_readmes_are_skill_first_and_within_budget() -> None:
                 f"README.md must not render verbatim choose_when: {clause!r}"
             )
 
+
+
+FOUR_LANGUAGES = ("English", "繁體中文", "简体中文", "Français")
+MUST_ASK_ORDER = (
+    "Conversation Language",
+    "What and for whom",
+    "Project Folder",
+    "Sensitive data",
+    "How much to steer",
+    "Look and design language",
+    "React quality tooling",
+    "Reply skills",
+    "Code map",
+    "Deployment Route",
+)
+
+
+def _skill_text() -> str:
+    return SKILL_PATH.read_text(encoding="utf-8")
+
+
+def _procedure_step(number: int) -> str:
+    match = re.search(
+        rf"^{number}\. (?P<step>.*?)(?=^{number + 1}\. |\Z)",
+        _section(_skill_text(), "Create mode procedure", 2),
+        flags=re.MULTILINE | re.DOTALL,
+    )
+    assert match is not None, f"procedure step {number} missing"
+    return " ".join(match.group("step").split())
+
+
+def test_conversation_language_rule_comes_before_the_procedure() -> None:
+    text = _skill_text()
+    rule = _section(text, "Conversation Language", 2)
+    assert text.index("## Conversation Language") < text.index("## Create mode procedure")
+    for language in FOUR_LANGUAGES:
+        assert language in rule
+    assert "another language" in rule
+    normalized = " ".join(rule.split())
+    assert "before anything else" in normalized.casefold()
+    for kind in ("explanations", "errors", "summaries", "hand-off"):
+        assert kind in normalized
+    assert "until the user changes it" in normalized
+    assert _procedure_step(1).startswith("**Ask the Conversation Language.**")
+
+
+def test_old_language_inference_wording_is_gone() -> None:
+    normalized = " ".join(_skill_text().split()).casefold()
+    assert "do not ask which language" not in normalized
+    assert "match the language of the user's request naturally" not in normalized
+
+
+def test_interview_style_rules_bind_every_must_ask() -> None:
+    style = " ".join(_section(_skill_text(), "Interview style", 2).split())
+    assert "One question per message" in style
+    assert "recommended answer" in style
+    assert "consequence" in style
+    assert "Never name a skill id, item id, flag, or file during the interview" in style
+    assert "step 4" in style
+    assert "Never re-ask" in style
+
+
+def test_must_asks_follow_fr_66_order_and_name_no_ids() -> None:
+    must_asks = _section(_skill_text(), "Must-Asks", 2)
+    labels = re.findall(r"^\d+\. \*\*([^*]+)\*\*", must_asks, flags=re.MULTILINE)
+    assert tuple(labels) == MUST_ASK_ORDER
+
+    item_ids = {
+        item.id for component in CATALOG.values() for item in component
+    } | _shipped_skill_ids()
+    named = {
+        name for name in re.findall(r"`([^`]+)`", must_asks) if name in item_ids
+    }
+    assert not named, f"Must-Asks name ids: {sorted(named)}"
+    assert "--" not in must_asks
+
+
+def test_react_quality_is_one_question_and_reply_skills_are_not_exclusive() -> None:
+    must_asks = " ".join(_section(_skill_text(), "Must-Asks", 2).split())
+    react = must_asks.split("**React quality tooling**", 1)[1].split("**Reply skills**", 1)[0]
+    assert "one question" in react
+    assert "Recommended: yes" in react
+
+    reply = must_asks.split("**Reply skills**", 1)[1].split("**Code map**", 1)[0]
+    assert "brief" in reply and "skim" in reply
+    assert "do not conflict" in reply
+    assert "not a choice between" in reply
+    assert "both, one, or neither" in reply
+    assert "Recommended: install both" in reply
+
+    code_map = must_asks.split("**Code map**", 1)[1].split("**Deployment Route**", 1)[0]
+    assert (
+        "Do you want the agent to keep a map of your code so it finds things faster "
+        "as the project grows? This installs one small extra program."
+    ) in code_map
+    assert "Recommended: no" in code_map
+
+
+def test_project_folder_rules_are_present() -> None:
+    folder = " ".join(_section(_skill_text(), "Project Folder", 2).split())
+    assert "absolute path" in folder
+    assert "--dir" in folder
+    assert "[A-Za-z0-9][A-Za-z0-9_-]*" in folder
+    assert "PROJECT_NAME" in folder and "explicitly" in folder
+    assert "one sentence" in folder
+    assert "parent directory exists" in folder
+    assert "can write" in folder
+    assert "Occupied Target" in folder
+    assert "stop" in folder.casefold()
+    assert "how to grant access" in folder
+    assert "Never generate elsewhere" in folder
+    assert "never move or copy" in folder
+    assert "Project Folder" in _procedure_step(4)
+
+
+def test_hand_off_teaches_the_flow_and_the_reply_skills() -> None:
+    step = _procedure_step(10)
+    assert "How to start" in step
+    assert "references/flows.md" in step
+    assert "Flow Guide" in step and "matches the Conversation Language" in step
+    assert "English" in step
+    assert "/caveman" in step and "/i-have-adhd" in step
+    assert '"normal mode"' in step
+    assert "do not conflict" in step
+
+
+def test_every_graphify_install_matches_the_manifest_pin() -> None:
+    graphify = next(item for item in CATALOG["skills"] if item.id == "graphify")
+    requirement = graphify.install_requirement
+    assert requirement is not None
+    expected = f"uv tool install {requirement.package}=={requirement.version}"
+
+    found = []
+    for path in _all_skill_files():
+        found += re.findall(r"uv tool install graphifyy==[^\s`\"']+", path.read_text(encoding="utf-8"))
+    assert found
+    assert set(found) == {expected}
+    setup = " ".join(SETUP_REF_PATH.read_text(encoding="utf-8").split())
+    assert "consent" in setup.split(expected, 1)[0].rsplit("##", 1)[-1]
+    assert "/graphify ." in setup

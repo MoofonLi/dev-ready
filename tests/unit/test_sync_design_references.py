@@ -52,9 +52,9 @@ def test_derivation_reproduces_shipped_identifiers_and_composes_catalog_fields()
     ]
     assert skill_section == (
         "### design items\n\n"
-        "- `frontend-design`: You want a distinctive, polished frontend rather than a generic interface.\n"
-        "- `design-linear`: You want Linear's design language as a reference.\n"
-        "- `design-stripe`: You want Stripe's design language as a reference.\n\n"
+        "- `frontend-design`: The app gets a distinctive, polished look instead of a plain standard one.\n"
+        "- `design-linear`: The app follows Linear's look, using its design guide as a reference.\n"
+        "- `design-stripe`: The app follows Stripe's look, using its design guide as a reference.\n\n"
     )
 
 
@@ -182,7 +182,7 @@ def test_synchronization_is_idempotent_and_check_detects_a_hand_edited_skill_blo
 
     skill_path.write_text(
         skill_path.read_text(encoding="utf-8").replace(
-            "You want Stripe's design language", "Hand-edited guidance"
+            "The app follows Stripe's look", "Hand-edited guidance"
         ),
         encoding="utf-8",
     )

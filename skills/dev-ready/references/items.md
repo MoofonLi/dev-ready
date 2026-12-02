@@ -1,93 +1,93 @@
 # Optional Catalog Items (`--with`)
 
-Pass selected item ids as a comma-separated list to `--with IDS` (omit `--with` when none are wanted; `all` and `none` are not valid ids).
+Each line gives the plain, consequence-first sentence to use in the interview, then the id for the step 4 command. Pass selected ids as a comma-separated list to `--with IDS` (omit `--with` when none are wanted; `all` and `none` are not valid ids).
 
 ### skill items
 
-- `security-audit`: You are handling accounts, payments, secrets, or personal data and want security review checks mounted into code review.
-- `react-doctor`: You want automated React codebase health diagnostics wired into the frontend package.
-- `webapp-testing`: You want browser-level Playwright verification guidance for testing live UI flows.
+- `security-audit`: The app handles logins, payments, or personal data, so every code review also runs a security check.
+- `react-doctor`: The agent can run an automatic health check on the app's screens and fix what it finds. Offered together with `webapp-testing` as one question.
+- `webapp-testing`: The agent can test the app in a real browser, clicking through pages the way a user would. Offered together with `react-doctor` as one question.
 - `caveman`: The agent answers briefly when switched on, which helps while implementing. The user types `/caveman` to start it and says "normal mode" to stop.
 - `i-have-adhd`: The agent makes answers structured and easy to skim, leading with the next action, when switched on. It helps while learning or thinking a problem through. The user types `/i-have-adhd` to start it and says "normal mode" to stop.
 - `graphify`: The agent keeps a map of the code, so it finds things faster as the project grows. It installs one small extra program (`graphifyy`), so it helps most once a codebase is large.
 
 ### design items
 
-- `frontend-design`: You want a distinctive, polished frontend rather than a generic interface.
-- `design-airbnb`: You want Airbnb's design language as a reference.
-- `design-airtable`: You want Airtable's design language as a reference.
-- `design-apple`: You want Apple's design language as a reference.
-- `design-binance`: You want Binance's design language as a reference.
-- `design-bmw`: You want Bmw's design language as a reference.
-- `design-bmw-m`: You want BMW M's design language as a reference.
-- `design-bugatti`: You want Bugatti's design language as a reference.
-- `design-cal`: You want Cal's design language as a reference.
-- `design-claude`: You want Claude's design language as a reference.
-- `design-clay`: You want Clay's design language as a reference.
-- `design-clickhouse`: You want ClickHouse's design language as a reference.
-- `design-cohere`: You want Cohere's design language as a reference.
-- `design-coinbase`: You want Coinbase's design language as a reference.
-- `design-composio`: You want Composio's design language as a reference.
-- `design-cursor`: You want Cursor's design language as a reference.
-- `design-dell-1996`: You want Dell (1996)'s design language as a reference.
-- `design-elevenlabs`: You want Elevenlabs's design language as a reference.
-- `design-expo`: You want Expo's design language as a reference.
-- `design-ferrari`: You want Ferrari's design language as a reference.
-- `design-figma`: You want Figma's design language as a reference.
-- `design-framer`: You want Framer's design language as a reference.
-- `design-hashicorp`: You want HashiCorp's design language as a reference.
-- `design-hp`: You want HP's design language as a reference.
-- `design-ibm`: You want IBM's design language as a reference.
-- `design-intercom`: You want Intercom's design language as a reference.
-- `design-kraken`: You want Kraken's design language as a reference.
-- `design-lamborghini`: You want Lamborghini's design language as a reference.
-- `design-linear`: You want Linear's design language as a reference.
-- `design-lovable`: You want Lovable's design language as a reference.
-- `design-mastercard`: You want Mastercard's design language as a reference.
-- `design-meta`: You want Meta's design language as a reference.
-- `design-minimax`: You want Minimax's design language as a reference.
-- `design-mintlify`: You want Mintlify's design language as a reference.
-- `design-miro`: You want Miro's design language as a reference.
-- `design-mistral`: You want Mistral AI's design language as a reference.
-- `design-mongodb`: You want Mongodb's design language as a reference.
-- `design-nike`: You want Nike's design language as a reference.
-- `design-nintendo-2001`: You want Nintendo.com (2001)'s design language as a reference.
-- `design-notion`: You want Notion's design language as a reference.
-- `design-nvidia`: You want NVIDIA's design language as a reference.
-- `design-ollama`: You want Ollama's design language as a reference.
-- `design-opencode`: You want OpenCode AI's design language as a reference.
-- `design-pinterest`: You want Pinterest's design language as a reference.
-- `design-playstation`: You want Playstation's design language as a reference.
-- `design-posthog`: You want Posthog's design language as a reference.
-- `design-raycast`: You want Raycast's design language as a reference.
-- `design-renault`: You want Renault's design language as a reference.
-- `design-replicate`: You want Replicate's design language as a reference.
-- `design-resend`: You want Resend's design language as a reference.
-- `design-revolut`: You want Revolut's design language as a reference.
-- `design-runwayml`: You want RunwayML's design language as a reference.
-- `design-sanity`: You want Sanity's design language as a reference.
-- `design-sentry`: You want Sentry's design language as a reference.
-- `design-shopify`: You want Shopify's design language as a reference.
-- `design-slack`: You want Slack's design language as a reference.
-- `design-spacex`: You want Spacex's design language as a reference.
-- `design-spotify`: You want Spotify's design language as a reference.
-- `design-starbucks`: You want Starbucks's design language as a reference.
-- `design-stripe`: You want Stripe's design language as a reference.
-- `design-supabase`: You want Supabase's design language as a reference.
-- `design-superhuman`: You want Superhuman's design language as a reference.
-- `design-tesla`: You want Tesla's design language as a reference.
-- `design-theverge`: You want The Verge's design language as a reference.
-- `design-together`: You want Together AI's design language as a reference.
-- `design-uber`: You want Uber's design language as a reference.
-- `design-vercel`: You want Vercel's design language as a reference.
-- `design-vodafone`: You want Vodafone's design language as a reference.
-- `design-voltagent`: You want VoltAgent's design language as a reference.
-- `design-warp`: You want Warp's design language as a reference.
-- `design-webflow`: You want Webflow's design language as a reference.
-- `design-wired`: You want Wired's design language as a reference.
-- `design-wise`: You want Wise's design language as a reference.
-- `design-xai`: You want xAI's design language as a reference.
-- `design-zapier`: You want Zapier's design language as a reference.
+- `frontend-design`: The app gets a distinctive, polished look instead of a plain standard one.
+- `design-airbnb`: The app follows Airbnb's look, using its design guide as a reference.
+- `design-airtable`: The app follows Airtable's look, using its design guide as a reference.
+- `design-apple`: The app follows Apple's look, using its design guide as a reference.
+- `design-binance`: The app follows Binance's look, using its design guide as a reference.
+- `design-bmw`: The app follows Bmw's look, using its design guide as a reference.
+- `design-bmw-m`: The app follows BMW M's look, using its design guide as a reference.
+- `design-bugatti`: The app follows Bugatti's look, using its design guide as a reference.
+- `design-cal`: The app follows Cal's look, using its design guide as a reference.
+- `design-claude`: The app follows Claude's look, using its design guide as a reference.
+- `design-clay`: The app follows Clay's look, using its design guide as a reference.
+- `design-clickhouse`: The app follows ClickHouse's look, using its design guide as a reference.
+- `design-cohere`: The app follows Cohere's look, using its design guide as a reference.
+- `design-coinbase`: The app follows Coinbase's look, using its design guide as a reference.
+- `design-composio`: The app follows Composio's look, using its design guide as a reference.
+- `design-cursor`: The app follows Cursor's look, using its design guide as a reference.
+- `design-dell-1996`: The app follows Dell (1996)'s look, using its design guide as a reference.
+- `design-elevenlabs`: The app follows Elevenlabs's look, using its design guide as a reference.
+- `design-expo`: The app follows Expo's look, using its design guide as a reference.
+- `design-ferrari`: The app follows Ferrari's look, using its design guide as a reference.
+- `design-figma`: The app follows Figma's look, using its design guide as a reference.
+- `design-framer`: The app follows Framer's look, using its design guide as a reference.
+- `design-hashicorp`: The app follows HashiCorp's look, using its design guide as a reference.
+- `design-hp`: The app follows HP's look, using its design guide as a reference.
+- `design-ibm`: The app follows IBM's look, using its design guide as a reference.
+- `design-intercom`: The app follows Intercom's look, using its design guide as a reference.
+- `design-kraken`: The app follows Kraken's look, using its design guide as a reference.
+- `design-lamborghini`: The app follows Lamborghini's look, using its design guide as a reference.
+- `design-linear`: The app follows Linear's look, using its design guide as a reference.
+- `design-lovable`: The app follows Lovable's look, using its design guide as a reference.
+- `design-mastercard`: The app follows Mastercard's look, using its design guide as a reference.
+- `design-meta`: The app follows Meta's look, using its design guide as a reference.
+- `design-minimax`: The app follows Minimax's look, using its design guide as a reference.
+- `design-mintlify`: The app follows Mintlify's look, using its design guide as a reference.
+- `design-miro`: The app follows Miro's look, using its design guide as a reference.
+- `design-mistral`: The app follows Mistral AI's look, using its design guide as a reference.
+- `design-mongodb`: The app follows Mongodb's look, using its design guide as a reference.
+- `design-nike`: The app follows Nike's look, using its design guide as a reference.
+- `design-nintendo-2001`: The app follows Nintendo.com (2001)'s look, using its design guide as a reference.
+- `design-notion`: The app follows Notion's look, using its design guide as a reference.
+- `design-nvidia`: The app follows NVIDIA's look, using its design guide as a reference.
+- `design-ollama`: The app follows Ollama's look, using its design guide as a reference.
+- `design-opencode`: The app follows OpenCode AI's look, using its design guide as a reference.
+- `design-pinterest`: The app follows Pinterest's look, using its design guide as a reference.
+- `design-playstation`: The app follows Playstation's look, using its design guide as a reference.
+- `design-posthog`: The app follows Posthog's look, using its design guide as a reference.
+- `design-raycast`: The app follows Raycast's look, using its design guide as a reference.
+- `design-renault`: The app follows Renault's look, using its design guide as a reference.
+- `design-replicate`: The app follows Replicate's look, using its design guide as a reference.
+- `design-resend`: The app follows Resend's look, using its design guide as a reference.
+- `design-revolut`: The app follows Revolut's look, using its design guide as a reference.
+- `design-runwayml`: The app follows RunwayML's look, using its design guide as a reference.
+- `design-sanity`: The app follows Sanity's look, using its design guide as a reference.
+- `design-sentry`: The app follows Sentry's look, using its design guide as a reference.
+- `design-shopify`: The app follows Shopify's look, using its design guide as a reference.
+- `design-slack`: The app follows Slack's look, using its design guide as a reference.
+- `design-spacex`: The app follows Spacex's look, using its design guide as a reference.
+- `design-spotify`: The app follows Spotify's look, using its design guide as a reference.
+- `design-starbucks`: The app follows Starbucks's look, using its design guide as a reference.
+- `design-stripe`: The app follows Stripe's look, using its design guide as a reference.
+- `design-supabase`: The app follows Supabase's look, using its design guide as a reference.
+- `design-superhuman`: The app follows Superhuman's look, using its design guide as a reference.
+- `design-tesla`: The app follows Tesla's look, using its design guide as a reference.
+- `design-theverge`: The app follows The Verge's look, using its design guide as a reference.
+- `design-together`: The app follows Together AI's look, using its design guide as a reference.
+- `design-uber`: The app follows Uber's look, using its design guide as a reference.
+- `design-vercel`: The app follows Vercel's look, using its design guide as a reference.
+- `design-vodafone`: The app follows Vodafone's look, using its design guide as a reference.
+- `design-voltagent`: The app follows VoltAgent's look, using its design guide as a reference.
+- `design-warp`: The app follows Warp's look, using its design guide as a reference.
+- `design-webflow`: The app follows Webflow's look, using its design guide as a reference.
+- `design-wired`: The app follows Wired's look, using its design guide as a reference.
+- `design-wise`: The app follows Wise's look, using its design guide as a reference.
+- `design-xai`: The app follows xAI's look, using its design guide as a reference.
+- `design-zapier`: The app follows Zapier's look, using its design guide as a reference.
 
 ### CLI flags and exit codes
 

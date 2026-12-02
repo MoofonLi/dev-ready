@@ -702,3 +702,33 @@ def test_cli_maps_symlink_and_collision_failures_without_a_new_exit_code(
 
     assert main(command) == expected_exit_code
     assert "error:" in capsys.readouterr().err
+
+
+def test_init_generates_into_a_non_ascii_folder_with_an_explicit_ascii_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import dev_ready.generate as generate_module
+    from dev_ready.inspection import REQUIRED_UPSTREAM_PATHS
+
+    def _fake_fetch(_pin: object, dest: Path) -> Path:
+        dest.mkdir(parents=True)
+        for relative in REQUIRED_UPSTREAM_PATHS:
+            path = dest / relative
+            if relative in {"backend", "frontend"}:
+                path.mkdir(exist_ok=True)
+            elif relative == ".env":
+                path.write_text('PROJECT_NAME="Full Stack FastAPI Project"\n', encoding="utf-8")
+            elif not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("stub", encoding="utf-8")
+        return dest
+
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch)
+    project_folder = tmp_path / "測試devReady"
+
+    assert main(["init", "demo-app", "--dir", str(project_folder)]) == 0
+
+    assert [entry.name for entry in tmp_path.iterdir()] == ["測試devReady"]
+    env = (project_folder / ".env").read_text(encoding="utf-8")
+    assert 'PROJECT_NAME="demo-app"' in env.splitlines()
+    assert (project_folder / ".agents" / "skills" / "deploy" / "SKILL.md").is_file()
