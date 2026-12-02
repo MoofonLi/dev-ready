@@ -2,6 +2,19 @@
 
 All notable changes to dev-ready are documented here.
 
+## [1.1.0] — 2026-12-02
+
+### Added
+
+- **Built-in `/deploy` skill in every generated project.** Every scaffolded project now includes a user-invoked `deploy` skill under `.agents/skills/deploy/`. On first run it checks `gh` and your GitHub remote, lists the exact GitHub Repository Secrets and Variables your Deployment Route needs (`FastAPI Cloud` via `.github/workflows/deploy.yml` or `Docker Compose on a Linux VM` via `.github/workflows/deploy-docker-compose.yml`), generates cryptographic secrets locally and pipes them directly to `gh secret set` without writing them to files or printing them in chat, and refuses `changethis` placeholders. On every run it checks a clean working tree, backend/frontend tests and lint, pending Alembic migrations, and green CI, watches the deployment, polls `/api/v1/utils/health-check/`, tags live releases by date (`vYYYY.MM.DD` / `vYYYY.MM.DD.N`), and provides tag rollback instructions if a deployment fails. Unsupported platforms (such as Cloud Run, Render, or Vercel) receive an upfront warning — including architecture guidance for Vercel — and proceed only on explicit confirmation.
+- **Deployment Route question in the `dev-ready` skill.** During project creation, the skill now asks where you plan to deploy (`FastAPI Cloud`, `Docker Compose on a Linux VM`, another platform, or `undecided`), records the choice in `AGENTS.md` under `## Project context`, offers to align `.github/workflows/deploy.yml`'s push branch when your repository uses `main` instead of `master` (with your consent), and points to `/deploy` in the final hand-off. Existing v1.0 projects pick up `deploy`, `wayfinder`, and `research` automatically through the skill's update mode.
+- **Four-language Flow Guides for every Engineering Flow.** `docs/flows/mattpocock/`, `docs/flows/superpowers/`, and `docs/flows/addyosmani/` now ship in English, French, Simplified Chinese, and Traditional Chinese, mapping eight everyday development situations (from a tiny change or multi-session feature to a huge ambiguous goal, a bug, or a deployment) to that flow's skills. Each generated project's `README.md` embeds the English situation table for its selected flow so your agent can route from it directly.
+- **`wayfinder` and `research` in the `mattpocock` flow.** Projects using `mattpocock` now include `/wayfinder` and `/research` for charting large or ambiguous goals before writing a spec.
+
+### Changed
+
+- **Four-language user-journey README.** `README.md` is rewritten around the skill-first user journey with full paragraph-for-paragraph translations in French (`README.fr.md`), Simplified Chinese (`README.zh-CN.md`), and Traditional Chinese (`README.zh-TW.md`), an inline language switcher, and absolute links that work directly on PyPI (`README-pypi.md` is retired).
+
 ## [1.0.0] — 2026-12-02
 
 ### Removed
