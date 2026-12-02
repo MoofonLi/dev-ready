@@ -7,6 +7,9 @@ Pass selected item ids as a comma-separated list to `--with IDS` (omit `--with` 
 - `security-audit`: You are handling accounts, payments, secrets, or personal data and want security review checks mounted into code review.
 - `react-doctor`: You want automated React codebase health diagnostics wired into the frontend package.
 - `webapp-testing`: You want browser-level Playwright verification guidance for testing live UI flows.
+- `caveman`: The agent answers briefly when switched on, which helps while implementing. The user types `/caveman` to start it and says "normal mode" to stop.
+- `i-have-adhd`: The agent makes answers structured and easy to skim, leading with the next action, when switched on. It helps while learning or thinking a problem through. The user types `/i-have-adhd` to start it and says "normal mode" to stop.
+- `graphify`: The agent keeps a map of the code, so it finds things faster as the project grows. It installs one small extra program (`graphifyy`), so it helps most once a codebase is large.
 
 ### design items
 

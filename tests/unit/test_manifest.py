@@ -7,6 +7,7 @@ import pytest
 
 from dev_ready.errors import ManifestError
 from dev_ready.manifest import (
+    InstallRequirement,
     ComponentCatalog,
     load_default_manifest,
     load_manifest,
@@ -379,8 +380,20 @@ def test_default_manifest_declares_flat_enhancement_ids_without_token_optimize()
     }
 
     assert not hasattr(manifest, "categories")
-    assert {"security-audit", "react-doctor", "webapp-testing", "frontend-design"}.issubset(items)
-    assert {"caveman", "i-have-adhd", "code-memory"}.isdisjoint(items)
+    assert {
+        "security-audit",
+        "react-doctor",
+        "webapp-testing",
+        "frontend-design",
+        "caveman",
+        "i-have-adhd",
+        "graphify",
+    }.issubset(items)
+    assert {"code-memory", "headroom"}.isdisjoint(items)
+    assert all(
+        items[item_id].mount is None and items[item_id].mode == "vendor"
+        for item_id in ("caveman", "i-have-adhd", "graphify")
+    )
     assert "mcp" not in manifest.components
 
 
@@ -482,8 +495,8 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
     manifest = load_default_manifest()
     skills = {item.id: item for item in manifest.components["skills"]}
 
-    assert len(skills) == 7
-    assert {"caveman", "i-have-adhd"}.isdisjoint(skills)
+    assert len(skills) == 10
+    assert {"caveman", "i-have-adhd", "graphify"}.issubset(skills)
     assert "project-orientation" not in skills
     assert {"tdd", "diagnosing-bugs", "code-review", "setup-all"}.isdisjoint(skills)
     assert skills["mattpocock"].vendored_repo == "mattpocock/skills"
@@ -1016,7 +1029,7 @@ def test_default_catalog_excludes_mcp_and_token_optimize_and_loads_design_refere
     assert docs_items["design-linear"].paths[0].dest == "docs/design-linear.md"
     assert docs_items["design-xai"].title == "xAI"
     skills_items = {item.id: item for item in manifest.components["skills"]}
-    assert {"caveman", "i-have-adhd", "code-memory"}.isdisjoint(skills_items)
+    assert {"code-memory", "headroom"}.isdisjoint(skills_items)
     assert "react-doctor" in skills_items
     assert skills_items["react-doctor"].pin == "0.8.1"
     assert skills_items["react-doctor"].effect is not None
@@ -1544,3 +1557,53 @@ def test_default_manifest_loads_superpowers_declarations() -> None:
     }
     assert len(superpowers.steps) == 12
     assert len(superpowers.paths) == 12
+
+
+def test_install_requirement_is_parsed_for_an_enhancement() -> None:
+    data = json.loads(json.dumps(VALID))
+    _add_required_skill(data, item_id="mapper")
+    data["components"]["skills"]["items"][-1]["install_requirement"] = {
+        "package": "mapper-cli",
+        "version": "1.2.3",
+    }
+
+    manifest = parse_manifest(json.dumps(data))
+    item = next(i for i in manifest.components["skills"] if i.id == "mapper")
+
+    assert item.install_requirement == InstallRequirement(
+        package="mapper-cli", version="1.2.3"
+    )
+
+
+@pytest.mark.parametrize(
+    "requirement",
+    [
+        "mapper-cli==1.2.3",
+        {"package": "mapper-cli"},
+        {"package": "", "version": "1.2.3"},
+        {"package": "mapper-cli", "version": ">=1.2"},
+        {"package": "mapper-cli", "version": "latest"},
+        {"package": "mapper-cli", "version": "1.2.3", "extra": True},
+    ],
+)
+def test_install_requirement_must_be_an_exact_pin(requirement: object) -> None:
+    data = json.loads(json.dumps(VALID))
+    _add_required_skill(data, item_id="mapper")
+    data["components"]["skills"]["items"][-1]["install_requirement"] = requirement
+
+    with pytest.raises(ManifestError, match="install_requirement"):
+        parse_manifest(json.dumps(data))
+
+
+def test_default_manifest_pins_the_graphify_cli() -> None:
+    manifest = load_default_manifest()
+    items = {item.id: item for item in manifest.components["skills"]}
+
+    assert items["graphify"].install_requirement == InstallRequirement(
+        package="graphifyy", version="0.9.124"
+    )
+    assert all(
+        item.install_requirement is None
+        for item in items.values()
+        if item.id != "graphify"
+    )

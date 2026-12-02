@@ -636,9 +636,8 @@ def test_flow_selection_failures_are_mutually_distinguishable(
         "mattpocock",
         "tdd",
         "project-orientation",
-        "caveman",
-        "i-have-adhd",
         "code-memory",
+        "headroom",
         "bogus",
     ],
 )

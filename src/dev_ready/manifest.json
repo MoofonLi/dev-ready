@@ -795,6 +795,71 @@
           "dest": "src/dev_ready/templates/claude/skills/idea-refine/LICENSE"
         }
       ]
+    },
+    {
+      "repo": "JuliusBrussee/caveman",
+      "commit": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "license": "Apache-2.0",
+      "paths": [
+        {
+          "src": "skills/caveman",
+          "dest": "src/dev_ready/templates/claude/skills/caveman"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/caveman/LICENSE"
+        },
+        {
+          "src": "LICENSE-MIT",
+          "dest": "src/dev_ready/templates/claude/skills/caveman/LICENSE-MIT"
+        },
+        {
+          "src": "NOTICE",
+          "dest": "src/dev_ready/templates/claude/skills/caveman/NOTICE"
+        }
+      ]
+    },
+    {
+      "repo": "ayghri/i-have-adhd",
+      "commit": "08ef2113990e2578f5f3097763211f0d53dc0f87",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "skills/i-have-adhd",
+          "dest": "src/dev_ready/templates/claude/skills/i-have-adhd"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/i-have-adhd/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "Graphify-Labs/graphify",
+      "commit": "d249de367088771edfe9acbc9613583899cafc89",
+      "license": "Apache-2.0",
+      "paths": [
+        {
+          "src": "graphify/skill-agents.md",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/SKILL.md"
+        },
+        {
+          "src": "graphify/skills/agents/references",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/references"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/LICENSE"
+        },
+        {
+          "src": "LICENSE-MIT",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/LICENSE-MIT"
+        },
+        {
+          "src": "NOTICE",
+          "dest": "src/dev_ready/templates/claude/skills/graphify/NOTICE"
+        }
+      ]
     }
   ],
   "components": {
@@ -1228,6 +1293,49 @@
               "dest": ".agents/skills/frontend-design"
             }
           ]
+        },
+        {
+          "id": "caveman",
+          "description": "Reply skill that makes the agent answer briefly, keeping every technical fact; switched on with /caveman and off with \"normal mode\".",
+          "mode": "vendor",
+          "license": "Apache-2.0",
+          "vendored_repo": "JuliusBrussee/caveman",
+          "paths": [
+            {
+              "src": "claude/skills/caveman",
+              "dest": ".agents/skills/caveman"
+            }
+          ]
+        },
+        {
+          "id": "i-have-adhd",
+          "description": "Reply skill that makes answers structured and easy to skim, leading with the next action; switched on with /i-have-adhd and off with \"normal mode\".",
+          "mode": "vendor",
+          "license": "MIT",
+          "vendored_repo": "ayghri/i-have-adhd",
+          "paths": [
+            {
+              "src": "claude/skills/i-have-adhd",
+              "dest": ".agents/skills/i-have-adhd"
+            }
+          ]
+        },
+        {
+          "id": "graphify",
+          "description": "Local code-map skill: builds a knowledge graph of the project the agent can query to find things faster. Needs the graphifyy CLI at the pinned version.",
+          "mode": "vendor",
+          "license": "Apache-2.0",
+          "vendored_repo": "Graphify-Labs/graphify",
+          "paths": [
+            {
+              "src": "claude/skills/graphify",
+              "dest": ".agents/skills/graphify"
+            }
+          ],
+          "install_requirement": {
+            "package": "graphifyy",
+            "version": "0.9.124"
+          }
         }
       ]
     },

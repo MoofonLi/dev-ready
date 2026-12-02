@@ -59,6 +59,30 @@ Copies of these skills written into generated projects may be modified by dev-re
 - Source: https://github.com/anthropics/skills
 - Subset: `skills/webapp-testing` and `skills/frontend-design` vendored into `src/dev_ready/templates/claude/skills/`. Each skill carries its own Apache-2.0 `LICENSE.txt` inside its snapshot, which ships into every generated project that selects the skill.
 
+## JuliusBrussee/caveman
+
+- License: Apache-2.0
+- Pinned Commit: 41d4d9afb04a62a4ced3285326998b44895493b1
+- Source: https://github.com/JuliusBrussee/caveman
+- Subset: `skills/caveman` vendored into `src/dev_ready/templates/claude/skills/caveman`. Only the skill directory is vendored, not the repository's app, CLI, or runtime.
+- Notice paths: the upstream root `LICENSE` (Apache-2.0), `NOTICE`, and `LICENSE-MIT` (which the `NOTICE` cites for contributions made before the relicensing) are vendored into that directory and travel with the generated copy.
+
+## ayghri/i-have-adhd
+
+- License: MIT
+- Pinned Commit: 08ef2113990e2578f5f3097763211f0d53dc0f87
+- Source: https://github.com/ayghri/i-have-adhd
+- Subset: `skills/i-have-adhd` vendored into `src/dev_ready/templates/claude/skills/i-have-adhd`; the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
+
+## Graphify-Labs/graphify
+
+- License: Apache-2.0
+- Pinned Commit: d249de367088771edfe9acbc9613583899cafc89 (the `v0.9.124` release of the `graphifyy` PyPI package)
+- Source: https://github.com/Graphify-Labs/graphify
+- Subset: the generic Agent Skills bundle that `graphify agents install --project` writes, `graphify/skill-agents.md` vendored as `src/dev_ready/templates/claude/skills/graphify/SKILL.md` and `graphify/skills/agents/references/` vendored as `src/dev_ready/templates/claude/skills/graphify/references/`.
+- Notice paths: the upstream root `LICENSE` (Apache-2.0), `NOTICE`, and `LICENSE-MIT` (which the `NOTICE` cites for contributions made before the relicensing) are vendored into that directory and travel with the generated copy.
+- The skill drives the separate `graphifyy` program, which dev-ready does not ship. The Generation Skill installs `graphifyy==0.9.124` only with the user's consent.
+
 ## multica-ai/andrej-karpathy-skills
 
 - License: MIT, per README at 2c606141936f1eeef17fa3043a72095b4765b9c2

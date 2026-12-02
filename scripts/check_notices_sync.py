@@ -107,12 +107,22 @@ def check_notices_sync(
             for path_map, committed in committed_paths
             if committed.is_dir()
         ]
+        # A vendored license file covers its own directory and every vendored
+        # directory nested below it (e.g. a skill's `references/`).
+        notice_directories = [
+            committed.parent
+            for path_map, committed in committed_paths
+            if committed.is_file() and committed.name.lower().startswith("license")
+        ]
         if directory_paths:
             for path_map, committed in directory_paths:
                 has_notice = any(
                     file_path.is_file()
                     and file_path.name.lower().startswith("license")
                     for file_path in committed.rglob("*")
+                ) or any(
+                    committed.is_relative_to(directory)
+                    for directory in notice_directories
                 )
                 if not has_notice:
                     diffs.append(

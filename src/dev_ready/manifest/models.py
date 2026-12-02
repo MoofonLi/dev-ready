@@ -66,6 +66,18 @@ class VendoredPin:
 
 
 @dataclass(frozen=True)
+class InstallRequirement:
+    """An external program a selected item needs, pinned to an exact version.
+
+    dev-ready never installs it. The Generation Skill installs `package` at
+    `version` only with the user's consent (ADR-002, ADR-035).
+    """
+
+    package: str
+    version: str
+
+
+@dataclass(frozen=True)
 class DefaultSet:
     """Manifest-declared default selection produced when no selection flags are passed."""
 
@@ -93,6 +105,7 @@ class CatalogItem:
     chain: tuple[str | tuple[str, ...], ...] = ()
     role_bindings: tuple[tuple[str, tuple[str, ...]], ...] = ()
     convention: str | None = None
+    install_requirement: InstallRequirement | None = None
 
     @property
     def display_name(self) -> str:

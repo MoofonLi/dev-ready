@@ -42,6 +42,12 @@ KNOWN_NON_HANDOFFS: frozenset[str] = frozenset(
         # companions rather than as the next step.
         "context-engineering",
         "browser-testing-with-devtools",
+        # caveman: `/caveman-compress` is named only to exempt it from the
+        # style rules; caveman's `ultra`/`wenyan` aliases name unshipped skills
+        # too, and FR-16 forbids editing the vendored skill (FR-69).
+        "caveman-compress",
+        # i-have-adhd: `/login` is a URL route in an example reply.
+        "login",
         # superpowers meta-skills referenced for authoring and bootstrapping,
         # not as a step of the flow.
         "writing-skills",
