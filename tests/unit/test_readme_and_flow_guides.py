@@ -7,8 +7,24 @@ from pathlib import Path
 
 import pytest
 
+from dev_ready.intent import Answers, ProjectSelection
+from dev_ready.manifest import load_default_manifest
+from dev_ready.overlay import build_overlay_content
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GITHUB_BLOB_BASE = "https://github.com/MoofonLi/dev-ready/blob/main"
+FLOW_IDS: tuple[str, ...] = ("mattpocock", "superpowers", "addyosmani")
+EXPECTED_SITUATIONS: tuple[str, ...] = (
+    "Tiny change / single behaviour (requirements fully clear)",
+    "Feature that fits in one session",
+    "Feature that spans several sessions",
+    "Huge or very ambiguous goal",
+    "Bug or performance regression",
+    "First deployment",
+    "Every later deployment",
+    "Not sure which path to take",
+)
+_SLASH_SKILL_RE = re.compile(r"(?<![A-Za-z0-9_./:-])/([a-z0-9]+(?:-[a-z0-9]+)*)")
 
 LANGUAGES: tuple[tuple[str, str], ...] = (
     ("", "English"),
@@ -168,6 +184,136 @@ def test_root_readme_follows_v1_1_user_journey_contract() -> None:
         assert re.search(r"^\s*>\s+\S+", _strip_fenced_blocks(text), flags=re.MULTILINE), (
             f"README{suffix}.md Quick start must include a blockquote example prompt"
         )
+
+
+def _extract_markdown_table(text: str) -> str:
+    lines = [
+        line.strip()
+        for line in _strip_fenced_blocks(text).splitlines()
+        if line.strip().startswith("|")
+    ]
+    assert lines, "no markdown table found"
+    return "\n".join(lines)
+
+
+def _parse_situation_rows(table_text: str) -> list[tuple[str, str, str]]:
+    lines = table_text.splitlines()
+    assert len(lines) >= 3, "table must have header, separator, and rows"
+    headers = [cell.strip() for cell in lines[0].strip("|").split("|")]
+    assert headers == ["Situation", "Suggested skills", "Why"]
+    rows: list[tuple[str, str, str]] = []
+    for line in lines[2:]:
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        assert len(cells) == 3, f"expected 3 columns, got {len(cells)}: {line!r}"
+        rows.append((cells[0], cells[1], cells[2]))
+    return rows
+
+
+@pytest.mark.parametrize("flow_id", FLOW_IDS)
+def test_flow_guide_set_satisfies_four_language_structure(flow_id: str) -> None:
+    assert_translation_set_structure(
+        REPO_ROOT / "docs" / "flows" / flow_id,
+        rel_dir=f"docs/flows/{flow_id}",
+    )
+
+
+def test_english_flow_guides_share_eight_situations_and_name_only_shipped_skills(
+    tmp_path: Path,
+) -> None:
+    catalog = load_default_manifest().components
+    pending_v1_1_skills: dict[str, set[str]] = {
+        "mattpocock": {"deploy", "wayfinder", "research"},
+        "superpowers": {"deploy"},
+        "addyosmani": {"deploy"},
+    }
+    finishing_step: dict[str, str] = {
+        "superpowers": "/finishing-a-development-branch",
+        "addyosmani": "/shipping-and-launch",
+    }
+
+    for flow_id in FLOW_IDS:
+        guide_path = REPO_ROOT / "docs" / "flows" / flow_id / "README.md"
+        guide_text = guide_path.read_text(encoding="utf-8")
+        table_text = _extract_markdown_table(guide_text)
+        rows = _parse_situation_rows(table_text)
+
+        assert [row[0] for row in rows] == list(EXPECTED_SITUATIONS), flow_id
+
+        # Rows 6 and 7 use /deploy (and finishing step in model-driven flows)
+        for deploy_row_idx in (5, 6):
+            suggested = rows[deploy_row_idx][1]
+            assert "/deploy" in suggested, (flow_id, deploy_row_idx, suggested)
+            if flow_id in finishing_step:
+                assert finishing_step[flow_id] in suggested, (
+                    flow_id,
+                    deploy_row_idx,
+                    suggested,
+                )
+
+        # Row 8 tells user to ask their agent, referencing project README
+        row8_combined = f"{rows[7][1]} {rows[7][2]}".casefold()
+        assert "agent" in row8_combined and "readme" in row8_combined, (flow_id, rows[7])
+
+        selection = ProjectSelection.from_items(
+            catalog,
+            skills=frozenset({flow_id}),
+            docs_items=frozenset(),
+        )
+        overlay = build_overlay_content(
+            Answers("demo-app", tmp_path / flow_id, selection),
+            catalog,
+        )
+        generated_skills = {
+            Path(path).parent.name
+            for path in overlay
+            if path.startswith(".agents/skills/") and path.endswith("/SKILL.md")
+        }
+        allowed_skills = generated_skills | pending_v1_1_skills[flow_id]
+
+        body_without_switcher = guide_text.replace(
+            expected_switcher_line(f"docs/flows/{flow_id}", ""), "", 1
+        )
+        named_skills = set(_SLASH_SKILL_RE.findall(body_without_switcher))
+        assert named_skills, f"{flow_id} Flow Guide names no /skill-id entries"
+        unknown = sorted(named_skills - allowed_skills)
+        assert not unknown, (
+            f"{flow_id} Flow Guide names skills absent from project: {unknown}"
+        )
+
+
+@pytest.mark.parametrize("flow_id", FLOW_IDS)
+def test_generated_readme_flow_section_matches_english_flow_guide(
+    tmp_path: Path, flow_id: str
+) -> None:
+    catalog = load_default_manifest().components
+    selection = ProjectSelection.from_items(
+        catalog,
+        skills=frozenset({flow_id}),
+        docs_items=frozenset(),
+    )
+    overlay = build_overlay_content(
+        Answers("demo-app", tmp_path / flow_id, selection),
+        catalog,
+    )
+    generated_readme = overlay["README.md"].decode("utf-8")
+    guide_text = (
+        REPO_ROOT / "docs" / "flows" / flow_id / "README.md"
+    ).read_text(encoding="utf-8")
+
+    assert _extract_markdown_table(generated_readme) == _extract_markdown_table(
+        guide_text
+    )
+
+    # Single source check: body after switcher in docs/flows/<id>/README.md equals
+    # body after H2 heading in src/dev_ready/templates/flows/<id>/readme.md
+    switcher = expected_switcher_line(f"docs/flows/{flow_id}", "")
+    guide_body = guide_text.split(switcher, 1)[1].strip()
+    template_text = (
+        REPO_ROOT / "src" / "dev_ready" / "templates" / "flows" / flow_id / "readme.md"
+    ).read_text(encoding="utf-8")
+    template_body = template_text.split("\n\n", 1)[1].strip()
+    assert guide_body == template_body
+    assert template_body in generated_readme
 
 
 def test_structure_guard_catches_heading_code_and_link_drift(tmp_path: Path) -> None:

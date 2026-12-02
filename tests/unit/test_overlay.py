@@ -527,17 +527,17 @@ def test_selected_flow_folds_its_human_explainer_into_readme(
     assert "Matt Pocock Engineering Flow" in readme
     assert "Matt Pocock Engineering Flow" not in unselected_readme
     for step in (
-        "grill-with-docs",
-        "to-spec",
-        "to-tickets",
-        "implement",
-        "improve-codebase-architecture",
+        "/grill-with-docs",
+        "/to-spec",
+        "/to-tickets",
+        "/implement",
+        "/improve-codebase-architecture",
+        "/deploy",
     ):
-        assert f"`{step}`" in readme
+        assert step in readme
     assert "setup-project" not in readme
-    assert "does not need to finish in one session" in readme
-    assert "no behaviour a user can observe" in readme
-    assert "start at `grill-with-docs`" in readme.casefold()
+    assert "| Situation | Suggested skills | Why |" in readme
+    assert "Tiny change / single behaviour (requirements fully clear)" in readme
 
 
 def test_superpowers_flow_overlay_generation(tmp_path: Path) -> None:
@@ -550,9 +550,9 @@ def test_superpowers_flow_overlay_generation(tmp_path: Path) -> None:
 
     readme = content["README.md"].decode("utf-8")
     assert "Superpowers Engineering Flow" in readme
-    assert "subagent-driven-development" in readme
-    assert "executing-plans" in readme
-    assert "does not need to finish in one session" in readme
+    assert "/subagent-driven-development" in readme
+    assert "/executing-plans" in readme
+    assert "| Situation | Suggested skills | Why |" in readme
     assert "setup-project" not in readme
 
     agents_md = content["AGENTS.md"].decode("utf-8")
@@ -632,9 +632,9 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
 
     readme = content["README.md"].decode("utf-8")
     assert "Addy Osmani Engineering Flow" in readme
-    assert "does not need to finish in one session" in readme
-    assert "`/build`" in readme
-    assert "`code-reviewer`" in readme
+    assert "| Situation | Suggested skills | Why |" in readme
+    assert "/spec-driven-development" in readme
+    assert "/shipping-and-launch" in readme
     assert "setup-project" not in readme
 
 

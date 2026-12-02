@@ -1,20 +1,14 @@
 ## Matt Pocock Engineering Flow
 
-This project uses a Spec Loop assembled from Matt Pocock's engineering skills.
-It is a default path through a change, not a rule that every task must traverse
-from beginning to end. Every step is user-invoked; a step may use supporting
-tools internally without turning those tools into more steps.
+Assembled from Matt Pocock's engineering skills, this flow is user-invoked: you start each step yourself rather than letting the model advance automatically. Its main chain is `/grill-with-docs → /to-spec → /to-tickets → /implement → /improve-codebase-architecture`, supported by focused tools such as `/tdd`, `/code-review`, `/diagnosing-bugs`, `/wayfinder`, and `/research`.
 
-### Flow steps
-
-1. **`grill-with-docs`** — Interrogate a feature, plan, or design before committing to a solution, making trade-offs, domain terms, and durable decisions explicit.
-2. **`to-spec`** — Turn the settled conversation into the durable specification for the change before implementation is split into work.
-3. **`to-tickets`** — Cut the accepted spec into tracer-bullet tickets, each declaring its blockers and file footprint.
-4. **`implement`** — Build one frontier ticket with red-green TDD at the agreed public seams and run verification (`tdd`, `code-review`, and `diagnosing-bugs` support this step).
-5. **`improve-codebase-architecture`** — Deepen module boundaries, improve testability, or clarify the design after behaviour is green (`codebase-design` and `domain-modeling` support this work).
-
-### Checkpoints and where to start
-
-The flow does not need to finish in one session. An accepted spec and an approved ticket set are useful checkpoints; stopping there is not a failed run.
-
-Start at `implement` when the change adds no behaviour a user can observe — for example, a rename, formatting fix, dependency bump, or a test for behaviour that already works. For everything else, start at `grill-with-docs` to confirm the direction against the project's requirements and record any decision that must endure.
+| Situation | Suggested skills | Why |
+|---|---|---|
+| Tiny change / single behaviour (requirements fully clear) | `/tdd → /code-review` | Skip interrogation and spec writing when the behaviour is already settled; write the failing test first, pass it, and review the diff (or run `/implement` directly for a non-behavioural cleanup). |
+| Feature that fits in one session | `/grill-with-docs → /implement` | Stress-test edge cases, domain terms, and architectural trade-offs in conversation, then build test-first and run the two-axis review without ticket overhead. |
+| Feature that spans several sessions | `/grill-with-docs → /to-spec → /to-tickets → /implement` | Record a durable spec and tracer-bullet tickets so each session can run `/implement` on one ready ticket and stop cleanly at any checkpoint (follow with `/improve-codebase-architecture` when module boundaries need deepening). |
+| Huge or very ambiguous goal | `/wayfinder → /to-spec → /to-tickets → /implement` | Chart the problem space, delegate codebase exploration to `/research`, and resolve open architectural forks before locking a spec and tickets into the main chain. |
+| Bug or performance regression | `/diagnosing-bugs → /tdd → /code-review` | Isolate the root cause with concrete evidence before touching code, lock the fix behind a regression test, and review the change. |
+| First deployment | `/deploy` | User-invoked setup: verifies `gh` and your GitHub remote, configures production Secrets and Variables for your Deployment Route, runs pre-flight checks, polls the live health check, and tags the release by date. |
+| Every later deployment | `/deploy` | Re-runs tests, lint, CI, and migration checks, ships the build, verifies the production health endpoint, and tags `vYYYY.MM.DD` (or shares rollback steps on failure). |
+| Not sure which path to take | Ask your agent | Describe what you want to do and ask your agent which skill to start with; it reads this table in your project's `README.md`. |
