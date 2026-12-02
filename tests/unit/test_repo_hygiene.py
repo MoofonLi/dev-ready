@@ -82,6 +82,14 @@ def test_docs_layout_and_roadmap_budget() -> None:
         assert not (docs_dir / retired).exists(), f"retired path still exists: {retired}"
 
 
+def test_pyproject_readme_is_readme_md_and_pypi_copy_is_absent() -> None:
+    pyproject = tomllib.loads(
+        (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    assert pyproject["project"]["readme"] == "README.md"
+    assert not (REPO_ROOT / "README-pypi.md").exists()
+
+
 def test_ci_workflow_keeps_exactly_three_jobs() -> None:
     ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(
         encoding="utf-8"

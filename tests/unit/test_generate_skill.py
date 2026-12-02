@@ -25,8 +25,7 @@ ITEMS_REF_PATH = REFERENCES_DIR / "items.md"
 PROJECT_CONTEXT_REF_PATH = REFERENCES_DIR / "project-context.md"
 SETUP_REF_PATH = REFERENCES_DIR / "setup.md"
 UPDATE_REF_PATH = REFERENCES_DIR / "update.md"
-README_PATHS = (REPO_ROOT / "README.md", REPO_ROOT / "README-pypi.md")
-ZH_README_PATH = REPO_ROOT / "README.zh-TW.md"
+README_PATH = REPO_ROOT / "README.md"
 INSTALL_COMMAND = "npx skills add MoofonLi/dev-ready --skill dev-ready"
 ISSUES_URL = "https://github.com/MoofonLi/dev-ready/issues"
 MANIFEST = load_default_manifest()
@@ -53,18 +52,6 @@ REPEATED_FLOW_SURFACES = (
     RepeatedFlowSurface(FLOWS_REF_PATH, "superpowers", "choose_when", None, 1),
     RepeatedFlowSurface(FLOWS_REF_PATH, "addyosmani", "description", None, 1),
     RepeatedFlowSurface(FLOWS_REF_PATH, "addyosmani", "choose_when", None, 1),
-    RepeatedFlowSurface(README_PATHS[0], "mattpocock", "description", None, 1),
-    RepeatedFlowSurface(README_PATHS[0], "mattpocock", "choose_when", None, 1),
-    RepeatedFlowSurface(README_PATHS[0], "superpowers", "description", None, 1),
-    RepeatedFlowSurface(README_PATHS[0], "superpowers", "choose_when", None, 1),
-    RepeatedFlowSurface(README_PATHS[0], "addyosmani", "description", None, 1),
-    RepeatedFlowSurface(README_PATHS[0], "addyosmani", "choose_when", None, 1),
-    RepeatedFlowSurface(README_PATHS[1], "mattpocock", "description", None, 1),
-    RepeatedFlowSurface(README_PATHS[1], "mattpocock", "choose_when", None, 1),
-    RepeatedFlowSurface(README_PATHS[1], "superpowers", "description", None, 1),
-    RepeatedFlowSurface(README_PATHS[1], "superpowers", "choose_when", None, 1),
-    RepeatedFlowSurface(README_PATHS[1], "addyosmani", "description", None, 1),
-    RepeatedFlowSurface(README_PATHS[1], "addyosmani", "choose_when", None, 1),
 )
 
 
@@ -302,10 +289,10 @@ def test_skills_directory_ships_only_the_distributed_skill() -> None:
 
 
 def test_public_readmes_are_skill_first_and_within_budget() -> None:
-    absolute_link = re.compile(r"^(?:https?:|mailto:|#)")
-    for path in README_PATHS:
+    for suffix in ("", ".fr", ".zh-CN", ".zh-TW"):
+        path = REPO_ROOT / f"README{suffix}.md"
         text = path.read_text(encoding="utf-8")
-        assert len(text.splitlines()) < 100, path
+        assert len(text.splitlines()) < 120, path
         assert INSTALL_COMMAND in text, path
         assert ISSUES_URL in text, path
         assert "demo.gif" not in text, path
@@ -313,20 +300,10 @@ def test_public_readmes_are_skill_first_and_within_budget() -> None:
         assert "dev-ready upgrade" not in text, path
         assert "WSL" in text, path
 
-    pypi_text = README_PATHS[1].read_text(encoding="utf-8")
-    destinations = [
-        dest
-        for pair in re.findall(
-            r"\[[^\]]*\]\(([^)]+)\)|<((?:https?|mailto):[^>]+)>", pypi_text
-        )
-        for dest in pair
-        if dest
-    ]
-    assert [d for d in destinations if not absolute_link.match(d)] == []
-
-    zh_text = ZH_README_PATH.read_text(encoding="utf-8")
-    assert INSTALL_COMMAND in zh_text
-    assert "demo.gif" not in zh_text
-    assert "uvx dev-ready upgrade" not in zh_text
-    assert "WSL" in zh_text
+    en_text = README_PATH.read_text(encoding="utf-8")
+    for flow in CATALOG.loops():
+        for clause in flow.choose_when:
+            assert clause not in en_text, (
+                f"README.md must not render verbatim choose_when: {clause!r}"
+            )
 

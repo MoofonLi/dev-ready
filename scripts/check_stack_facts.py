@@ -285,13 +285,6 @@ REPOSITORY_CLAIM_FACTS = (
         _STACK_SOURCES,
         claim_root="repository",
     ),
-    ClaimFact(
-        "PyPI README stack sentence",
-        "README-pypi.md",
-        (_STACK_SENTENCE,),
-        _STACK_SOURCES,
-        claim_root="repository",
-    ),
 )
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
