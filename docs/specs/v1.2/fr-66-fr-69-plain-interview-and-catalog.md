@@ -1,6 +1,6 @@
 # FR-66 – FR-69 — v1.2: a plain-language interview, a reachable Project Folder, flow teaching, and a fuller catalog
 
-Status: **Draft**, awaiting Moofon's acceptance.
+Status: **Accepted** by Moofon (2026-12-02) after the `grill-with-docs` session that produced ADR-035.
 
 Version: v1.2.0 · Branch: `v1.2` · Review base: the commit that adds this file.
 
