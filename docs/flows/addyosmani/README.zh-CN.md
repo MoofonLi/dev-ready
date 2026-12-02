@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md) | **简体中文** | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md)
 
-由 Addy Osmani 编写的这套流程采用模型触发模式：智能体会在工作过程中自动选择并串联各项技能，而 `/deploy` 始终只能由用户手动触发。其主链为 `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`，并配有访谈澄清、调试恢复、安全加固、性能优化与可观测性等专项技能。
+本流程由 Addy Osmani 编写。智能体根据一份书面规格说明推动每一步；只有 `/deploy` 永远等你亲自启动。它适合要正式上线、给真实用户使用的应用，因为安全、速度与监控检查都内建在步骤里。它的工作在一份上线检查清单处结束。开始时，描述你想做什么，智能体会先写一份简短的规格说明并请你确认。主要步骤是 `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`。
 
 | 场景 | 建议技能 | 原因 |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md) | **Français** | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md) | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md)
 
-Créé par Addy Osmani, ce flux est invoqué par le modèle : l'agent sélectionne et enchaîne les compétences automatiquement au fil du travail, tandis que `/deploy` reste strictement invoqué par l'utilisateur. Sa chaîne principale est `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`, soutenue par des compétences spécialisées pour l'entretien, le débogage, la sécurité, la performance et l'observabilité.
+Créé par Addy Osmani. L'agent pilote chaque étape à partir d'une spécification écrite ; seul `/deploy` attend toujours votre feu vert. Il convient aux applications qui seront mises en ligne pour de vrais utilisateurs, car des contrôles de sécurité, de rapidité et de surveillance sont intégrés aux étapes. Son travail s'arrête à une liste de contrôle de lancement. Pour commencer, décrivez ce que vous voulez : l'agent rédige d'abord une courte spécification et vous demande de la confirmer. Les étapes principales sont `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`.
 
 | Situation | Compétences suggérées | Pourquoi |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 **English** | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md) | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md)
 
-Authored by Addy Osmani, this flow is model-invoked: the agent selects and chains skills automatically as you work, while `/deploy` remains strictly user-invoked. Its main chain is `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`, backed by specialist skills for interviewing, debugging, security, performance, and observability.
+Built by Addy Osmani. The agent drives each step from a written spec; only `/deploy` always waits for you. It suits apps that will go live for real users, because security, speed, and monitoring checks are built into the steps. Its work ends at a launch checklist. To start, describe what you want, and the agent writes a short spec first and asks you to confirm it. The main steps are `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`.
 
 | Situation | Suggested skills | Why |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md) | **繁體中文**
 
-由 Addy Osmani 撰寫的這套流程採用模型驅動模式：代理會在開發過程中自動挑選並串接技能，而 `/deploy` 始終必須由使用者親自啟動。其主鏈為 `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`，並配有訪談釐清、除錯復原、安全強化、效能最佳化與可觀測性等專門技能。
+本流程由 Addy Osmani 撰寫。代理根據一份書面規格書推動每一步；只有 `/deploy` 永遠等你親自啟動。它適合要正式上線、給真實使用者使用的應用，因為安全、速度與監控檢查都內建在步驟裡。它的工作在一份上線檢查清單處結束。開始時，描述你想做什麼，代理會先寫一份簡短的規格書並請你確認。主要步驟是 `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`。
 
 | 情境 | 建議技能 | 原因 |
 |---|---|---|
