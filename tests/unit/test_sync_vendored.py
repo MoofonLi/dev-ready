@@ -258,6 +258,8 @@ def test_spec_loop_snapshot_declares_every_support_path() -> None:
         "src/dev_ready/templates/claude/skills/improve-codebase-architecture",
         "src/dev_ready/templates/claude/skills/codebase-design",
         "src/dev_ready/templates/claude/skills/setup-matt-pocock-skills",
+        "src/dev_ready/templates/claude/skills/wayfinder",
+        "src/dev_ready/templates/claude/skills/research",
     }
     assert notice_paths == {f"{directory}/LICENSE" for directory in skill_directories}
 

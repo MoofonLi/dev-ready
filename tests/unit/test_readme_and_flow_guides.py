@@ -222,7 +222,7 @@ def test_english_flow_guides_share_eight_situations_and_name_only_shipped_skills
 ) -> None:
     catalog = load_default_manifest().components
     pending_v1_1_skills: dict[str, set[str]] = {
-        "mattpocock": {"deploy", "wayfinder", "research"},
+        "mattpocock": {"deploy"},
         "superpowers": {"deploy"},
         "addyosmani": {"deploy"},
     }

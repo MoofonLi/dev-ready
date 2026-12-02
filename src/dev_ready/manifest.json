@@ -97,6 +97,14 @@
           "dest": "src/dev_ready/templates/claude/skills/setup-matt-pocock-skills"
         },
         {
+          "src": "skills/engineering/wayfinder",
+          "dest": "src/dev_ready/templates/claude/skills/wayfinder"
+        },
+        {
+          "src": "skills/engineering/research",
+          "dest": "src/dev_ready/templates/claude/skills/research"
+        },
+        {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/tdd/LICENSE"
         },
@@ -143,6 +151,14 @@
         {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/setup-matt-pocock-skills/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/wayfinder/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/research/LICENSE"
         }
       ]
     },
@@ -826,7 +842,9 @@
             "code-review",
             "improve-codebase-architecture",
             "codebase-design",
-            "setup-matt-pocock-skills"
+            "setup-matt-pocock-skills",
+            "wayfinder",
+            "research"
           ],
           "paths": [
             {
@@ -876,6 +894,14 @@
             {
               "src": "claude/skills/setup-matt-pocock-skills",
               "dest": ".agents/skills/setup-matt-pocock-skills"
+            },
+            {
+              "src": "claude/skills/wayfinder",
+              "dest": ".agents/skills/wayfinder"
+            },
+            {
+              "src": "claude/skills/research",
+              "dest": ".agents/skills/research"
             },
             {
               "src": "claude/mattpocock",

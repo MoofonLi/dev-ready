@@ -1347,6 +1347,8 @@ def test_lean_selection_carries_the_notice_in_every_engineering_flow_skill(
         "improve-codebase-architecture",
         "codebase-design",
         "setup-matt-pocock-skills",
+        "wayfinder",
+        "research",
     )
 
     for skill in flow_skills:
@@ -1356,6 +1358,27 @@ def test_lean_selection_carries_the_notice_in_every_engineering_flow_skill(
             .joinpath("templates", "claude", "skills", skill, "LICENSE")
             .read_bytes()
         )
+
+
+def test_wayfinder_and_research_ship_only_with_mattpocock_and_not_ask_matt(
+    tmp_path: Path,
+) -> None:
+    for flow_id in ("mattpocock", "superpowers", "addyosmani"):
+        selection = ProjectSelection.from_items(
+            CATALOG,
+            skills=frozenset({flow_id}),
+            docs_items=frozenset(),
+        )
+        content = build_overlay_content(
+            Answers("my-app", tmp_path / flow_id, selection), CATALOG
+        )
+        if flow_id == "mattpocock":
+            assert ".agents/skills/wayfinder/SKILL.md" in content
+            assert ".agents/skills/research/SKILL.md" in content
+        else:
+            assert ".agents/skills/wayfinder/SKILL.md" not in content
+            assert ".agents/skills/research/SKILL.md" not in content
+        assert ".agents/skills/ask-matt/SKILL.md" not in content
 
 
 @pytest.mark.parametrize("skill", ["security-audit"])
