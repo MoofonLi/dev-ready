@@ -21,7 +21,7 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 ## What v1.2 adds
 
 - **A plain-language interview (ADR-035)**: the Generation Skill asks which language to use before anything else and keeps every message in it, asks one plain question at a time with a recommended answer, and keeps skill ids and flags out of the conversation until the final command.
-- **The Project Folder is honoured (FR-67)**: the project lands in the folder the user named, in any script, with a derived ASCII Project Name; the skill checks it can write there first and stops with access guidance instead of generating elsewhere.
+- **The Project Folder is honoured (FR-67)**: the project lands in the folder the user named, with a derived ASCII Project Name; the skill recommends an ASCII folder name because Docker cannot build from other scripts, and warns before honouring one; the skill checks it can write there first and stops with access guidance instead of generating elsewhere.
 - **Plain flow choice and flow teaching (FR-68)**: each flow is compared by who decides the next step, what it suits, and where its work ends; after generation the skill explains how to start and links the Flow Guide in the user's language.
 - **A fuller catalog (FR-69)**: `prototype` ships with `mattpocock` and `idea-refine` with `addyosmani`, so their skills' hand-offs resolve; `--with` regains `caveman` and `i-have-adhd` and adds `graphify`, a local code map installed at a pinned version only with consent.
 

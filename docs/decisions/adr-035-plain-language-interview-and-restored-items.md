@@ -37,3 +37,7 @@ Moofon tested v1.1.0 as a non-engineer. Six things went wrong:
 - The skill's interview, `references/flows.md`, the manifest's flow descriptions, and the Flow Guide introductions in four languages change together, and so do their structure tests.
 - `caveman` and `graphify` are now Apache-2.0, not MIT. Vendoring them must carry their `NOTICE` files into `THIRD_PARTY_NOTICES.md`.
 - Moofon decided that default telemetry in a third-party tool is not an admission criterion. The "no outbound telemetry by default" standard proposed during the 2026-08-12 `headroom` measurement is not adopted.
+
+## Amendment (2026-12-02, CEO Moofon)
+
+The v1.2 end-to-end check found that Docker Compose (v5.4.0, buildx v0.36.1) cannot build a project whose absolute path contains non-ASCII characters: BuildKit rejects the session key derived from the path. The same project builds and boots from an ASCII path. Moofon decided that the Generation Skill **recommends an ASCII Project Folder name** and says why in one sentence. A user who still wants a name in another script gets it, with one warning before generation that the app will not start from that path until it is moved to or opened through an ASCII path. The CLI still accepts any `--dir`.

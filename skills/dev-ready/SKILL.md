@@ -34,7 +34,7 @@ Ask these in order, skipping any the user already answered:
 
 1. **Conversation Language** — asked first, as above.
 2. **What and for whom** — one question: what are you building, and who is it for?
-3. **Project Folder** — where the project should live and what its folder is called. Recommended: a new folder on the Desktop with the name the user gave. Follow the Project Folder rules below.
+3. **Project Folder** — where the project should live and what its folder is called. Recommended: a new folder on the Desktop named in English letters, digits, and hyphens, because the app cannot start from a folder path in other characters. Follow the Project Folder rules below.
 4. **Sensitive data** — will the app handle logins, payments, or personal data? If so, recommend adding a security check.
 5. **How much to steer** — compare the three flows as `references/flows.md` describes, in the user's words. Recommended: the Matt Pocock flow when the user is unsure.
 6. **Look and design language** — should the app have a distinctive, polished look, and should it follow a named product's look? Offer a product look only when the user names a product listed in `references/items.md`; never guess a near-miss. Recommended: a polished look.
@@ -45,7 +45,8 @@ Ask these in order, skipping any the user already answered:
 
 ## Project Folder
 
-- The Project Folder keeps the name the user gave it, in any script. Pass it to `--dir` as an absolute path whose last segment is that name, for example `/Users/<user>/Desktop/測試devReady`.
+- Recommend a folder name in ASCII letters, digits, and hyphens, and say why in one sentence: Docker cannot build the app when any part of the absolute path contains other characters, such as Chinese. If the user still wants a name in another script, or the path already contains one, honour it, but warn once before generating that the app will not start from that path until it is moved to or opened through an ASCII path.
+- Pass the Project Folder to `--dir` as an absolute path whose last segment is the name the user chose, for example `/Users/<user>/Desktop/billing-portal`.
 - Derive the Project Name from the user's name for the project. It must match `[A-Za-z0-9][A-Za-z0-9_-]*`: transliterate or translate it, lowercase it, and use hyphens. Always pass it explicitly as `PROJECT_NAME`. Mention it in one sentence without asking; the user may override it.
 - Before the step 4 proposal, check with your own tools in this session that the folder's parent directory exists, that you can write to it, and that the folder is absent, empty, or an Occupied Target without collisions.
 - If the location cannot be reached or written, stop. Name the likely cause, for example a desktop or cloud session working in a sandboxed folder. Explain how to grant access, for example by choosing that folder as the session's working folder, and wait. Never generate elsewhere, and never move or copy a generated project afterwards.
@@ -61,7 +62,7 @@ Follow these 10 steps in order:
 5. **Run the pinned CLI command.** Execute the approved command once:
 
 ```bash
-uvx dev-ready==1.1.0 init test-dev-ready --dir "/Users/<user>/Desktop/測試devReady"
+uvx dev-ready==1.1.0 init test-dev-ready --dir /Users/<user>/Desktop/test-dev-ready
 ```
 
 ```bash

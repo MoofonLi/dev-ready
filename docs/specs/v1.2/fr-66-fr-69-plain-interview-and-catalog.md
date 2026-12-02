@@ -88,6 +88,7 @@ Moofon, a non-engineer, tested v1.1.0 end to end in Claude Desktop. The intervie
    - the Project Folder is absent, empty, or an Occupied Target without collisions (ADR-031)
 4. If the location cannot be reached or written, the skill stops. It names the likely cause, for example a desktop or cloud session working in a sandboxed folder. It explains how to grant access, for example by choosing that folder as the session's working folder, and waits. It never generates elsewhere, and it never moves or copies a generated project afterwards.
 5. The CLI does not change. It already accepts a non-ASCII `--dir` with an explicit ASCII `PROJECT_NAME`. Add a CLI-level test proving this.
+6. **Amendment (ADR-035, 2026-12-02):** Docker cannot build from a non-ASCII path. The skill recommends an ASCII folder name and says why in one sentence. When the user keeps a name in another script, or the path already contains one, it honours it and warns once before generating that the app will not start from that path until it is moved to or opened through an ASCII path.
 
 ### FR-68 — Plain Flow Selection Criteria and flow teaching (ADR-035)
 
@@ -212,5 +213,5 @@ A hard bug means stop and report. Do not grind, and do not relax a guard to get 
 - [ ] `caveman`, `i-have-adhd`, and `graphify` are pinned, byte-identical, and attributed, with Apache-2.0 `NOTICE` handled.
 - [ ] The interview describes `caveman` and `i-have-adhd` and asks whether to install each one, without making the user choose between them. When they are installed, the hand-off explains how to switch them on and off.
 - [ ] The graphify install is consent-gated and pinned to the manifest version.
-- [ ] Generate one real project with `--with caveman,i-have-adhd,graphify` into a non-ASCII folder and run the Docker verification.
+- [ ] Generate one real project with `--with caveman,i-have-adhd,graphify` into a non-ASCII folder (generation succeeds), and run the Docker verification from an ASCII path (FR-67.6).
 - [ ] Run the skill once in a fresh agent session and read the conversation as a non-engineer would.

@@ -482,6 +482,17 @@ def test_project_folder_rules_are_present() -> None:
     assert "Project Folder" in _procedure_step(4)
 
 
+def test_project_folder_recommends_ascii_because_docker_cannot_build_elsewhere() -> None:
+    folder = " ".join(_section(_skill_text(), "Project Folder", 2).split())
+    assert "Recommend a folder name in ASCII" in folder
+    assert "Docker cannot build" in folder
+    assert "any part of the absolute path" in folder
+    assert "warn" in folder and "before generating" in folder
+    must_asks = " ".join(_section(_skill_text(), "Must-Asks", 2).split())
+    project_folder_ask = must_asks.split("**Project Folder**", 1)[1].split("**Sensitive data**", 1)[0]
+    assert "English letters" in project_folder_ask
+
+
 def test_hand_off_teaches_the_flow_and_the_reply_skills() -> None:
     step = _procedure_step(10)
     assert "How to start" in step
