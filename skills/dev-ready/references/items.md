@@ -91,5 +91,5 @@ Each line gives the plain, consequence-first sentence to use in the interview, t
 
 ### CLI flags and exit codes
 
-- `uvx dev-ready==1.1.0 init [PROJECT_NAME] [--dir PATH] [--flow ID] [--with IDS]`
+- `uvx dev-ready==1.2.0 init [PROJECT_NAME] [--dir PATH] [--flow ID] [--with IDS]`
 - Exit codes: `0` success, `1` unexpected error, `2` invalid arguments, `3` upstream tarball fetch failed, `4` destination collision, `5` verification failed.

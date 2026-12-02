@@ -2,9 +2,7 @@
 
 All notable changes to dev-ready are documented here.
 
-## [Unreleased]
-
-Planned as 1.2.0; the `release` skill dates this entry.
+## [1.2.0] — 2026-12-02
 
 ### Changed
 
