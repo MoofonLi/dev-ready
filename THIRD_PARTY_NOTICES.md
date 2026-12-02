@@ -14,8 +14,8 @@ dev-ready does not ship a copy of this template inside the wheel. At generation 
 - License: MIT
 - Pinned Commit: ed37663cc5fbef691ddfecd080dff42f7e7e350d
 - Source: https://github.com/mattpocock/skills
-- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, and `skills/engineering/research` vendored into `src/dev_ready/templates/claude/skills/`.
-- Notice paths: the upstream `LICENSE` is vendored into each of those fourteen skill directories and travels with each generated copy.
+- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, `skills/engineering/research`, and `skills/engineering/prototype` vendored into `src/dev_ready/templates/claude/skills/`.
+- Notice paths: the upstream `LICENSE` is vendored into each of those fifteen skill directories and travels with each generated copy.
 
 Copies of these skills written into generated projects may be modified by dev-ready and are distributed as derived works under the same MIT license. The vendored source snapshots in this repository remain byte-checked against the pinned commit.
 
@@ -34,8 +34,8 @@ Copies of these skills written into generated projects may be modified by dev-re
 - License: MIT
 - Pinned Commit: d2c37ef6225dd8726cdd369a8030307f48592d26
 - Source: https://github.com/addyosmani/agent-skills
-- Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
-- Notice paths: the upstream `LICENSE` is vendored into each of those twenty skill directories and travels with each generated copy.
+- Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/idea-refine`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
+- Notice paths: the upstream `LICENSE` is vendored into each of those twenty-one skill directories and travels with each generated copy. `skills/idea-refine/scripts/idea-refine.sh` keeps its executable mode.
 
 ## cloudflare/security-audit-skill
 

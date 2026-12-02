@@ -502,6 +502,7 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
         ".agents/skills/setup-matt-pocock-skills",
         ".agents/skills/wayfinder",
         ".agents/skills/research",
+        ".agents/skills/prototype",
         "docs/agents",
     }
 
@@ -518,6 +519,7 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
         "skills/engineering/codebase-design",
         "skills/engineering/wayfinder",
         "skills/engineering/research",
+        "skills/engineering/prototype",
     }
 
 

@@ -126,6 +126,7 @@ def test_mattpocock_notice_names_the_complete_spec_loop_subset() -> None:
         "codebase-design",
         "wayfinder",
         "research",
+        "prototype",
     ):
         assert skill_name in notices
 
@@ -174,7 +175,7 @@ def test_phase_five_notices_name_both_new_upstreams_and_their_subsets() -> None:
     assert "using-agent-skills" not in notices
     assert "context-engineering" not in notices
     assert "browser-testing-with-devtools" not in notices
-    assert "idea-refine" not in notices
+    assert "`skills/idea-refine`" in notices
     assert "constraint-driven-development" not in notices
     assert "## JuliusBrussee/caveman" not in notices
     assert "## ayghri/i-have-adhd" not in notices

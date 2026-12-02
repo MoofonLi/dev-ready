@@ -105,6 +105,10 @@
           "dest": "src/dev_ready/templates/claude/skills/research"
         },
         {
+          "src": "skills/engineering/prototype",
+          "dest": "src/dev_ready/templates/claude/skills/prototype"
+        },
+        {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/tdd/LICENSE"
         },
@@ -159,6 +163,10 @@
         {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/research/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/prototype/LICENSE"
         }
       ]
     },
@@ -614,6 +622,9 @@
       "repo": "addyosmani/agent-skills",
       "commit": "d2c37ef6225dd8726cdd369a8030307f48592d26",
       "license": "MIT",
+      "executable": [
+        "skills/idea-refine/scripts/idea-refine.sh"
+      ],
       "paths": [
         {
           "src": "skills/api-and-interface-design",
@@ -696,6 +707,10 @@
           "dest": "src/dev_ready/templates/claude/skills/addyosmani-test-driven-development"
         },
         {
+          "src": "skills/idea-refine",
+          "dest": "src/dev_ready/templates/claude/skills/idea-refine"
+        },
+        {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/api-and-interface-design/LICENSE"
         },
@@ -774,6 +789,10 @@
         {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/addyosmani-test-driven-development/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/idea-refine/LICENSE"
         }
       ]
     }
@@ -844,7 +863,8 @@
             "codebase-design",
             "setup-matt-pocock-skills",
             "wayfinder",
-            "research"
+            "research",
+            "prototype"
           ],
           "paths": [
             {
@@ -902,6 +922,10 @@
             {
               "src": "claude/skills/research",
               "dest": ".agents/skills/research"
+            },
+            {
+              "src": "claude/skills/prototype",
+              "dest": ".agents/skills/prototype"
             },
             {
               "src": "claude/mattpocock",
@@ -1066,7 +1090,8 @@
             "shipping-and-launch",
             "source-driven-development",
             "spec-driven-development",
-            "test-driven-development"
+            "test-driven-development",
+            "idea-refine"
           ],
           "paths": [
             {
@@ -1144,6 +1169,10 @@
             {
               "src": "claude/skills/spec-driven-development",
               "dest": ".agents/skills/spec-driven-development"
+            },
+            {
+              "src": "claude/skills/idea-refine",
+              "dest": ".agents/skills/idea-refine"
             },
             {
               "src": "claude/skills/addyosmani-test-driven-development",

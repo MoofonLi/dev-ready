@@ -599,6 +599,7 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
         "frontend-ui-engineering",
         "git-workflow-and-versioning",
         "incremental-implementation",
+        "idea-refine",
         "interview-me",
         "observability-and-instrumentation",
         "performance-optimization",
@@ -1380,6 +1381,27 @@ def test_wayfinder_and_research_ship_only_with_mattpocock_and_not_ask_matt(
             assert ".agents/skills/wayfinder/SKILL.md" not in content
             assert ".agents/skills/research/SKILL.md" not in content
         assert ".agents/skills/ask-matt/SKILL.md" not in content
+
+
+@pytest.mark.parametrize(
+    ("skill", "owner"), [("prototype", "mattpocock"), ("idea-refine", "addyosmani")]
+)
+def test_flow_gap_fill_skills_ship_only_with_their_flow(
+    tmp_path: Path, skill: str, owner: str
+) -> None:
+    for flow_id in ("mattpocock", "superpowers", "addyosmani"):
+        selection = ProjectSelection.from_items(
+            CATALOG,
+            skills=frozenset({flow_id}),
+            docs_items=frozenset(),
+        )
+        content = build_overlay_content(
+            Answers("my-app", tmp_path / flow_id, selection), CATALOG
+        )
+        shipped = f".agents/skills/{skill}/SKILL.md" in content
+        assert shipped == (flow_id == owner), (skill, flow_id)
+        if shipped:
+            assert f".agents/skills/{skill}/LICENSE" in content
 
 
 @pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
