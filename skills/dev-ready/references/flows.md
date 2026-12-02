@@ -4,7 +4,7 @@ Every generated project includes one Engineering Flow (`mattpocock` by default).
 
 How to use this file:
 
-- **Comparison** is what the user hears when choosing. Convey it in the Conversation Language, in your own words. Refer to each flow by its title. Never say a skill id, flag, or the field names behind it.
+- **Comparison** is what the user hears when choosing. Convey it in the Conversation Language, in your own words. Refer to each flow by its title, and explain any technical word you keep (such as a branch or a spec) in everyday words. Never say a skill id, flag, or the field names behind it.
 - **How to start** is what the user hears at hand-off (procedure step 10), for the chosen flow only.
 - **Reference** is for you. Do not read it aloud.
 
@@ -14,23 +14,17 @@ For each flow: who decides the next step, what it suits best, and where its work
 
 ### Matt Pocock's skills (`mattpocock`, default)
 
-A user-driven Engineering Flow whose steps stay in one working session.
-
 - You start every step yourself, and nothing moves on until you say so.
 - Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build it in one conversation.
 - Ends when the code is built, tested, and reviewed.
 
 ### Superpowers (`superpowers`)
 
-A model-driven Engineering Flow whose implementation can fan out across fresh subagents.
-
 - Once the plan is agreed, the agent moves through the steps on its own.
 - Best for larger, multi-part work, which it splits across fresh helper sessions so the agent stays sharp.
 - Ends when the work is checked and finished on its own branch.
 
 ### Addy Osmani's Agent Skills (`addyosmani`)
-
-A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping.
 
 - The agent drives each step from a written spec.
 - Best when the app will go live for real users, because security, speed, and monitoring checks are built into the steps.
@@ -73,6 +67,6 @@ Describe what you want to build or change in plain words, and the agent writes a
 
 Skill ids and Flow Chains, for your own use. Do not read this section aloud.
 
-- `mattpocock` (user-invoked): `grill-with-docs` → `to-spec` → `to-tickets` → `implement` → `improve-codebase-architecture`. Also ships `grilling`, `domain-modeling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `setup-matt-pocock-skills`, `wayfinder`, `research`, and `prototype`.
-- `superpowers` (model-invoked): `brainstorming` → `using-git-worktrees` → `writing-plans` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`.
-- `addyosmani` (model-invoked): `spec-driven-development` → `planning-and-task-breakdown` → `incremental-implementation` → `test-driven-development` → `code-review-and-quality` → `shipping-and-launch`. Also ships `interview-me`, `idea-refine`, and specialist skills for security, performance, and observability.
+- `mattpocock` (user-invoked) — A user-driven Engineering Flow whose steps stay in one working session. Chain: `grill-with-docs` → `to-spec` → `to-tickets` → `implement` → `improve-codebase-architecture`. Also ships `grilling`, `domain-modeling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `setup-matt-pocock-skills`, `wayfinder`, `research`, and `prototype`.
+- `superpowers` (model-invoked) — A model-driven Engineering Flow whose implementation can fan out across fresh subagents. Chain: `brainstorming` → `using-git-worktrees` → `writing-plans` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`.
+- `addyosmani` (model-invoked) — A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping. Chain: `spec-driven-development` → `planning-and-task-breakdown` → `incremental-implementation` → `test-driven-development` → `code-review-and-quality` → `shipping-and-launch`. Also ships `interview-me`, `idea-refine`, and specialist skills for security, performance, and observability.

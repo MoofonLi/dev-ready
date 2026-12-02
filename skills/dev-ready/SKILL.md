@@ -7,7 +7,7 @@ description: Interview a developer, scaffold and set up a FastAPI + React + Post
 
 ## Conversation Language
 
-Before anything else, ask which language to talk in. Offer English, 繁體中文, 简体中文, Français, or another language the user names. Write every later message in that language, including explanations, errors, summaries, technical details, and the hand-off, until the user changes it. Generated files stay English.
+Before anything else, ask which language to talk in, writing the question in the language of the user's first message. Offer English, 繁體中文, 简体中文, Français, or another language the user names, and recommend the language of their first message. Write every later message in that language, including explanations, errors, summaries, technical details, and the hand-off, until the user changes it. Generated files stay English.
 
 Use this skill in two modes:
 
@@ -34,14 +34,14 @@ Ask these in order, skipping any the user already answered:
 
 1. **Conversation Language** — asked first, as above.
 2. **What and for whom** — one question: what are you building, and who is it for?
-3. **Project Folder** — where the project should live and what its folder is called. Recommended: a new folder on the Desktop named in English letters, digits, and hyphens, because the app cannot start from a folder path in other characters. Follow the Project Folder rules below.
+3. **Project Folder** — where the project should live and what its folder is called. Recommended: a new folder on the Desktop named in English letters, digits, and hyphens, because Docker, the tool that runs the app, cannot build it from a folder path with other characters. Follow the Project Folder rules below.
 4. **Sensitive data** — will the app handle logins, payments, or personal data? If so, recommend adding a security check.
 5. **How much to steer** — compare the three flows as `references/flows.md` describes, in the user's words. Recommended: the Matt Pocock flow when the user is unsure.
-6. **Look and design language** — should the app have a distinctive, polished look, and should it follow a named product's look? Offer a product look only when the user names a product listed in `references/items.md`; never guess a near-miss. Recommended: a polished look.
+6. **Look and design language** — one question: how should the app look — plain and standard, distinctive and polished, or like a product the user names? The last two can combine. Offer a product look only when the user names a product listed in `references/items.md`; never guess a near-miss. Recommended: distinctive and polished.
 7. **React quality tooling** — one question that offers both automatic health checks for the app's screens and testing in a real browser. Recommended: yes.
 8. **Reply skills** — one message that describes two optional skills: one makes the agent answer briefly, useful while implementing; the other makes answers structured and easy to skim, useful while learning or thinking a problem through. Say that they do not conflict: once installed, the user switches each on when the moment calls for it. This is not a choice between them. Ask whether to install both, one, or neither. Recommended: install both.
 9. **Code map** — ask: "Do you want the agent to keep a map of your code so it finds things faster as the project grows? This installs one small extra program." Recommended: no, for a new or small project.
-10. **Deployment Route** — where the app will run when it goes live: **FastAPI Cloud**, **Docker Compose on a Linux VM** (a VM on AWS, GCP, DigitalOcean, or similar counts), **another platform** (container platforms and Vercel are unsupported), or **undecided**. Recommended: undecided, if the user has no plan yet; it can be set up when the app is ready to go live.
+10. **Deployment Route** — where the app will run when it goes live, with each option explained in everyday words: **FastAPI Cloud** (a hosting service from the makers of the app's framework, with the least setup), **Docker Compose on a Linux VM** (a rented server, for example on AWS, GCP, or DigitalOcean), **another platform** (container platforms and Vercel are unsupported), or **undecided**. Recommended: undecided, if the user has no plan yet; it can be set up when the app is ready to go live.
 
 ## Project Folder
 
@@ -81,4 +81,4 @@ uvx dev-ready==1.1.0 init studio-web --dir /home/<user>/apps/studio-web --flow s
 10. **Hand off, in the Conversation Language.** Give the first-start commands:
     - `docker compose run --rm backend bash scripts/prestart.sh`
     - `docker compose watch` (app at `http://localhost:8000`, Mailpit at `http://localhost:8025`)
-    Tell the user to open a **new agent session** inside the Project Folder so its `.agents/skills/` and `.claude/skills` load cleanly. Give the chosen flow's How to start from `references/flows.md` in your own words, and link the Flow Guide whose language matches the Conversation Language (English when none matches). If the reply skills were installed, say in one or two sentences: type `/caveman` for brief answers or `/i-have-adhd` for structured, skimmable ones, say "normal mode" to stop, and they do not conflict. Then tell the user: when you are ready to go live, type `/deploy`.
+    Say to start Docker first and to run both commands inside the Project Folder. Tell the user to open a **new agent session** inside the Project Folder so its `.agents/skills/` and `.claude/skills` load cleanly. Give the chosen flow's How to start from `references/flows.md` in your own words, and link the Flow Guide whose language matches the Conversation Language (English when none matches). If the reply skills were installed, say in one or two sentences: type `/caveman` for brief answers or `/i-have-adhd` for structured, skimmable ones, say "normal mode" to stop (keep that phrase as is, since the skills listen for it), and they do not conflict. Then tell the user: when you are ready to go live, type `/deploy`.
