@@ -60,7 +60,7 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, Copier-free upstream | Accepted (2026-12-01); amended by ADR-034 and ADR-035 |
 | [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md) | Four-language READMEs and Flow Guides, kept in step by rule and structure test | Accepted (2026-12-02) |
 | [ADR-034](decisions/adr-034-built-in-deploy-skill.md) | Every generated project ships a user-invoked `deploy` skill | Accepted (2026-12-02) |
-| [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md) | Plain-language interview; catalog regains `caveman`, `i-have-adhd`, adds `graphify` | Accepted (2026-12-02) |
+| [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md) | Plain-language interview; every project ships `caveman` and `i-have-adhd`; catalog adds `graphify` | Accepted (2026-12-02) |
 
 ## Module Boundary
 

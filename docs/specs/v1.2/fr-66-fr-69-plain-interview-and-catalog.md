@@ -18,7 +18,8 @@ Moofon, a non-engineer, tested v1.1.0 end to end in Claude Desktop. The intervie
 - **Flow choice is a plain comparison.** It says who decides the next step, what each flow suits, and where its work ends. After generation, the skill explains how to start in a few sentences and links the Flow Guide in the user's language.
 - **The catalog grows.**
   - `mattpocock` gains `prototype`, and `addyosmani` gains `idea-refine`.
-  - `--with` regains `caveman` and `i-have-adhd`, and gains `graphify`.
+  - Every project ships `caveman` and `i-have-adhd`, and the user switches between them per situation.
+  - `--with` gains `graphify`.
 
 ## User Stories
 
@@ -44,11 +45,11 @@ Moofon, a non-engineer, tested v1.1.0 end to end in Claude Desktop. The intervie
 20. As a reader of a Flow Guide, I want its introduction written in the same plain register as the interview, so that both say the same thing.
 21. As a `mattpocock` user running `/wayfinder`, I want `/prototype` available, so that prototype tickets work.
 22. As an `addyosmani` user finishing `/interview-me`, I want `/idea-refine` available, so that its hand-off works.
-23. As a user, I want the option of concise replies (`caveman`), so that the agent can be brief when I want it to be.
-24. As a user, I want the option of structured, scannable replies (`i-have-adhd`), so that answers are easy to skim.
-25. As a user with a growing codebase, I want the option of a local code map (`graphify`), so that the agent finds things faster.
-26. As a user choosing `graphify`, I want to be asked before its program is installed, and to get a pinned version, so that nothing is installed silently or unpinned.
-27. As a privacy-conscious user, I want every added tool to send no usage data by default, so that dev-ready never makes me transmit anything.
+23. As a user, I want `caveman` in every project, so that I can ask for brief replies whenever the moment calls for it, for example while implementing.
+24. As a user, I want `i-have-adhd` in every project, so that I can get structured, scannable replies whenever that helps, for example while being taught or thinking a problem through.
+25. As a user, I want to be told at hand-off that both exist and how to switch them on and off, without being asked to choose between them.
+26. As a user with a growing codebase, I want the option of a local code map (`graphify`), so that the agent finds things faster.
+27. As a user choosing `graphify`, I want to be asked before its program is installed, and to get a pinned version, so that nothing is installed silently or unpinned.
 28. As a v1.1 project owner, I want Update Mode to bring in `prototype` or `idea-refine`, so that my flow's hand-offs work without regenerating.
 29. As a maintainer, I want tests that fail when a shipped skill's hand-off names a skill the flow does not ship, so that this gap cannot return unnoticed.
 
@@ -72,11 +73,10 @@ Moofon, a non-engineer, tested v1.1.0 end to end in Claude Desktop. The intervie
    5. how much the user wants to steer (the flow, see FR-68)
    6. interface ambition and design language
    7. React quality tooling, asked as one question that offers `react-doctor` and `webapp-testing` together (recommended: yes)
-   8. reply style (see FR-69)
-   9. code map (see FR-69)
-   10. Deployment Route
+   8. code map (see FR-69)
+   9. Deployment Route
 5. `references/items.md` gives each item a plain, consequence-first sentence that the skill can use in the interview. It keeps the ids for the command.
-6. `references/project-context.md`: the Communication line records the Conversation Language and, when chosen, the reply style (`caveman`, `i-have-adhd`).
+6. `references/project-context.md`: the Communication line records the Conversation Language.
 
 ### FR-67 — The Project Folder (ADR-035)
 
@@ -115,21 +115,18 @@ Moofon, a non-engineer, tested v1.1.0 end to end in Claude Desktop. The intervie
 2. **`caveman`:**
    - Vendor `skills/caveman` from `JuliusBrussee/caveman` at a commit pinned during implementation.
    - The repository is now Apache-2.0. Also vendor its root `LICENSE` and `NOTICE` into the skill directory, and record Apache-2.0 in the manifest and `THIRD_PARTY_NOTICES.md`.
-   - `--with` item, `vendor` mode, no Mount Point.
    - Its alias lines (`/caveman ultra`, `/caveman wenyan`) refer to unshipped skills. Accept this and do not edit the skill (FR-16).
 3. **`i-have-adhd`:**
    - Vendor `skills/i-have-adhd` from `ayghri/i-have-adhd` (MIT) at a commit pinned during implementation, with its `LICENSE`.
-   - `--with` item, `vendor` mode, no Mount Point.
-4. **Reply-style Must-Ask:** "How should the agent usually answer you?"
-   - Clear, everyday explanations: default, no item.
-   - Short and to the point: `caveman`.
-   - Organised bullet points that are easy to skim: `i-have-adhd`.
-
-   Both short options may be chosen together.
+4. **Both ship in every project:**
+   - `caveman` and `i-have-adhd` are installed into every generated project's `.agents/skills/`, regardless of flow or `--with`, like `deploy`. They are not `--with` ids, and the interview does not ask about them.
+   - Model the unconditional inclusion in manifest data, for example as part of every flow's Default Set or as an always-on component, rather than as special cases in code.
+   - The hand-off (procedure step 10) tells the user in one or two sentences, in the Conversation Language, how to use them: type `/caveman` for short replies (for example while implementing) and `/i-have-adhd` for structured, skimmable replies (for example while learning or thinking something through). Also say how to turn them off ("stop caveman" or "normal mode").
+   - The generated `AGENTS.md` lists both under its skills with one line each, so any agent knows they exist.
 5. **`graphify`:**
    - Vendor the generic-agent skill from `Graphify-Labs/graphify` (Apache-2.0) at the commit of a pinned `graphifyy` PyPI release. That skill is `graphify/skill-agents.md` → `.agents/skills/graphify/SKILL.md`, plus `graphify/skills/agents/references/` → `.agents/skills/graphify/references/`, with `LICENSE` and any `NOTICE`. Verify the commit-to-release mapping, and that this skill is the one `graphify install --project` writes for `.agents/skills/`.
    - Record the pinned `graphifyy` version in `manifest.json` (ADR-002) as an install requirement.
-   - **Admission check, recorded in the commit message:** confirm at the pin that graphify sends no telemetry by default (its README states "No telemetry", and `querylog.py` is opt-in). Also confirm what it writes outside the project. If either check fails, stop and report.
+   - Telemetry and usage-data behaviour are not admission criteria (ADR-035).
 6. **Code-map Must-Ask:** "Do you want the agent to keep a map of your code so it finds things faster as the project grows? This installs one small extra program." Recommended answer: no, for a new or small project. When chosen, the setup step (`references/setup.md`) installs the pinned version only with consent (`uv tool install graphifyy==<pinned>`). It then tells the user to build the first map once there is code (`/graphify .`).
 7. Update `references/items.md`, `THIRD_PARTY_NOTICES.md` through the existing sync, and `scripts/sync_vendored.py` coverage for the three new repositories.
 
@@ -153,6 +150,7 @@ Moofon, a non-engineer, tested v1.1.0 end to end in Claude Desktop. The intervie
 - The Project Folder check is an agent action, not CLI behaviour. The CLI's existing exit 4 still guards collisions.
 - New vendored skills follow the existing `vendored` entry shape: repository, 40-hex commit, license, and src → dest paths. `graphify` is the first vendored item that also needs an external CLI. Model the pinned `graphifyy` version as manifest data, so the skill's install command can be tested against it.
 - No new Mount Points. `caveman`, `i-have-adhd`, and `graphify` are standalone skills.
+- `caveman` and `i-have-adhd` are vendored like any third-party skill but included unconditionally. Update Mode brings them into existing v1.1 projects as new skills.
 
 ## Testing Decisions
 
@@ -163,14 +161,15 @@ Test external behaviour at existing seams. No network in unit tests.
   - The Must-Ask list follows FR-66.4 order.
   - The interview-style rules are present.
   - The old "do not ask which language" wording is gone.
-  - Step 10 names How to start and the matching-language Flow Guide.
+  - Step 10 names How to start, the matching-language Flow Guide, and how to use `/caveman` and `/i-have-adhd`.
+  - No Must-Ask asks about reply style.
   - The Project Folder rules are present: absolute `--dir`, explicit `PROJECT_NAME`, pre-flight write check, and never generate elsewhere.
   - Every `uv tool install graphifyy==` in the package matches the manifest pin.
 - **Flow Selection Criteria** (`test_flow_selection_criteria.py`): invert the backtick rule. Every flow has exactly three clauses, and no clause contains a backtick or any shipped skill id.
 - **Repeated flow surface:** `references/flows.md` still carries each manifest clause exactly. `README.md` still must not.
 - **Flow Guides:** the existing four-language structure test covers the rewritten introductions. The existing "name only shipped skills" test covers `/prototype` and `/idea-refine` routes.
 - **Hand-off closure (new):** for each flow, every `/skill-id` or `` `skill-id` `` hand-off named in a shipped skill's `SKILL.md` resolves to a skill shipped with that flow or to `deploy`. Keep an explicit, commented allow-list for the known non-hand-off mentions: `caveman` aliases, `writing-skills`, `using-superpowers`, `browser-testing-with-devtools`, and `context-engineering`. Adding to that list then becomes a visible decision.
-- **Catalog:** `--with caveman,i-have-adhd,graphify` generates the expected `.agents/skills/` directories. Each flow's new skill is present only in that flow. The vendored drift check covers all new bytes, and the NOTICES sync covers the Apache-2.0 entries.
+- **Catalog:** a project generated with each flow and no `--with` contains `caveman` and `i-have-adhd`. `--with caveman` and `--with i-have-adhd` exit 2 as unknown ids. `--with graphify` generates `.agents/skills/graphify/`. Each flow's new skill is present only in that flow. The vendored drift check covers all new bytes, and the NOTICES sync covers the Apache-2.0 entries.
 - **CLI:** `init demo-app --dir <tmp>/測試devReady` succeeds into a non-ASCII folder and writes `PROJECT_NAME="demo-app"`.
 - Prior art: `test_generate_skill.py`, `test_readme_and_flow_guides.py`, `test_flow_selection_criteria.py`, `test_generate.py` with `project_factory.py`, and `test_sync_vendored.py`.
 
@@ -179,12 +178,12 @@ Test external behaviour at existing seams. No network in unit tests.
 Each step ends with `uv run pytest` and `uv run ruff check .` green. Each step is one Conventional Commit on `v1.2`, made by the implementer without asking. The implementer never pushes and never touches `main`. The reviewing session merges and pushes after review (see `AGENTS.md`).
 
 1. **FR-69 gap fills:** vendor `prototype` and `idea-refine`, add the hand-off closure test, and update Flow Guide routes in four languages. `feat: ship prototype and idea-refine with their flows`
-2. **FR-69 items:** `caveman`, `i-have-adhd`, `graphify` (with the admission check), manifest, NOTICES, and `items.md`. `feat: restore caveman and i-have-adhd and add graphify`
+2. **FR-69 items:** `caveman` and `i-have-adhd` in every project, `graphify` as an item, manifest, NOTICES, `items.md`, and the generated `AGENTS.md` skill lines. `feat: ship caveman and i-have-adhd everywhere and add graphify`
 3. **FR-68:** plain `choose_when`, `flows.md` comparison and How to start, and Flow Guide introductions in four languages. `feat: plain-language flow choice and flow hand-off`
 4. **FR-66 + FR-67:** `SKILL.md` language rule, interview style, Must-Ask order, Project Folder rules, `project-context.md`, `setup.md` (graphify install), and the CLI non-ASCII test. `feat: plain interview with Conversation Language and Project Folder`
 5. **Repository updates:** `AGENTS.md`, requirements, roadmap, architecture, READMEs in four languages, and CHANGELOG. `docs: record v1.2 in repository docs`
 
-A hard bug, or a failed admission check, means stop and report. Do not grind, and do not relax a guard to get green.
+A hard bug means stop and report. Do not grind, and do not relax a guard to get green.
 
 ## Out of Scope
 
@@ -203,13 +202,14 @@ A hard bug, or a failed admission check, means stop and report. Do not grind, an
 
 - [ ] The first question in `SKILL.md` is the Conversation Language, and the rule binds every later message.
 - [ ] The interview style rules are present, and no skill id appears in the Must-Ask wording.
-- [ ] The Must-Asks follow FR-66.4 order, and React quality is one question.
+- [ ] The Must-Asks follow FR-66.4 order (nine questions, none about reply style), and React quality is one question.
 - [ ] Project Folder: absolute `--dir`, explicit ASCII `PROJECT_NAME` mentioned once, write pre-check, and stop-and-explain with no generate-elsewhere.
 - [ ] `choose_when` is plain with three clauses per flow. `flows.md` paraphrases it and recommends `mattpocock` when unsure.
 - [ ] The hand-off gives How to start in the Conversation Language plus the matching-language Flow Guide link.
 - [ ] Twelve Flow Guide introductions are rewritten plainly, and their translations stay in sync.
 - [ ] `prototype` ships with `mattpocock` and `idea-refine` with `addyosmani`. The hand-off closure test passes.
-- [ ] `caveman`, `i-have-adhd`, and `graphify` are pinned, byte-identical, and attributed, with Apache-2.0 `NOTICE` handled. The graphify admission check is recorded.
+- [ ] `caveman`, `i-have-adhd`, and `graphify` are pinned, byte-identical, and attributed, with Apache-2.0 `NOTICE` handled.
+- [ ] Every generated project contains `caveman` and `i-have-adhd`, nobody is asked about them, and the hand-off explains how to switch them on and off.
 - [ ] The graphify install is consent-gated and pinned to the manifest version.
-- [ ] Generate one real project with `--with caveman,i-have-adhd,graphify` into a non-ASCII folder and run the Docker verification.
+- [ ] Generate one real project with `--with graphify` into a non-ASCII folder and run the Docker verification.
 - [ ] Run the skill once in a fresh agent session and read the conversation as a non-engineer would.
