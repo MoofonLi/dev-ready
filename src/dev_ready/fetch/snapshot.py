@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import fnmatch
 import io
-import os
 import shutil
 import tarfile
 import tempfile
@@ -19,9 +18,11 @@ _DOWNLOAD_TIMEOUT_SECONDS = 60.0
 
 
 def fetch_snapshot(pin: UpstreamPin, dest: Path) -> Path:
-    """Download the tarball for `pin` into a fresh directory and rename to `dest`.
+    """Download the tarball for `pin`, extract it beside `dest`, and rename it there.
 
-    Uses standard-library HTTP and `tarfile` extraction (`filter="data"`),
+    The extraction directory is created in `dest`'s parent so the final step is a
+    same-filesystem rename, never a cross-filesystem copy. Uses standard-library
+    HTTP and `tarfile` extraction (`filter="data"`),
     stripping the single top-level directory and filtering `pin.exclude` +
     `pin.prune` entries prior to extraction so dangling upstream symlinks do not
     trip `filter="data"`.
@@ -30,7 +31,7 @@ def fetch_snapshot(pin: UpstreamPin, dest: Path) -> Path:
     url = f"https://codeload.github.com/{pin.repo}/tar.gz/{pin.commit}"
     archive_bytes = _download_tarball(url)
 
-    staging_dir = Path(tempfile.mkdtemp(prefix="dev-ready-staging-"))
+    staging_dir = _make_extraction_dir(dest)
     try:
         _extract_tarball(
             archive_bytes,
@@ -43,6 +44,15 @@ def fetch_snapshot(pin: UpstreamPin, dest: Path) -> Path:
         shutil.rmtree(staging_dir, ignore_errors=True)
 
     return dest
+
+
+def _make_extraction_dir(dest: Path) -> Path:
+    try:
+        return Path(tempfile.mkdtemp(prefix=f".{dest.name}.extract-", dir=dest.parent))
+    except OSError as error:
+        raise FetchError(
+            f"failed to create an extraction directory beside {dest}: {error}"
+        ) from error
 
 
 def _download_tarball(url: str) -> bytes:
@@ -186,11 +196,8 @@ def _finalize(staging_dir: Path, dest: Path) -> None:
     try:
         if dest.exists():
             dest.rmdir()
-        shutil.move(str(staging_dir), str(dest))
+        staging_dir.rename(dest)
     except OSError as error:
         raise FetchError(
             f"failed to move extracted snapshot into {dest}: {error}"
         ) from error
-
-
-_ = os  # imported cleanly for future testability / POSIX helpers if needed

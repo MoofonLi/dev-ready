@@ -77,6 +77,7 @@ def test_init_defaults_name_from_explicit_destination_without_prompts(
     pass_yes: bool,
 ) -> None:
     target_dir = tmp_path / "app"
+    target_dir.mkdir()
     captured: list[Answers] = []
 
     def _capture_generate(answers: Answers, *args: object, **kwargs: object) -> list[Path]:
@@ -114,12 +115,24 @@ def test_init_invalid_destination_name_exits_2_non_interactively(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     invalid_target = tmp_path / "My App"
+    invalid_target.mkdir()
 
     assert main(["init", "--dir", str(invalid_target)]) == 2
 
     error = capsys.readouterr().err
     assert "invalid project name 'My App'" in error
-    assert not invalid_target.exists()
+    assert list(invalid_target.iterdir()) == []
+
+
+def test_init_without_name_requires_an_existing_dir(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "not-there"
+
+    assert main(["init", "--dir", str(missing)]) == 2
+
+    assert "project name is required" in capsys.readouterr().err
+    assert not missing.exists()
 
 
 def test_init_known_collision_fails_before_generation(

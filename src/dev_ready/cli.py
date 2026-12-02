@@ -214,6 +214,11 @@ def _resolve_target(args: argparse.Namespace) -> tuple[str, Path]:
             raise InvalidArgumentsError(
                 "project name is required (pass PROJECT_NAME or --dir PATH)"
             )
+        if not target_dir.is_dir():
+            raise InvalidArgumentsError(
+                f"project name is required when --dir does not name an existing "
+                f"directory ({target_dir})"
+            )
         project_name = target_dir.name
         validate_project_name(project_name)
         return project_name, target_dir
@@ -291,7 +296,6 @@ def build_answers(args: argparse.Namespace, catalog: ComponentCatalog) -> Answer
         project_name=project_name,
         target_dir=target_dir,
         selection=selection,
-        assume_yes=False,
     )
 
 

@@ -223,8 +223,8 @@ def _parse_pin(name: str, entry: object, source: str) -> UpstreamPin:
 def _parse_path_list(name: str, entry: dict, source: str, field: str) -> tuple[str, ...]:
     """Validate optional per-pin path lists (exclude or prune).
 
-    Entries are gitwildmatch patterns handed to Copier's path matcher, never to
-    filesystem APIs. Two accepted shapes:
+    Entries are gitwildmatch-style patterns matched by ``dev_ready.fetch.snapshot`` against
+    tarball member paths, never handed to filesystem APIs. Two accepted shapes:
 
     - relative pattern (``img/**``, ``CONTRIBUTING.md``): gitwildmatch treats a
       slash-free pattern as matching at ANY depth.

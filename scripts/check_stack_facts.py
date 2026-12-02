@@ -300,8 +300,8 @@ _REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 # FR-38's login disclosure. The generated `README.md` tells the user which email
 # to log in with, and the generation report says the same thing from a constant
 # in `dev_ready.report.render`. Neither is derived from anything: the address is
-# upstream's own `first_superuser` default in `copier.yml`, and `_template_data`
-# deliberately does not override it. If upstream changes that default, both
+# upstream's own `FIRST_SUPERUSER` default in its tracked `.env`, which dev-ready
+# keeps byte-for-byte apart from `PROJECT_NAME`. If upstream changes that default, both
 # surfaces go stale in silence and the user is told to log in as somebody who
 # does not exist.
 #

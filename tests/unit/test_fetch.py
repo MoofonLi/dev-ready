@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import os
 import shutil
 import tarfile
 import tempfile
@@ -342,16 +341,47 @@ def test_finalize_failure_maps_to_fetch_error_and_cleans_temp(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
 ) -> None:
     _patch_tarball_download(monkeypatch, _build_tarball({"README.md": "ok"}))
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    dest = parent / "snapshot"
+    original_rename = Path.rename
 
-    def _failing_move(src: str, dst: str) -> None:
-        raise OSError("cross-device chaos")
+    def _failing_rename(self: Path, target: Path) -> Path:
+        if Path(target) == dest:
+            raise OSError("rename chaos")
+        return original_rename(self, target)
 
-    monkeypatch.setattr(os, "replace", _failing_move)
-    monkeypatch.setattr(shutil, "move", _failing_move)
-    dest = tmp_path / "snapshot"
+    monkeypatch.setattr(Path, "rename", _failing_rename)
 
     with pytest.raises(FetchError):
         fetch_snapshot(PIN, dest)
 
     assert not dest.exists()
+    assert list(parent.iterdir()) == []
+    assert list(_isolated_tempdir.iterdir()) == []
+
+
+def test_extraction_happens_beside_dest_not_in_system_temp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, _isolated_tempdir: Path
+) -> None:
+    """The final move must be a same-filesystem rename, never a cross-device copy."""
+    _patch_tarball_download(monkeypatch, _build_tarball({"README.md": "ok"}))
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    dest = parent / "snapshot"
+    renamed_from: list[Path] = []
+    original_rename = Path.rename
+
+    def _recording_rename(self: Path, target: Path) -> Path:
+        if Path(target) == dest:
+            renamed_from.append(self)
+        return original_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", _recording_rename)
+
+    fetch_snapshot(PIN, dest)
+
+    assert [path.parent for path in renamed_from] == [parent]
+    assert (dest / "README.md").read_text() == "ok"
+    assert sorted(entry.name for entry in parent.iterdir()) == ["snapshot"]
     assert list(_isolated_tempdir.iterdir()) == []

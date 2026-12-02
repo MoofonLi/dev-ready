@@ -122,15 +122,14 @@ def apply_overlay(
         declared_executable_paths(catalog, answers, vendored),
     )
 
-    for component in ("skills",):
-        selected = answers.items(component)
-        for item in catalog.get(component, ()):
-            if item.id not in selected or item.effect is None:
-                continue
-            try:
-                item.effect.apply(project_dir)
-            except CatalogEffectError as error:
-                raise OverlayError(str(error)) from error
+    selected_skills = answers.items("skills")
+    for item in catalog.get("skills", ()):
+        if item.id not in selected_skills or item.effect is None:
+            continue
+        try:
+            item.effect.apply(project_dir)
+        except CatalogEffectError as error:
+            raise OverlayError(str(error)) from error
 
     stamp_path = project_dir / ".dev-ready.json"
     if stamp_path.exists() or stamp_path.is_symlink():

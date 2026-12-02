@@ -33,10 +33,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
 
       - name: Resolve latest upstream commit and update manifest
         id: bump
-        run: python3 scripts/bump_upstream.py
+        run: uv run python scripts/bump_upstream.py
 
       - name: Open pull request
         if: steps.bump.outputs.changed == 'true'

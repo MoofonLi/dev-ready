@@ -44,17 +44,8 @@ class ProjectSelection:
         return selection
 
     @classmethod
-    def optional_only(cls) -> ProjectSelection:
-        """Return unresolved fallback intent for callers that have no catalog."""
-        return cls._create(
-            skills=frozenset(),
-            docs_items=frozenset(),
-            development_loop="",
-        )
-
-    @classmethod
     def empty(cls) -> ProjectSelection:
-        """Return empty intent for structural inspection and verification tests."""
+        """Return empty, unresolved intent (no catalog items and no flow)."""
         return cls._create(
             skills=frozenset(),
             docs_items=frozenset(),
@@ -69,7 +60,6 @@ class ProjectSelection:
         skills: frozenset[str] = frozenset(),
         docs_items: frozenset[str] = frozenset(),
         development_loop: str | None = None,
-        require_development_loop: bool = True,
     ) -> ProjectSelection:
         """Build validated selection intent from item and flow ids."""
         resolved_skills = skills
@@ -86,7 +76,6 @@ class ProjectSelection:
         resolved_skills, resolved_loop = _resolve_development_loop(
             catalog,
             resolved_skills,
-            required=require_development_loop,
         )
         resolved_skills = _resolve_requirements("skills", resolved_skills, catalog)
         resolved_docs = _resolve_requirements("docs", docs_items, catalog)
@@ -157,8 +146,6 @@ def _validate_items(
 def _resolve_development_loop(
     catalog: ComponentCatalog,
     selected_skills: frozenset[str],
-    *,
-    required: bool,
 ) -> tuple[frozenset[str], str]:
     loop_ids = catalog.development_loop_ids
     if not loop_ids:
@@ -170,8 +157,6 @@ def _resolve_development_loop(
         )
     if selected_loops:
         development_loop = next(iter(selected_loops))
-    elif not required:
-        return selected_skills, ""
     elif len(loop_ids) == 1:
         development_loop = loop_ids[0]
     else:
@@ -206,8 +191,7 @@ class Answers:
 
     project_name: str
     target_dir: Path
-    selection: ProjectSelection = field(default_factory=ProjectSelection.optional_only)
-    assume_yes: bool = False
+    selection: ProjectSelection = field(default_factory=ProjectSelection.empty)
 
     def __post_init__(self) -> None:
         validate_project_name(self.project_name)
