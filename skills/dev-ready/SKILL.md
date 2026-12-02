@@ -50,4 +50,4 @@ uvx dev-ready==1.0.0 init studio-web --dir ./apps/studio-web --flow superpowers 
 10. **Hand off first-start commands, session reload, and `/deploy`.** Give the first-start commands:
     - `docker compose run --rm backend bash scripts/prestart.sh`
     - `docker compose watch` (app at `http://localhost:8000`, Mailpit at `http://localhost:8025`)
-    Tell the user to open a **new agent session** inside the generated project directory so its `.agents/skills/` and `.claude/skills` load cleanly. When you are ready to go live, type `/deploy`.
+    Tell the user to open a **new agent session** inside the generated project directory so its `.agents/skills/` and `.claude/skills` load cleanly. Then tell the user: when you are ready to go live, type `/deploy`.

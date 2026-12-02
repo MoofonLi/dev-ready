@@ -11,6 +11,7 @@ After `uvx dev-ready==1.0.0 init ...` succeeds, replace the placeholder line und
 - **Engineering Flow**: `<mattpocock|superpowers|addyosmani>` — <why this flow fits how the developer wants to work>
 - **Design direction**: <selected `frontend-design` / `design-*` reference, or "none selected">
 - **Deployment Route**: <`FastAPI Cloud` | `Docker Compose on a Linux VM` (plus provider if stated) | `unsupported: <platform>` | `undecided`>
+- **Production domain**: <public domain or URL, once known; omit until then>
 - **Communication**: Converse with the developer in <language><; optional response-style preference if stated>.
 ```
 

@@ -102,7 +102,6 @@ def assert_translation_set_structure(
         expected_switcher = expected_switcher_line(rel_dir, suffix)
         non_empty_lines = [line.strip() for line in texts[suffix].splitlines() if line.strip()]
         # First line after title (# ...) and optional badge lines ([![...)
-        idx = 0
         assert non_empty_lines, f"README{suffix}.md is empty"
         assert non_empty_lines[0].startswith("# "), (
             f"README{suffix}.md must open with an H1 title"

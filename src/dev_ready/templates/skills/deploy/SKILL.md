@@ -48,7 +48,8 @@ The two supported Deployment Routes match upstream's workflows:
      - `FIRST_SUPERUSER_PASSWORD`
      - `FASTAPI_CLOUD_TOKEN`
      - `FASTAPI_CLOUD_APP_ID`
-   - Remind the user on first run that the FastAPI Cloud app itself (Application Directory `backend`; see `deployment.md`) also needs matching app environment variables (`PROJECT_NAME`, `FIRST_SUPERUSER`, `FRONTEND_HOST`, plus optional `SMTP_HOST`, `SMTP_USER`, `EMAILS_FROM_EMAIL`, `SENTRY_DSN`) and secrets (`SECRET_KEY`, `FIRST_SUPERUSER_PASSWORD`, `DATABASE_URL`, plus optional `SMTP_PASSWORD`), and that `uv run fastapi login` followed by `uv run fastapi cloud setup-ci --secrets-only --app-id <app-id>` can populate `FASTAPI_CLOUD_TOKEN` and `FASTAPI_CLOUD_APP_ID`. Ask for the public application URL/domain if not yet recorded in `## Project context`.
+   - Remind the user on first run that the FastAPI Cloud app itself needs its own environment variables and secrets, and that `deployment.md` lists them and explains how to obtain `FASTAPI_CLOUD_TOKEN` and `FASTAPI_CLOUD_APP_ID`.
+   - **Production domain**: the app's public URL (the generated FastAPI Cloud URL or a custom domain). If `## Project context` has no `- **Production domain**: ...` line, ask for it and record it there.
 
    ### Route B — Docker Compose on a Linux VM (`.github/workflows/deploy-docker-compose.yml`, see `deployment-docker-compose.md`)
 
@@ -60,13 +61,15 @@ The two supported Deployment Routes match upstream's workflows:
    - **Repository Secrets** read by `.github/workflows/deploy-docker-compose.yml` (`gh secret set`):
      - Required: `POSTGRES_PASSWORD`, `SECRET_KEY`, `FIRST_SUPERUSER_PASSWORD`
      - Optional (authenticated email): `SMTP_PASSWORD`
+   - **Production domain**: the `DOMAIN` Variable. Record it in `## Project context` as `- **Production domain**: <domain>` if it is not there yet.
 
 3. **Secret & Variable hygiene (mandatory rules):**
    - List every missing Secret and Variable to the user and get confirmation before setting anything.
-   - **Refuse `changethis` placeholders**: never set or accept `changethis` for any production value (`SECRET_KEY`, `FIRST_SUPERUSER_PASSWORD`, `POSTGRES_PASSWORD`, `DATABASE_URL` password, etc.; upstream raises `ValueError` outside `FASTAPI_ENV=development`).
+   - **Refuse `changethis` placeholders**: never set or accept `changethis` for any production value (`SECRET_KEY`, `FIRST_SUPERUSER_PASSWORD`, `POSTGRES_PASSWORD`, the `DATABASE_URL` password, and so on).
    - **Generate cryptographic secrets locally and pipe directly to `gh secret set` — never write them to a file or print them in the conversation:**
      ```bash
      python3 -c "import secrets; print(secrets.token_urlsafe(32), end='')" | gh secret set SECRET_KEY
+     # Docker Compose on a Linux VM only:
      python3 -c "import secrets; print(secrets.token_urlsafe(32), end='')" | gh secret set POSTGRES_PASSWORD
      ```
    - For secrets the user supplies or needs to know (`DATABASE_URL`, `FASTAPI_CLOUD_TOKEN`, `FASTAPI_CLOUD_APP_ID`, `SMTP_PASSWORD`, or a chosen `FIRST_SUPERUSER_PASSWORD`), instruct the user to run `gh secret set <NAME>` interactively in their own terminal rather than pasting secret values into chat, or generate `FIRST_SUPERUSER_PASSWORD` locally only if the user explicitly asks. Never store secrets in `.env`, `AGENTS.md`, or any file.
@@ -77,22 +80,20 @@ The two supported Deployment Routes match upstream's workflows:
 Run all four checks before deploying. Stop immediately and report if any check fails:
 
 1. **Clean working tree**: `git status --porcelain` must be empty.
-2. **Backend and frontend tests and lint pass** (using the commands in `AGENTS.md`):
-   - Backend lint: `cd backend && bash scripts/lint.sh`
-   - Backend tests: start local test dependencies (`docker compose up -d db mailpit`), then `cd backend && bash scripts/prestart.sh && bash scripts/tests-start.sh`
-   - Frontend lint & type-check: `cd frontend && bunx biome check ./ && bunx tsc -p tsconfig.build.json`
-   - Frontend tests: `cd frontend && bunx playwright test` (when the stack/Playwright browsers are available locally; always require CI Playwright to be green below)
+2. **Backend and frontend tests and lint pass**: run the backend tests, backend checks, frontend checks, and type-check commands listed in `AGENTS.md`. Run the frontend Playwright tests too when the stack and browsers are available locally; CI must run them green in any case (check 4).
 3. **Alembic migrations accounted for**:
    - Confirm any SQLModel change in `backend/app/models.py` has a corresponding migration under `backend/app/alembic/versions/`, and verify single-head consistency (`cd backend && uv run alembic heads`).
-4. **CI is green for the commit being deployed**:
-   - Ensure `HEAD` is pushed to the remote branch (ask before pushing if unpushed), then inspect workflow runs for `$(git rev-parse HEAD)` (`gh run list --commit $(git rev-parse HEAD)`). Wait if CI is still running; refuse to deploy if any check failed.
+4. **CI is green for the commit being deployed**, before anything reaches the deploy branch:
+   - **FastAPI Cloud**: a push to the branch listed in `deploy.yml` deploys at once, so never push an unverified commit there. If `HEAD` is not yet on the remote deploy branch, push it to a separate branch and open a pull request (`gh pr create`), with consent; the test workflows run on pull requests. Wait for those checks (`gh pr checks --watch`). Only when all are green, merge or push to the deploy branch (Section 4).
+   - **Docker Compose on a Linux VM**: deploying is a manual dispatch, so push `HEAD` to its branch (ask first if unpushed) and inspect its runs (`gh run list --commit $(git rev-parse HEAD)`).
+   - Wait while CI is still running; refuse to deploy if any check failed.
 
 ## 4. Trigger and Watch the Deployment
 
 - **FastAPI Cloud (`.github/workflows/deploy.yml`)**:
-  - Pushing to the branch listed in `deploy.yml` starts the `Deploy` workflow automatically; confirm the run started for `HEAD` (`gh run list --workflow=deploy.yml --limit 5`), or trigger `gh workflow run deploy.yml --ref <branch>` if `HEAD` was already pushed before secrets were set.
+  - Once CI is green, merging or pushing to the branch listed in `deploy.yml` starts the deploy workflow; confirm the run started for that commit (`gh run list --workflow=deploy.yml --limit 5`). If the commit was already on the deploy branch before the Secrets were set, trigger `gh workflow run deploy.yml --ref <branch>` instead.
 - **Docker Compose on a Linux VM (`.github/workflows/deploy-docker-compose.yml`)**:
-  - Trigger `gh workflow run deploy-docker-compose.yml --ref <branch>` and confirm the `Deploy with Docker Compose` run started.
+  - Trigger `gh workflow run deploy-docker-compose.yml --ref <branch>` and confirm the run started (`gh run list --workflow=deploy-docker-compose.yml --limit 5`).
 - Watch the run to completion:
   ```bash
   gh run watch <run-id> --exit-status
@@ -101,7 +102,7 @@ Run all four checks before deploying. Stop immediately and report if any check f
 
 ## 5. Poll the Production Health Check
 
-Poll `https://<domain>/api/v1/utils/health-check/` with bounded retries (for example, up to 12 attempts, 5 seconds apart, expecting HTTP `200` and `true`):
+Poll `https://<domain>/api/v1/utils/health-check/`, where `<domain>` is the Production domain recorded in `## Project context`, with bounded retries (for example, up to 12 attempts, 5 seconds apart, expecting HTTP `200` and `true`):
 
 ```bash
 curl -fsS --max-time 10 "https://<domain>/api/v1/utils/health-check/"
