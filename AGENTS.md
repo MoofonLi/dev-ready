@@ -6,7 +6,7 @@ Rules for all AI agents working in this repository (`CLAUDE.md` imports this fil
 
 dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
 
-Current phase: **v1.0 implemented, reviewed, and merged into `main`; awaiting the `v1.0.0` release** (governed by [ADR-032](docs/decisions/adr-032-v1-simplification-and-copier-free-upstream.md) and [docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md](docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md)). Until `1.0.0` is on PyPI, the skill on `main` still pins `0.13.0`, whose CLI does not accept the v1.0 flags; release promptly. After the release, run `gh workflow enable upstream-bump.yml`.
+Current phase: **v1.0.0 released** (governed by [ADR-032](docs/decisions/adr-032-v1-simplification-and-copier-free-upstream.md) and [docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md](docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md)). Next work starts from [docs/roadmap.md](docs/roadmap.md).
 
 ## Read before writing code
 

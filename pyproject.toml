@@ -1,6 +1,6 @@
 [project]
 name = "dev-ready"
-version = "0.13.0"
+version = "1.0.0"
 description = "Scaffold AI-development-ready FastAPI projects from a pinned template with skills, engineering flows, and design references"
 readme = "README-pypi.md"
 license = { file = "LICENSE" }

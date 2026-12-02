@@ -2,7 +2,7 @@
 
 All notable changes to dev-ready are documented here.
 
-## [1.0.0] — 2026-12-01
+## [1.0.0] — 2026-12-02
 
 ### Removed
 

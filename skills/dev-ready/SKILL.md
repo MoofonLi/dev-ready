@@ -26,19 +26,19 @@ Follow these 10 steps in order:
    - **How much they want to steer** — choose the Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) by reading `references/flows.md` and quoting its `choose_when` criteria.
    - **Interface ambition and design language** — two independent choices from `references/items.md`: `frontend-design` for bespoke UI craft, and at most one matching `design-*` reference only when the user names a listed product (never guess a near-miss).
    - **React quality tooling** — offer `react-doctor` and `webapp-testing` (`references/items.md`), since every project ships a React frontend.
-4. **Propose one command and wait for confirmation.** Summarize the resolved choices and show the exact pinned CLI command (`uvx dev-ready==0.13.0 init ...`). Wait for explicit approval before executing it.
+4. **Propose one command and wait for confirmation.** Summarize the resolved choices and show the exact pinned CLI command (`uvx dev-ready==1.0.0 init ...`). Wait for explicit approval before executing it.
 5. **Run the pinned CLI command.** Execute the approved command once:
 
 ```bash
-uvx dev-ready==0.13.0 init my-app
+uvx dev-ready==1.0.0 init my-app
 ```
 
 ```bash
-uvx dev-ready==0.13.0 init billing-portal --flow mattpocock --with security-audit,react-doctor,design-stripe
+uvx dev-ready==1.0.0 init billing-portal --flow mattpocock --with security-audit,react-doctor,design-stripe
 ```
 
 ```bash
-uvx dev-ready==0.13.0 init studio-web --dir ./apps/studio-web --flow superpowers --with frontend-design,webapp-testing
+uvx dev-ready==1.0.0 init studio-web --dir ./apps/studio-web --flow superpowers --with frontend-design,webapp-testing
 ```
 
    Treat only exit `0` as success (`2` invalid arguments, `3` tarball fetch failed, `4` destination collision, `5` verification/symlink failure). Never delete user files on failure.
