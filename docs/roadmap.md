@@ -18,15 +18,22 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 - **`wayfinder` and `research` for `mattpocock` (FR-64)**: byte-identical vendored skills for charting large or ambiguous goals before specification.
 - **Built-in `/deploy` skill and Deployment Route (ADR-034)**: every generated project ships a user-invoked `deploy` skill paired with a Deployment Route interview question (`FastAPI Cloud` or `Docker Compose on a Linux VM`), GitHub Secrets/Variables setup, pre-flight checks, live health-check polling, date-based release tags (`vYYYY.MM.DD`), rollback guidance, and upstream workflow drift guards.
 
+## What v1.2 adds
+
+- **A plain-language interview (ADR-035)**: the Generation Skill asks which language to use before anything else and keeps every message in it, asks one plain question at a time with a recommended answer, and keeps skill ids and flags out of the conversation until the final command.
+- **The Project Folder is honoured (FR-67)**: the project lands in the folder the user named, in any script, with a derived ASCII Project Name; the skill checks it can write there first and stops with access guidance instead of generating elsewhere.
+- **Plain flow choice and flow teaching (FR-68)**: each flow is compared by who decides the next step, what it suits, and where its work ends; after generation the skill explains how to start and links the Flow Guide in the user's language.
+- **A fuller catalog (FR-69)**: `prototype` ships with `mattpocock` and `idea-refine` with `addyosmani`, so their skills' hand-offs resolve; `--with` regains `caveman` and `i-have-adhd` and adds `graphify`, a local code map installed at a pinned version only with consent.
+
 ## Known candidates (unscheduled)
 
 - **Container platforms (Cloud Run, App Runner, Render, Railway, Fly.io) as supported Deployment Routes** — evaluate dedicated workflows and verification beyond FastAPI Cloud and Linux VMs.
 - **Issue #11 (`pc-init`)** — evaluate project-context initialization patterns against `## Project context`.
-- **`headroom`** — evaluate context/output compression approaches only if real usage demonstrates a measurable need.
 
 ## Explicitly not planned
 
 - **A Next.js or second base template** — dev-ready targets `fastapi/full-stack-fastapi-template` only.
 - **A Web UI** — the user's coding agent is the interface.
 - **Editor or agent plugin marketplaces** — `npx skills add MoofonLi/dev-ready --skill dev-ready` is the single distribution channel.
+- **`headroom`, `code-memory`, or a dev-ready-authored reply-style skill** — rejected in ADR-035: `headroom` needs machine-level setup a project file cannot configure, `code-memory` overlaps `graphify`, and `caveman` plus `i-have-adhd` already cover reply style.
 - **CLI `check` or `upgrade` commands** — generated files belong to the user from creation; skill refreshes run through the Generation Skill's person-in-the-loop update mode.

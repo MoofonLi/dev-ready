@@ -6,6 +6,7 @@ All version pins live in `src/dev_ready/manifest.json` only (ADR-002). Two kinds
 |---|---|---|
 | `base_template` (upstream FastAPI template commit) | Yes — `upstream-bump.yml` opens a weekly PR | CI-gated, no manual action |
 | Catalog item pins (`components.*.items[].pin`, e.g. `react-doctor`) | **No** | Manual review, checklist below |
+| Install requirements (`components.*.items[].install_requirement`, e.g. `graphify` → `graphifyy`) | **No** | Manual review, checklist below, bumped together with the item's vendored commit |
 
 Catalog item pins are NOT covered by `upstream-bump.yml`. They rot silently: when the
 pinned tool publishes a new release (feature, compatibility, or security fix), dev-ready
@@ -37,3 +38,11 @@ Generation is Copier-free since v1.0 (ADR-032). `fetch_snapshot` downloads the t
    new pin appears in `frontend/package.json` and `.dev-ready.json`; delete the scratch
    directory.
 5. Open a PR with a `chore:` Conventional Commit (e.g. `chore: bump react-doctor pin to X.Y.Z`).
+
+### `graphify` (install requirement plus vendored skill)
+
+The `graphify` skill is vendored from `Graphify-Labs/graphify` at the commit of a `graphifyy` PyPI release, and `install_requirement.version` names that release. Bump them together:
+
+1. Find the latest release on `https://pypi.org/pypi/graphifyy/json` and its `vX.Y.Z` tag's commit.
+2. Confirm `graphify agents install --project` still writes `graphify/skill-agents.md` and `graphify/skills/agents/references/` to `.agents/skills/graphify/`.
+3. Update the `Graphify-Labs/graphify` vendored `commit`, `install_requirement.version`, the `uv tool install graphifyy==X.Y.Z` line in `skills/dev-ready/references/setup.md`, and `THIRD_PARTY_NOTICES.md` in one commit; run `scripts/sync_vendored.py`, then the verification suite.

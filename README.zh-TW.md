@@ -24,18 +24,18 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## 這項技能會為你做什麼
 
-- 直接用你的語言對話，並在進行任何變更前檢查 `uv`、Docker 與 `git`。
-- 進行簡短訪談——確認專案名稱、敏感資料、開發流程、介面與設計風格、React 品質工具以及預計部署的位置——再列出固定版本的 `uvx dev-ready` 指令請你確認。
+- 先詢問要用哪種語言，之後每則訊息都堅持使用它，並在進行任何變更前檢查 `uv`、Docker 與 `git`。
+- 用白話進行簡短訪談，一次只問一個問題並附上建議答案——你要做什麼、專案資料夾放在哪裡、敏感資料、你想掌控多少、外觀風格、品質工具、可選的回覆技能與程式碼地圖，以及預計部署的位置——再列出固定版本的 `uvx dev-ready` 指令請你確認。
 - 從通過 CI 驗證的固定提交版本建立專案，並將你的選擇寫入 `AGENTS.md` 的 `## Project context`，絕不存入任何密碼或金鑰。
 - 協助設定初始管理員帳號、執行所選開發流程的初始設定、在選用 FastAPI Cloud 時主動詢問是否對齊部署分支，並詢問是否建立第一個 Git commit。
-- 交付兩行啟動指令、提醒你在新專案資料夾開啟新的代理工作階段，並告知準備上線時可輸入 `/deploy`。
+- 交付兩行啟動指令、說明如何開始使用所選開發流程並附上你所用語言的流程指南連結、提醒你在新專案資料夾開啟新的代理工作階段，並告知準備上線時可輸入 `/deploy`。
 
 ## 你會得到什麼
 
 - **全端基底**：每個產生的專案都基於 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定提交版本，整合 FastAPI、React、PostgreSQL 與 Docker Compose，React 由後端於 `:8000` 提供服務，本機信件由 Mailpit 接收。
 - **代理設定**：包含 `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位於 `.agents/skills/` 的標準技能目錄，以及一條納入版控的相對符號連結 `.claude/skills -> ../.agents/skills`，讓 Claude Code 與 Antigravity 讀取同一份檔案。
 - **開發流程**：一套結構化開發流程（`mattpocock`、`superpowers` 或 `addyosmani`）、`docs/architecture.md` 與 `docs/requirements.md` 文件骨架，以及寫入專案 `README.md` 的情境對應技能指南。
-- **可選 `--with` 強化項目**：依需求加裝 `security-audit`、`react-doctor`、`webapp-testing`、`frontend-design` 與 `design-*` 設計參考。
+- **可選 `--with` 強化項目**：依需求加裝 `security-audit`、`react-doctor`、`webapp-testing`、`caveman`（簡短回覆）、`i-have-adhd`（結構清楚、容易瀏覽的回覆）、`graphify`（本機程式碼地圖）、`frontend-design` 與 `design-*` 設計參考。
 - **內建 `deploy` 技能**：僅由使用者手動啟動的 `/deploy` 技能，負責設定 GitHub Secrets 與 Variables、執行部署前檢查、確認正式環境健康檢查，並依日期為每次上線加上標籤。
 
 ## 開發流程
