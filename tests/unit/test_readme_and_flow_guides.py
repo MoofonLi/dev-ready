@@ -221,11 +221,6 @@ def test_english_flow_guides_share_eight_situations_and_name_only_shipped_skills
     tmp_path: Path,
 ) -> None:
     catalog = load_default_manifest().components
-    pending_v1_1_skills: dict[str, set[str]] = {
-        "mattpocock": {"deploy"},
-        "superpowers": {"deploy"},
-        "addyosmani": {"deploy"},
-    }
     finishing_step: dict[str, str] = {
         "superpowers": "/finishing-a-development-branch",
         "addyosmani": "/shipping-and-launch",
@@ -268,14 +263,13 @@ def test_english_flow_guides_share_eight_situations_and_name_only_shipped_skills
             for path in overlay
             if path.startswith(".agents/skills/") and path.endswith("/SKILL.md")
         }
-        allowed_skills = generated_skills | pending_v1_1_skills[flow_id]
 
         body_without_switcher = guide_text.replace(
             expected_switcher_line(f"docs/flows/{flow_id}", ""), "", 1
         )
         named_skills = set(_SLASH_SKILL_RE.findall(body_without_switcher))
         assert named_skills, f"{flow_id} Flow Guide names no /skill-id entries"
-        unknown = sorted(named_skills - allowed_skills)
+        unknown = sorted(named_skills - generated_skills)
         assert not unknown, (
             f"{flow_id} Flow Guide names skills absent from project: {unknown}"
         )

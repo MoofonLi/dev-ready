@@ -18,12 +18,14 @@ Run these steps right after filling `## Project context` in `AGENTS.md` and befo
 - **`superpowers`**: No additional flow setup is needed.
 - **`addyosmani`**: No additional flow setup is needed.
 
-## 3. Initial Git commit & first start (Steps 9–10)
+## 3. Initial Git setup, FastAPI Cloud branch alignment, and hand-off (Steps 9–10)
 
-1. Check whether `<target_dir>/.git` exists. If absent, ask whether to run `git init` and create an initial commit; run them only if the user says yes.
-2. Share the first-start commands:
+1. Check whether `<target_dir>/.git` exists. If absent, ask whether to run `git init`; run it only with explicit user consent.
+2. **FastAPI Cloud branch alignment**: If the chosen Deployment Route is **FastAPI Cloud** and the directory is a Git repository, inspect `<target_dir>/.github/workflows/deploy.yml` (`on.push.branches`, which upstream sets to `master`) and compare it with the repository's actual default branch (`git symbolic-ref --short HEAD`, typically `main`). If they differ, explain that pushes to `main` will not deploy until `deploy.yml` matches, and offer to update `deploy.yml`'s push branch to the actual default branch — modify `deploy.yml` **only with the user's explicit consent**.
+3. If the user wanted Git initialized (or modified setup files), offer to create the initial commit; run `git commit` only after explicit confirmation.
+4. Share the first-start commands:
    ```bash
    docker compose run --rm backend bash scripts/prestart.sh
    docker compose watch
    ```
-3. Tell the user to open a **new agent session** rooted at `<target_dir>` so the generated skills load.
+5. Tell the user to open a **new agent session** rooted at `<target_dir>` so the generated skills load, and add: when you are ready to go live, type `/deploy`.

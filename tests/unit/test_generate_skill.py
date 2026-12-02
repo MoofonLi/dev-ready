@@ -176,11 +176,15 @@ def test_skill_procedure_covers_all_ten_steps_and_fixed_stack_facts() -> None:
     ):
         assert must_ask_topic in text
     assert "Project context" in text
+    assert "Deployment Route" in text
+    assert "FastAPI Cloud" in text
+    assert "undecided" in normalized.casefold()
     assert "FIRST_SUPERUSER" in text
     assert "git init" in text
     assert "docker compose run --rm backend bash scripts/prestart.sh" in text
     assert "docker compose watch" in text
     assert "new agent session" in normalized.casefold()
+    assert "/deploy" in text
 
 
 @pytest.mark.parametrize("surface", REPEATED_FLOW_SURFACES)
@@ -223,7 +227,7 @@ def test_project_context_reference_forbids_secrets_and_lists_fields() -> None:
     assert "password" in lower
     assert "key" in lower
     assert "never" in lower
-    for topic in ("sensitive data", "flow", "design", "language"):
+    for topic in ("sensitive data", "flow", "design", "deployment route", "language"):
         assert topic in lower
 
 
@@ -236,6 +240,9 @@ def test_setup_reference_covers_superuser_and_per_flow_setup() -> None:
     assert "setup-matt-pocock-skills" in text
     assert "superpowers" in text
     assert "addyosmani" in text
+    assert "deploy.yml" in text
+    assert "consent" in text.casefold()
+    assert "/deploy" in text
 
 
 def test_update_reference_covers_stamp_v6_git_and_safe_skill_replacement() -> None:

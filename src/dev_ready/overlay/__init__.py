@@ -15,7 +15,10 @@ from dev_ready.executable_modes import declared_executable_paths
 from dev_ready.intent import Answers
 from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog, UpstreamPin, VendoredPin
 from dev_ready.overlay.executable import apply_executable_modes
-from dev_ready.overlay.infrastructure import documentation_scaffold_paths
+from dev_ready.overlay.infrastructure import (
+    documentation_scaffold_paths,
+    infrastructure_skill_paths,
+)
 from dev_ready.overlay.rendering import TEMPLATE_SUFFIX as _TEMPLATE_SUFFIX
 from dev_ready.overlay.rendering import inject_mounted_enhancements as _inject_mounts
 from dev_ready.overlay.rendering import render_asset as _render_asset
@@ -67,6 +70,8 @@ def build_overlay_content(
     add(templates_root.joinpath("rules", "AGENTS.md.tmpl"), Path("AGENTS.md"))
     add_bytes(Path("CLAUDE.md"), b"@AGENTS.md\n")
     add(templates_root.joinpath("readme", "README.md.tmpl"), Path("README.md"))
+    for source, destination in infrastructure_skill_paths():
+        collect(templates_root.joinpath(*source.parts), destination)
 
     selected_vendored_repos: set[str] = set()
     for component in CATALOG_COMPONENTS:

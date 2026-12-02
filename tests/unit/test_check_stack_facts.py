@@ -87,10 +87,12 @@ def _write_project(
     project = tmp_path / "project"
     (project / "backend" / "scripts").mkdir(parents=True)
     (project / "backend" / "app" / "core").mkdir(parents=True)
+    (project / "backend" / "app" / "api" / "routes").mkdir(parents=True)
     (project / "backend" / "app" / "alembic").mkdir(parents=True)
     (project / "backend" / "tests").mkdir()
     (project / "frontend" / "src" / "client").mkdir(parents=True)
     (project / ".github" / "workflows").mkdir(parents=True)
+    (project / ".agents" / "skills" / "deploy").mkdir(parents=True)
 
     (project / "AGENTS.md").write_text(
         agents + "\n" + _CHANGING_CONFIGURATION, encoding="utf-8"
@@ -122,12 +124,29 @@ strict = true
     (project / "backend" / "app" / "main.py").write_text(
         "from fastapi import FastAPI\n"
         "import sentry_sdk\n"
+        "from app.api.main import api_router\n"
         "from app.core.config import settings\n\n"
         "if settings.SENTRY_DSN and settings.FASTAPI_ENV != \"development\":\n"
         "    sentry_sdk.init(dsn=str(settings.SENTRY_DSN), enable_tracing=True)\n\n"
         "app = FastAPI()\n"
         "app.add_middleware(CORSMiddleware, allow_origins=[settings.FRONTEND_HOST])\n"
+        "app.include_router(api_router, prefix=settings.API_V1_STR)\n"
         'app.frontend("/", directory=FRONTEND_DIR)\n',
+        encoding="utf-8",
+    )
+    (project / "backend" / "app" / "api" / "main.py").write_text(
+        "from fastapi import APIRouter\n"
+        "from app.api.routes import utils\n"
+        "api_router = APIRouter()\n"
+        "api_router.include_router(utils.router)\n",
+        encoding="utf-8",
+    )
+    (project / "backend" / "app" / "api" / "routes" / "utils.py").write_text(
+        "from fastapi import APIRouter\n"
+        'router = APIRouter(prefix="/utils", tags=["utils"])\n'
+        '@router.get("/health-check/")\n'
+        "async def health_check() -> bool:\n"
+        "    return True\n",
         encoding="utf-8",
     )
     (project / "backend" / "app" / "utils.py").write_text(
@@ -149,6 +168,7 @@ strict = true
         encoding="utf-8",
     )
     (project / "backend" / "app" / "core" / "config.py").write_text(
+        'API_V1_STR: str = "/api/v1"\n'
         'FRONTEND_HOST: str = "http://localhost:5173"\n'
         'FASTAPI_ENV: Literal["development"] | None = None\n'
         "FIRST_SUPERUSER: EmailStr\n"
@@ -262,7 +282,64 @@ strict = true
         encoding="utf-8",
     )
     (project / "deployment-docker-compose.md").write_text(
-        "# Deployment with Docker Compose\nSet `DOMAIN` and `POSTGRES_PASSWORD`.\n",
+        "# Deployment with Docker Compose\n"
+        "Set `DOMAIN` and `POSTGRES_PASSWORD`. Uses a `self-hosted` runner.\n",
+        encoding="utf-8",
+    )
+    (project / ".github" / "workflows" / "deploy.yml").write_text(
+        "name: Deploy\n"
+        "on:\n"
+        "  push:\n"
+        "    branches:\n"
+        "      - master\n"
+        "  workflow_dispatch:\n"
+        "jobs:\n"
+        "  deploy:\n"
+        "    steps:\n"
+        "      - env:\n"
+        "          DATABASE_URL: ${{ secrets.DATABASE_URL }}\n"
+        "          PROJECT_NAME: ${{ vars.PROJECT_NAME }}\n"
+        "          SECRET_KEY: ${{ secrets.SECRET_KEY }}\n"
+        "          FIRST_SUPERUSER: ${{ vars.FIRST_SUPERUSER }}\n"
+        "          FIRST_SUPERUSER_PASSWORD: ${{ secrets.FIRST_SUPERUSER_PASSWORD }}\n"
+        "      - env:\n"
+        "          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}\n"
+        "          FASTAPI_CLOUD_APP_ID: ${{ secrets.FASTAPI_CLOUD_APP_ID }}\n",
+        encoding="utf-8",
+    )
+    (project / ".github" / "workflows" / "deploy-docker-compose.yml").write_text(
+        "name: Deploy with Docker Compose\n"
+        "on:\n"
+        "  workflow_dispatch:\n"
+        "jobs:\n"
+        "  deploy:\n"
+        "    runs-on: self-hosted\n"
+        "    env:\n"
+        "      DOMAIN: ${{ vars.DOMAIN }}\n"
+        "      PROJECT_NAME: ${{ vars.PROJECT_NAME }}\n"
+        "      SECRET_KEY: ${{ secrets.SECRET_KEY }}\n"
+        "      FIRST_SUPERUSER: ${{ vars.FIRST_SUPERUSER }}\n"
+        "      FIRST_SUPERUSER_PASSWORD: ${{ secrets.FIRST_SUPERUSER_PASSWORD }}\n"
+        "      SMTP_HOST: ${{ vars.SMTP_HOST }}\n"
+        "      SMTP_USER: ${{ vars.SMTP_USER }}\n"
+        "      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}\n"
+        "      EMAILS_FROM_EMAIL: ${{ vars.EMAILS_FROM_EMAIL }}\n"
+        "      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}\n"
+        "      SENTRY_DSN: ${{ vars.SENTRY_DSN }}\n",
+        encoding="utf-8",
+    )
+    (project / ".agents" / "skills" / "deploy" / "SKILL.md").write_text(
+        "---\nname: deploy\ndisable-model-invocation: true\n---\n"
+        "FastAPI Cloud uses `.github/workflows/deploy.yml` (push branch `master` and `workflow_dispatch`): "
+        "Variables `PROJECT_NAME`, `FIRST_SUPERUSER`; "
+        "Secrets `DATABASE_URL`, `SECRET_KEY`, `FIRST_SUPERUSER_PASSWORD`, "
+        "`FASTAPI_CLOUD_TOKEN`, `FASTAPI_CLOUD_APP_ID`.\n"
+        "Docker Compose VM uses `.github/workflows/deploy-docker-compose.yml` "
+        "(`workflow_dispatch` on `self-hosted`, see `deployment-docker-compose.md`): "
+        "Variables `DOMAIN`, `PROJECT_NAME`, `FIRST_SUPERUSER`, `SMTP_HOST`, "
+        "`SMTP_USER`, `EMAILS_FROM_EMAIL`, `SENTRY_DSN`; "
+        "Secrets `POSTGRES_PASSWORD`, `SECRET_KEY`, `FIRST_SUPERUSER_PASSWORD`, `SMTP_PASSWORD`.\n"
+        "Poll `/api/v1/utils/health-check/`.\n",
         encoding="utf-8",
     )
     return project
@@ -802,3 +879,81 @@ def test_unreadable_forbidden_source_is_not_reported_as_forbidden_evidence(
         in failures
     )
     assert not any("forbidden upstream evidence present" in failure for failure in failures)
+
+
+def test_deploy_skill_missing_deploy_yml_fails_guard(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    (project / ".github" / "workflows" / "deploy.yml").unlink()
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("deploy.yml" in f for f in failures)
+
+
+def test_deploy_skill_missing_deploy_docker_compose_yml_fails_guard(
+    tmp_path: Path,
+) -> None:
+    project = _write_project(tmp_path)
+    (project / ".github" / "workflows" / "deploy-docker-compose.yml").unlink()
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("deploy-docker-compose.yml" in f for f in failures)
+
+
+def test_deploy_skill_push_branch_drift_fails_guard(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    wf = project / ".github" / "workflows" / "deploy.yml"
+    wf.write_text(
+        wf.read_text(encoding="utf-8").replace("- master", "- trunk"),
+        encoding="utf-8",
+    )
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("deploy.yml" in f for f in failures)
+
+
+def test_deploy_skill_workflow_secret_or_variable_drift_fails_guard(
+    tmp_path: Path,
+) -> None:
+    project = _write_project(tmp_path)
+    wf = project / ".github" / "workflows" / "deploy.yml"
+    original = wf.read_text(encoding="utf-8")
+
+    # Removed secret fails
+    wf.write_text(
+        original.replace("secrets.FASTAPI_CLOUD_TOKEN", "secrets.RENAMED_TOKEN"),
+        encoding="utf-8",
+    )
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("deploy.yml" in f for f in failures)
+
+    # Newly added upstream secret fails too
+    wf.write_text(
+        original + "          REDIS_URL: ${{ secrets.REDIS_URL }}\n",
+        encoding="utf-8",
+    )
+    failures_added = check_stack_facts.check_stack_facts(project)
+    assert any("deploy.yml" in f for f in failures_added)
+
+    # Docker Compose workflow variable drift fails
+    wf.write_text(original, encoding="utf-8")
+    compose_wf = project / ".github" / "workflows" / "deploy-docker-compose.yml"
+    compose_wf.write_text(
+        compose_wf.read_text(encoding="utf-8")
+        + "      EXTRA_VAR: ${{ vars.EXTRA_VAR }}\n",
+        encoding="utf-8",
+    )
+    failures_compose = check_stack_facts.check_stack_facts(project)
+    assert any("deploy-docker-compose.yml" in f for f in failures_compose)
+
+
+def test_deploy_skill_health_check_path_drift_fails_guard(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    routes = project / "backend" / "app" / "api" / "routes" / "utils.py"
+    routes.write_text(
+        routes.read_text(encoding="utf-8").replace("/health-check/", "/healthz/"),
+        encoding="utf-8",
+    )
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("health-check" in f or "utils.py" in f for f in failures)
+

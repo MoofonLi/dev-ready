@@ -10,10 +10,11 @@ After `uvx dev-ready==1.0.0 init ...` succeeds, replace the placeholder line und
 - **Sensitive data**: <what accounts, payments, or personal data it handles, or "none beyond standard user login">
 - **Engineering Flow**: `<mattpocock|superpowers|addyosmani>` — <why this flow fits how the developer wants to work>
 - **Design direction**: <selected `frontend-design` / `design-*` reference, or "none selected">
+- **Deployment Route**: <`FastAPI Cloud` | `Docker Compose on a Linux VM` (plus provider if stated) | `unsupported: <platform>` | `undecided`>
 - **Communication**: Converse with the developer in <language><; optional response-style preference if stated>.
 ```
 
 ## Hard rules
 
-- **Never write a password, secret key, token, DSN, or credential value** into `AGENTS.md` or anywhere in `## Project context`. Record only non-secret configuration facts (for example, whether custom superuser email or external SMTP is used, never the password).
+- **Never write a password, secret key, token, DSN, or credential value** into `AGENTS.md` or anywhere in `## Project context`. Record only non-secret configuration facts (for example, the Deployment Route, public domain, or whether custom superuser email or external SMTP is used, never the password).
 - Keep the fixed part of `AGENTS.md` above `## Project context` intact.

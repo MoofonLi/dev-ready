@@ -253,6 +253,157 @@ GENERATED_CONFIG_FACTS = (
             ),
         ),
     ),
+    ClaimFact(
+        "deploy skill FastAPI Cloud workflow and trigger",
+        ".agents/skills/deploy/SKILL.md",
+        (
+            ".github/workflows/deploy.yml",
+            "master",
+            "workflow_dispatch",
+        ),
+        (
+            _file(
+                ".github/workflows/deploy.yml",
+                "push:",
+                "branches:",
+                "- master",
+                "workflow_dispatch:",
+            ),
+        ),
+    ),
+    ClaimFact(
+        "deploy skill FastAPI Cloud secrets and variables",
+        ".agents/skills/deploy/SKILL.md",
+        (
+            "PROJECT_NAME",
+            "FIRST_SUPERUSER",
+            "DATABASE_URL",
+            "SECRET_KEY",
+            "FIRST_SUPERUSER_PASSWORD",
+            "FASTAPI_CLOUD_TOKEN",
+            "FASTAPI_CLOUD_APP_ID",
+        ),
+        (
+            _file(
+                ".github/workflows/deploy.yml",
+                "vars.PROJECT_NAME",
+                "vars.FIRST_SUPERUSER",
+                "secrets.DATABASE_URL",
+                "secrets.SECRET_KEY",
+                "secrets.FIRST_SUPERUSER_PASSWORD",
+                "secrets.FASTAPI_CLOUD_TOKEN",
+                "secrets.FASTAPI_CLOUD_APP_ID",
+            ),
+        ),
+    ),
+    ClaimFact(
+        "deploy skill Docker Compose workflow and runner",
+        ".agents/skills/deploy/SKILL.md",
+        (
+            ".github/workflows/deploy-docker-compose.yml",
+            "workflow_dispatch",
+            "self-hosted",
+            "deployment-docker-compose.md",
+        ),
+        (
+            _file(
+                ".github/workflows/deploy-docker-compose.yml",
+                "workflow_dispatch:",
+                "runs-on: self-hosted",
+            ),
+            _file("deployment-docker-compose.md", "self-hosted"),
+        ),
+    ),
+    ClaimFact(
+        "deploy skill Docker Compose secrets and variables",
+        ".agents/skills/deploy/SKILL.md",
+        (
+            "DOMAIN",
+            "PROJECT_NAME",
+            "FIRST_SUPERUSER",
+            "SMTP_HOST",
+            "SMTP_USER",
+            "EMAILS_FROM_EMAIL",
+            "SENTRY_DSN",
+            "POSTGRES_PASSWORD",
+            "SECRET_KEY",
+            "FIRST_SUPERUSER_PASSWORD",
+            "SMTP_PASSWORD",
+        ),
+        (
+            _file(
+                ".github/workflows/deploy-docker-compose.yml",
+                "vars.DOMAIN",
+                "vars.PROJECT_NAME",
+                "vars.FIRST_SUPERUSER",
+                "vars.SMTP_HOST",
+                "vars.SMTP_USER",
+                "vars.EMAILS_FROM_EMAIL",
+                "vars.SENTRY_DSN",
+                "secrets.POSTGRES_PASSWORD",
+                "secrets.SECRET_KEY",
+                "secrets.FIRST_SUPERUSER_PASSWORD",
+                "secrets.SMTP_PASSWORD",
+            ),
+        ),
+    ),
+    ClaimFact(
+        "deploy skill health-check path",
+        ".agents/skills/deploy/SKILL.md",
+        ("/api/v1/utils/health-check/",),
+        (
+            _file("backend/app/core/config.py", 'API_V1_STR: str = "/api/v1"'),
+            _file(
+                "backend/app/main.py",
+                "app.include_router(api_router, prefix=settings.API_V1_STR)",
+            ),
+            _file("backend/app/api/main.py", "api_router.include_router(utils.router)"),
+            _file(
+                "backend/app/api/routes/utils.py",
+                'APIRouter(prefix="/utils"',
+                '@router.get("/health-check/")',
+            ),
+        ),
+    ),
+)
+
+_WORKFLOW_CONTEXT_REF = re.compile(r"\$\{\{\s*(secrets|vars)\.([A-Z0-9_]+)\s*\}\}")
+_EXPECTED_WORKFLOW_ENVS: tuple[tuple[str, frozenset[str], frozenset[str]], ...] = (
+    (
+        ".github/workflows/deploy.yml",
+        frozenset(
+            {
+                "DATABASE_URL",
+                "SECRET_KEY",
+                "FIRST_SUPERUSER_PASSWORD",
+                "FASTAPI_CLOUD_TOKEN",
+                "FASTAPI_CLOUD_APP_ID",
+            }
+        ),
+        frozenset({"PROJECT_NAME", "FIRST_SUPERUSER"}),
+    ),
+    (
+        ".github/workflows/deploy-docker-compose.yml",
+        frozenset(
+            {
+                "POSTGRES_PASSWORD",
+                "SECRET_KEY",
+                "FIRST_SUPERUSER_PASSWORD",
+                "SMTP_PASSWORD",
+            }
+        ),
+        frozenset(
+            {
+                "DOMAIN",
+                "PROJECT_NAME",
+                "FIRST_SUPERUSER",
+                "SMTP_HOST",
+                "SMTP_USER",
+                "EMAILS_FROM_EMAIL",
+                "SENTRY_DSN",
+            }
+        ),
+    ),
 )
 
 _STACK_SENTENCE = (
@@ -714,6 +865,37 @@ def check_stack_facts(
     )
     if (project_dir / ".env").is_file():
         failures.extend(_claim_failures(project_dir, repository_root, GENERATED_CONFIG_FACTS))
+        failures.extend(_deploy_workflow_env_failures(project_dir))
+    return failures
+
+
+def _deploy_workflow_env_failures(project_dir: Path) -> list[str]:
+    """Fail when an upstream deploy workflow adds, drops, or renames Secrets or Variables."""
+    failures: list[str] = []
+    for rel_path, expected_secrets, expected_vars in _EXPECTED_WORKFLOW_ENVS:
+        wf_path = project_dir / rel_path
+        if not wf_path.is_file():
+            continue
+        try:
+            text = wf_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        found_secrets = {
+            name for kind, name in _WORKFLOW_CONTEXT_REF.findall(text) if kind == "secrets"
+        }
+        found_vars = {
+            name for kind, name in _WORKFLOW_CONTEXT_REF.findall(text) if kind == "vars"
+        }
+        if found_secrets != expected_secrets:
+            failures.append(
+                f"deploy workflow secrets drift in {rel_path}: "
+                f"expected {sorted(expected_secrets)}, got {sorted(found_secrets)}"
+            )
+        if found_vars != expected_vars:
+            failures.append(
+                f"deploy workflow variables drift in {rel_path}: "
+                f"expected {sorted(expected_vars)}, got {sorted(found_vars)}"
+            )
     return failures
 
 
