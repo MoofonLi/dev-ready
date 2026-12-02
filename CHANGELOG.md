@@ -4,24 +4,23 @@ All notable changes to dev-ready are documented here.
 
 ## [1.0.0] — 2026-12-01
 
-### Added
-
-- **The `dev-ready` skill now sets up the project it generates and updates skills later.** Installed via `npx skills add MoofonLi/dev-ready --skill dev-ready` (`SKILL.md` plus `references/`), it converses in your language, checks `uv`/Docker/`git`, interviews and runs a version-pinned `uvx dev-ready==X.Y.Z init` command, fills `## Project context` in `AGENTS.md`, offers superuser and flow setup before first start, offers an initial Git commit, and provides a Git-backed update mode that refreshes untouched skills under `.agents/skills/` without touching application code, `.env`, or `## Project context`.
-- **One committed `.claude/skills -> ../.agents/skills` symlink in every generated project.** Both Claude Code and `.agents/skills/`-native agents (such as Antigravity) discover the exact same skill files out of the box after cloning.
-- **`AGENTS.md` gains `## Changing configuration`, a configuration-sync rule, provenance note, and `## Project context`.** Generated `README.md` folds in the selected Engineering Flow's guide and a concise `## Deployment configuration` pointer for SMTP and Sentry.
-
-### Changed
-
-- **Copier-free upstream tarball fetch at `77e550a`.** `dev-ready init` now downloads the pinned `fastapi/full-stack-fastapi-template` archive directly with Python's standard library (`tarfile` `filter="data"`), requiring neither `copier` nor `git` to generate a project. Generated projects match upstream's new topology: React built into and served by FastAPI on `http://localhost:8000`, `docker compose run --rm backend bash scripts/prestart.sh` before `docker compose watch`, Mailpit for local email, and upstream's tracked local-development `.env` with `PROJECT_NAME` set.
-- **Non-interactive CLI with a flat `--with` catalog.** `dev-ready init [PROJECT_NAME] [--dir PATH] [--flow ID] [--with IDS] [-y|--yes]` runs without interactive prompts, and `rich` is now the sole runtime dependency. `.dev-ready.json` simplifies to write-only stamp version 6.
-- **Platform support narrows to macOS, Linux, and Windows via WSL** (or Windows Developer Mode where POSIX directory symlinks are enabled).
-
 ### Removed
 
 - **`dev-ready check` and `dev-ready upgrade` commands** (exit codes 6–9, stamp inventory hashing, and automatic pre-1.0 project migration). Removed commands and pre-1.0 flags exit 2 with instructions to reinstall the `dev-ready` skill.
 - **Interactive terminal prompts, Category flags (`--categories`, `--dev`, `--security`, `--quality`, `--design`, `--token-optimize`), `--agents`, and `--development-loop`.**
 - **Agent Targets, per-skill links, Windows directory junctions, `setup-project` inside generated projects, Token Optimize items (`caveman`, `i-have-adhd`, `code-memory`), and `.mcp.json` generation.**
-- **Claude Code and Codex plugin manifests.** Distribute and install exclusively via `npx skills add MoofonLi/dev-ready --skill dev-ready`.
+
+### Changed
+
+- **Copier-free upstream tarball fetch at `77e550a`.** `dev-ready init` now downloads the pinned `fastapi/full-stack-fastapi-template` archive directly with Python's standard library (`tarfile` `filter="data"`), requiring neither `copier` nor `git` to generate a project. Generated projects match upstream's new topology: React built into and served by FastAPI on `http://localhost:8000`, `docker compose run --rm backend bash scripts/prestart.sh` before `docker compose watch`, Mailpit for local email, and upstream's tracked local-development `.env` with `PROJECT_NAME` set.
+- **Non-interactive CLI with a flat `--with` catalog.** `dev-ready init [PROJECT_NAME] [--dir PATH] [--flow ID] [--with IDS] [-y|--yes]` runs without interactive prompts, and `rich` is now the sole runtime dependency. `.dev-ready.json` simplifies to write-only stamp version 6.
+- **Platform support narrows to macOS and Linux, with Windows through WSL.**
+
+### Added
+
+- **The `dev-ready` skill now sets up the project it generates and updates skills later.** Installed via `npx skills add MoofonLi/dev-ready --skill dev-ready` (`SKILL.md` plus `references/`), it converses in your language, checks `uv`/Docker/`git`, interviews and runs a version-pinned `uvx dev-ready==X.Y.Z init` command, fills `## Project context` in `AGENTS.md`, offers superuser and flow setup before first start, offers an initial Git commit, and provides a Git-backed update mode that refreshes untouched skills under `.agents/skills/` without touching application code, `.env`, or `## Project context`.
+- **One committed `.claude/skills -> ../.agents/skills` symlink in every generated project.** Both Claude Code and `.agents/skills/`-native agents (such as Antigravity) discover the exact same skill files out of the box after cloning.
+- **`AGENTS.md` gains `## Changing configuration`, a configuration-sync rule, provenance note, and `## Project context`.** Generated `README.md` folds in the selected Engineering Flow's guide and a concise `## Deployment configuration` pointer for SMTP and Sentry.
 
 ## [0.13.0] — 2026-08-30
 

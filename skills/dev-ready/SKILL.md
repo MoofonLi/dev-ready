@@ -19,7 +19,7 @@ Every dev-ready project uses FastAPI, React, PostgreSQL, and Docker Compose. Eve
 Follow these 10 steps in order:
 
 1. **Converse in the user's language.** Match the language of the user's request naturally; do not ask which language to speak unless the prompt leaves it genuinely unclear.
-2. **Check prerequisites (`uv`, Docker, and `git`).** Verify which of `uv`, `docker` (`docker compose`), and `git` are installed (`git` is optional for generation itself, needed for an initial commit or future skill updates; Docker is needed to run the stack; Windows requires WSL or Developer Mode for `.claude/skills`). Tell the user clearly how to install anything missing, and never install tools silently.
+2. **Check prerequisites (`uv`, Docker, and `git`).** Verify which of `uv`, `docker` (`docker compose`), and `git` are installed (`git` is optional for generation itself, needed for an initial commit or future skill updates; Docker is needed to run the stack; on Windows, run everything inside WSL). Tell the user clearly how to install anything missing, and never install tools silently.
 3. **Interview the Must-Asks.** Resolve any unanswered items concisely (do not re-ask anything the user already stated):
    - **Name and destination** (`PROJECT_NAME` and `--dir`; occupied directories are allowed when top-level entries do not collide; never delete existing files).
    - **Sensitive data** — accounts, payments, or personal data → offer `security-audit` (`references/items.md`).

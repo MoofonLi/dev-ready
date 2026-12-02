@@ -71,4 +71,4 @@ Copies of these skills written into generated projects may be modified by dev-re
 
 Unless attributed above, content authored by dev-ready and written into a generated project is original to this project and is not derived from a third-party source.
 
-Runtime Python dependencies (e.g. `questionary`) are ordinary PyPI packages resolved by the installer at install time; they are not vendored into this package and each carries its own license via its own PyPI distribution.
+Runtime Python dependencies (e.g. `rich`) are ordinary PyPI packages resolved by the installer at install time; they are not vendored into this package and each carries its own license via its own PyPI distribution.

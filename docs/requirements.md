@@ -31,7 +31,7 @@ Status: v1.0 product contract (governed by [ADR-032](decisions/adr-032-v1-simpli
 - **NFR-2 — Provenance & byte-identical vendoring (ADR-008, ADR-009, FR-16)**: Every third-party asset is pinned by 40-hex commit in `manifest.json`, attributed in `THIRD_PARTY_NOTICES.md`, and verified byte-identical in CI (`vendored-drift`).
 - **NFR-3 — Grounded upstream facts (ADR-022, ADR-023)**: dev-ready never modifies upstream application source, and every upstream stack/config claim in generated files, READMEs, and the skill is checked against the pinned tree by `scripts/check_stack_facts.py` and live Docker health checks in CI (`generate-and-verify`).
 - **NFR-4 — Language boundary (ADR-016, ADR-032)**: All CLI output, source, tests, docs, and generated files are English (`README.zh-TW.md` is the sole Chinese repository overview; the Generation Skill converses in the user's language).
-- **NFR-5 — Supported platforms (FR-57)**: macOS and Linux natively; Windows via WSL (or Windows Developer Mode where POSIX-compatible directory symlinks are enabled).
+- **NFR-5 — Supported platforms (FR-57)**: macOS and Linux natively; Windows through WSL.
 
 ## Out of Scope
 
