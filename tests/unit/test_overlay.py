@@ -9,6 +9,7 @@ import pytest
 
 import json
 
+from catalog_helpers import FLOW_IDS
 from dev_ready import __version__
 from dev_ready.errors import InvalidArgumentsError, OverlayError
 from dev_ready.manifest import CatalogItem, ComponentCatalog, ItemPath, UpstreamPin, load_default_manifest
@@ -1390,7 +1391,7 @@ def test_wayfinder_and_research_ship_only_with_mattpocock_and_not_ask_matt(
 def test_flow_gap_fill_skills_ship_only_with_their_flow(
     tmp_path: Path, skill: str, owner: str
 ) -> None:
-    for flow_id in ("mattpocock", "superpowers", "addyosmani"):
+    for flow_id in FLOW_IDS:
         selection = ProjectSelection.from_items(
             CATALOG,
             skills=frozenset({flow_id}),
@@ -2008,7 +2009,7 @@ def test_generated_agents_md_preserves_mattpocock_user_invoked_claim() -> None:
 _OPTIONAL_REPLY_AND_MAP_SKILLS = ("caveman", "i-have-adhd", "graphify")
 
 
-@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+@pytest.mark.parametrize("flow_id", FLOW_IDS)
 def test_reply_skills_and_code_map_ship_only_when_selected(
     tmp_path: Path, flow_id: str
 ) -> None:

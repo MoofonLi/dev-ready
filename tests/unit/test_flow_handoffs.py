@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from catalog_helpers import FLOW_IDS, skill_owners
 from dev_ready.intent import Answers, ProjectSelection
 from dev_ready.manifest import load_default_manifest
 from dev_ready.overlay import build_overlay_content
 
-FLOW_IDS: tuple[str, ...] = ("mattpocock", "superpowers", "addyosmani")
 
 _ID = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
 _FENCED_BLOCK_RE = re.compile(r"^```.*?^```$", flags=re.MULTILINE | re.DOTALL)
@@ -97,11 +97,11 @@ def test_every_shipped_skill_hands_off_only_to_shipped_skills(
     )
     skills = _project_skills(overlay)
 
-    owner: dict[str, str] = {}
-    for item_id, item in optional_skill_items.items():
-        for item_path in item.paths:
-            if item_path.dest.startswith(".agents/skills/"):
-                owner[Path(item_path.dest).name] = item_id
+    owner = {
+        name: item_id
+        for name, item_id in skill_owners(catalog).items()
+        if item_id in optional_skill_items
+    }
     flow_skills = {name for name in skills if name not in owner}
     assert "deploy" in flow_skills
 

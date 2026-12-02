@@ -11,6 +11,7 @@ from typing import Literal, NamedTuple
 
 import pytest
 
+from catalog_helpers import FLOW_IDS, shipped_skill_ids
 from dev_ready.cli import build_answers, build_parser
 from dev_ready.intent import Answers, ProjectSelection
 from dev_ready.manifest import load_default_manifest
@@ -200,15 +201,6 @@ def test_repeated_flow_strings_quote_the_manifest_verbatim(
         assert text.count(value) >= surface.minimum_count, (*surface, value)
 
 
-def _shipped_skill_ids() -> frozenset[str]:
-    return frozenset(
-        path.dest.rsplit("/", 1)[-1]
-        for item in CATALOG["skills"]
-        for path in item.paths
-        if path.dest.startswith(".agents/skills/")
-    ) | {"deploy"}
-
-
 def test_flows_reference_compares_flows_plainly_and_recommends_mattpocock() -> None:
     text = FLOWS_REF_PATH.read_text(encoding="utf-8")
     comparison = _section(text, "Comparison", 2)
@@ -220,7 +212,7 @@ def test_flows_reference_compares_flows_plainly_and_recommends_mattpocock() -> N
     named = {
         name
         for name in re.findall(r"`([^`]+)`", comparison)
-        if name in _shipped_skill_ids()
+        if name in shipped_skill_ids(CATALOG)
     }
     assert not named, f"comparison names skill ids: {sorted(named)}"
     assert comparison.rstrip().endswith("If you are unsure, choose `mattpocock`.")
@@ -229,7 +221,7 @@ def test_flows_reference_compares_flows_plainly_and_recommends_mattpocock() -> N
     assert "Do not read this section aloud." in _section(text, "Reference", 2)
 
 
-@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+@pytest.mark.parametrize("flow_id", FLOW_IDS)
 def test_flows_reference_teaches_how_to_start_with_four_flow_guide_links(
     flow_id: str,
 ) -> None:
@@ -244,7 +236,7 @@ def test_flows_reference_teaches_how_to_start_with_four_flow_guide_links(
     assert 3 <= len(sentences) <= 5, sentences
     commands = set(re.findall(r"`/([a-z0-9-]+)`", prose))
     assert commands, f"{flow_id} How to start names no command to type"
-    assert commands <= _shipped_skill_ids()
+    assert commands <= shipped_skill_ids(CATALOG)
     links = re.findall(r"<(https://[^>]+)>", block)
     base = f"https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/{flow_id}/README"
     assert links == [
@@ -436,7 +428,7 @@ def test_must_asks_follow_fr_66_order_and_name_no_ids() -> None:
 
     item_ids = {
         item.id for component in CATALOG.values() for item in component
-    } | _shipped_skill_ids()
+    } | shipped_skill_ids(CATALOG)
     named = {
         name for name in re.findall(r"`([^`]+)`", must_asks) if name in item_ids
     }

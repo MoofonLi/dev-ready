@@ -8,6 +8,7 @@ from dataclasses import replace
 
 import pytest
 
+from catalog_helpers import shipped_skill_ids
 from dev_ready.manifest import CatalogItem, load_default_manifest
 
 _EXPECTED_CRITERIA_COUNT = 3
@@ -49,16 +50,6 @@ def check_flow_selection_criteria_counts(loops: Iterable[CatalogItem]) -> None:
     )
 
 
-def _shipped_skill_ids() -> frozenset[str]:
-    catalog = load_default_manifest().components
-    return frozenset(
-        path.dest.rsplit("/", 1)[-1]
-        for item in catalog["skills"]
-        for path in item.paths
-        if path.dest.startswith(".agents/skills/")
-    ) | {"deploy"}
-
-
 def _loop(*criteria: str) -> CatalogItem:
     return CatalogItem(
         id="test-flow",
@@ -84,7 +75,7 @@ def test_default_manifest_flows_satisfy_selection_criteria_invariants() -> None:
     loops = load_default_manifest().components.loops()
     assert loops
     for loop in loops:
-        check_flow_selection_criteria(loop, _shipped_skill_ids())
+        check_flow_selection_criteria(loop, shipped_skill_ids())
     check_flow_selection_criteria_counts(loops)
 
 
