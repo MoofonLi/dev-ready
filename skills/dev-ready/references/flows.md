@@ -1,33 +1,78 @@
 # Engineering Flows (`--flow`)
 
-Every generated project includes one Engineering Flow (`mattpocock` by default). Present the three options using their manifest descriptions and verbatim `choose_when` criteria below.
+Every generated project includes one Engineering Flow (`mattpocock` by default). The flow decides how the user and the agent work together after generation.
 
-## `mattpocock` — Matt Pocock's skills (default)
+How to use this file:
+
+- **Comparison** is what the user hears when choosing. Convey it in the Conversation Language, in your own words. Refer to each flow by its title. Never say a skill id, flag, or the field names behind it.
+- **How to start** is what the user hears at hand-off (procedure step 10), for the chosen flow only.
+- **Reference** is for you. Do not read it aloud.
+
+## Comparison
+
+For each flow: who decides the next step, what it suits best, and where its work ends.
+
+### Matt Pocock's skills (`mattpocock`, default)
 
 A user-driven Engineering Flow whose steps stay in one working session.
 
-- Choose this flow when you want to start each `chain` entry yourself.
-- Choose it when the work's shape needs `grill-with-docs`, `grilling`, or `domain-modeling` before specification.
-- Choose it when one session should carry the work through `to-spec`, `to-tickets`, and `implement`.
+- You start every step yourself, and nothing moves on until you say so.
+- Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build it in one conversation.
+- Ends when the code is built, tested, and reviewed.
 
-Default chain: `grill-with-docs` → `to-spec` → `to-tickets` → `implement` → `improve-codebase-architecture` (user-invoked).
-
-## `superpowers` — Superpowers
+### Superpowers (`superpowers`)
 
 A model-driven Engineering Flow whose implementation can fan out across fresh subagents.
 
-- Choose this flow when its model-driven `invocation` should start each chain entry after setup.
-- Choose it when implementation should fan out through `subagent-driven-development` or `executing-plans`.
-- Choose it when `verification-before-completion` should run before work is declared complete.
+- Once the plan is agreed, the agent moves through the steps on its own.
+- Best for larger, multi-part work, which it splits across fresh helper sessions so the agent stays sharp.
+- Ends when the work is checked and finished on its own branch.
 
-Default chain: `brainstorming` → `using-git-worktrees` → `writing-plans` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch` (model-invoked).
-
-## `addyosmani` — Addy Osmani's Agent Skills
+### Addy Osmani's Agent Skills (`addyosmani`)
 
 A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping.
 
-- Choose this flow when `spec-driven-development` should produce a written spec before any code exists.
-- Choose it when the work runs to production and wants `security-and-hardening`, `performance-optimization`, and `observability-and-instrumentation` beside the build steps.
-- Choose it when its `chain` should end at `shipping-and-launch` rather than at a finished branch.
+- The agent drives each step from a written spec.
+- Best when the app will go live for real users, because security, speed, and monitoring checks are built into the steps.
+- Ends at a launch checklist.
 
-Default chain: `spec-driven-development` → `planning-and-task-breakdown` → `incremental-implementation` → `test-driven-development` → `code-review-and-quality` → `shipping-and-launch` (model-invoked).
+If you are unsure, choose `mattpocock`.
+
+## How to start
+
+Give the chosen flow's block in the Conversation Language, then link the Flow Guide whose language matches. When none matches, link the English one.
+
+### `mattpocock`
+
+Describe what you want to build or change in plain words. Then type `/grill-with-docs`, and the agent questions you until the details are clear. For work that fits one session, type `/implement` next. For bigger work, type `/to-spec` and then `/to-tickets`, and run `/implement` once per ticket. For a bug, start with `/diagnosing-bugs` instead.
+
+- English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md>
+- Français: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md>
+- 简体中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-CN.md>
+- 繁體中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-TW.md>
+
+### `superpowers`
+
+Describe what you want to build or change in plain words, and the agent starts brainstorming with you on its own. If it does not, type `/brainstorming`. Answer its questions, and approve the design and the written plan when they look right. After that, it works on a separate branch, builds in fresh helper sessions, and checks the result before it reports back. You step in when it asks for a decision.
+
+- English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md>
+- Français: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md>
+- 简体中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md>
+- 繁體中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md>
+
+### `addyosmani`
+
+Describe what you want to build or change in plain words, and the agent writes a short spec first and asks you to confirm it. If the idea is still rough, type `/interview-me` or `/idea-refine` before that. Once you approve the spec, the agent plans small tasks and builds and tests them one at a time. When the app is ready for real users, it walks you through a launch checklist, and you type `/deploy` to go live.
+
+- English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md>
+- Français: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md>
+- 简体中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md>
+- 繁體中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md>
+
+## Reference
+
+Skill ids and Flow Chains, for your own use. Do not read this section aloud.
+
+- `mattpocock` (user-invoked): `grill-with-docs` → `to-spec` → `to-tickets` → `implement` → `improve-codebase-architecture`. Also ships `grilling`, `domain-modeling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `setup-matt-pocock-skills`, `wayfinder`, `research`, and `prototype`.
+- `superpowers` (model-invoked): `brainstorming` → `using-git-worktrees` → `writing-plans` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`.
+- `addyosmani` (model-invoked): `spec-driven-development` → `planning-and-task-breakdown` → `incremental-implementation` → `test-driven-development` → `code-review-and-quality` → `shipping-and-launch`. Also ships `interview-me`, `idea-refine`, and specialist skills for security, performance, and observability.

@@ -907,9 +907,9 @@
           "kind": "development-loop",
           "description": "A user-driven Engineering Flow whose steps stay in one working session.",
           "choose_when": [
-            "Choose this flow when you want to start each `chain` entry yourself.",
-            "Choose it when the work's shape needs `grill-with-docs`, `grilling`, or `domain-modeling` before specification.",
-            "Choose it when one session should carry the work through `to-spec`, `to-tickets`, and `implement`."
+            "You start every step yourself, and nothing moves on until you say so.",
+            "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build it in one conversation.",
+            "Ends when the code is built, tested, and reviewed."
           ],
           "mode": "vendor",
           "license": "MIT",
@@ -1024,9 +1024,9 @@
           "kind": "development-loop",
           "description": "A model-driven Engineering Flow whose implementation can fan out across fresh subagents.",
           "choose_when": [
-            "Choose this flow when its model-driven `invocation` should start each chain entry after setup.",
-            "Choose it when implementation should fan out through `subagent-driven-development` or `executing-plans`.",
-            "Choose it when `verification-before-completion` should run before work is declared complete."
+            "Once the plan is agreed, the agent moves through the steps on its own.",
+            "Best for larger, multi-part work, which it splits across fresh helper sessions so the agent stays sharp.",
+            "Ends when the work is checked and finished on its own branch."
           ],
           "mode": "vendor",
           "license": "MIT",
@@ -1128,9 +1128,9 @@
           "kind": "development-loop",
           "description": "A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping.",
           "choose_when": [
-            "Choose this flow when `spec-driven-development` should produce a written spec before any code exists.",
-            "Choose it when the work runs to production and wants `security-and-hardening`, `performance-optimization`, and `observability-and-instrumentation` beside the build steps.",
-            "Choose it when its `chain` should end at `shipping-and-launch` rather than at a finished branch."
+            "The agent drives each step from a written spec.",
+            "Best when the app will go live for real users, because security, speed, and monitoring checks are built into the steps.",
+            "Ends at a launch checklist."
           ],
           "mode": "vendor",
           "license": "MIT",

@@ -204,6 +204,63 @@ def test_repeated_flow_strings_quote_the_manifest_verbatim(
         assert text.count(value) >= surface.minimum_count, (*surface, value)
 
 
+def _shipped_skill_ids() -> frozenset[str]:
+    return frozenset(
+        path.dest.rsplit("/", 1)[-1]
+        for item in CATALOG["skills"]
+        for path in item.paths
+        if path.dest.startswith(".agents/skills/")
+    ) | {"deploy"}
+
+
+def test_flows_reference_compares_flows_plainly_and_recommends_mattpocock() -> None:
+    text = FLOWS_REF_PATH.read_text(encoding="utf-8")
+    comparison = _section(text, "Comparison", 2)
+
+    for flow in CATALOG.loops():
+        assert flow.display_name in comparison
+        for clause in flow.choose_when:
+            assert clause in comparison
+    named = {
+        name
+        for name in re.findall(r"`([^`]+)`", comparison)
+        if name in _shipped_skill_ids()
+    }
+    assert not named, f"comparison names skill ids: {sorted(named)}"
+    assert comparison.rstrip().endswith("If you are unsure, choose `mattpocock`.")
+    assert "own words" in text
+    assert "verbatim `choose_when`" not in text
+    assert "Do not read this section aloud." in _section(text, "Reference", 2)
+
+
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+def test_flows_reference_teaches_how_to_start_with_four_flow_guide_links(
+    flow_id: str,
+) -> None:
+    how_to_start = _section(
+        FLOWS_REF_PATH.read_text(encoding="utf-8"), "How to start", 2
+    )
+    block = _section(how_to_start, f"`{flow_id}`", 3)
+    prose = " ".join(
+        line for line in block.splitlines() if line and not line.startswith("- ")
+    )
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", prose.strip()) if s]
+    assert 3 <= len(sentences) <= 5, sentences
+    commands = set(re.findall(r"`/([a-z0-9-]+)`", prose))
+    assert commands, f"{flow_id} How to start names no command to type"
+    assert commands <= _shipped_skill_ids()
+    links = re.findall(r"<(https://[^>]+)>", block)
+    base = f"https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/{flow_id}/README"
+    assert links == [
+        f"{base}.md",
+        f"{base}.fr.md",
+        f"{base}.zh-CN.md",
+        f"{base}.zh-TW.md",
+    ]
+    for link in links:
+        assert (REPO_ROOT / link.split("/blob/main/", 1)[1]).is_file()
+
+
 def test_items_reference_matches_manifest_catalog() -> None:
     text = ITEMS_REF_PATH.read_text(encoding="utf-8")
     design_section = _section(text, "design items", 3)

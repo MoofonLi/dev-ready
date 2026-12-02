@@ -1434,9 +1434,9 @@ def test_default_manifest_loads_mattpocock_declarations() -> None:
     mattpocock = next(item for item in manifest.components.loops() if item.id == "mattpocock")
     assert mattpocock.invocation == "user"
     assert mattpocock.choose_when == (
-        "Choose this flow when you want to start each `chain` entry yourself.",
-        "Choose it when the work's shape needs `grill-with-docs`, `grilling`, or `domain-modeling` before specification.",
-        "Choose it when one session should carry the work through `to-spec`, `to-tickets`, and `implement`.",
+        "You start every step yourself, and nothing moves on until you say so.",
+        "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build it in one conversation.",
+        "Ends when the code is built, tested, and reviewed.",
     )
     assert mattpocock.chain == (
         "grill-with-docs",
@@ -1534,9 +1534,9 @@ def test_default_manifest_loads_superpowers_declarations() -> None:
     assert superpowers.display_name == "Superpowers"
     assert superpowers.invocation == "model"
     assert superpowers.choose_when == (
-        "Choose this flow when its model-driven `invocation` should start each chain entry after setup.",
-        "Choose it when implementation should fan out through `subagent-driven-development` or `executing-plans`.",
-        "Choose it when `verification-before-completion` should run before work is declared complete.",
+        "Once the plan is agreed, the agent moves through the steps on its own.",
+        "Best for larger, multi-part work, which it splits across fresh helper sessions so the agent stays sharp.",
+        "Ends when the work is checked and finished on its own branch.",
     )
     assert superpowers.description == (
         "A model-driven Engineering Flow whose implementation can fan out across fresh subagents."
