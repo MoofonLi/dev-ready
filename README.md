@@ -46,7 +46,13 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## Keeping skills up to date
 
-Every generated file is yours to edit from day one. When a new version of dev-ready ships, ask your coding agent to run the `dev-ready` skill's update mode: it refreshes untouched skills in `.agents/skills/`, shows a diff before changing any skill you edited, and never touches your application code, `.env`, or `## Project context`.
+Every generated file is yours to edit from day one. When a new version of dev-ready ships, first update the `dev-ready` skill itself, because it pins the dev-ready version it runs:
+
+```bash
+npx skills update dev-ready
+```
+
+Then ask your coding agent to run the `dev-ready` skill's update mode in your project: it refreshes untouched skills in `.agents/skills/`, shows a diff before changing any skill you edited, and never touches your application code, `.env`, or `## Project context`.
 
 ## Requirements
 

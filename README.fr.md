@@ -46,7 +46,13 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## Garder les compétences à jour
 
-Chaque fichier généré vous appartient dès le premier jour. Lorsqu'une nouvelle version de dev-ready sort, demandez à votre agent de code d'exécuter le mode mise à jour de la compétence `dev-ready` : il actualise les compétences non modifiées dans `.agents/skills/`, présente un diff avant de toucher celles que vous avez éditées et ne modifie jamais votre code applicatif, `.env` ni `## Project context`.
+Chaque fichier généré vous appartient dès le premier jour. Lorsqu'une nouvelle version de dev-ready sort, mettez d'abord à jour la compétence `dev-ready` elle-même, car elle fixe la version de dev-ready qu'elle exécute :
+
+```bash
+npx skills update dev-ready
+```
+
+Demandez ensuite à votre agent de code d'exécuter le mode mise à jour de la compétence `dev-ready` dans votre projet : il actualise les compétences non modifiées dans `.agents/skills/`, présente un diff avant de toucher celles que vous avez éditées et ne modifie jamais votre code applicatif, `.env` ni `## Project context`.
 
 ## Prérequis
 

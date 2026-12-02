@@ -46,7 +46,13 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## 保持技能更新
 
-產生的每個檔案從第一天起就完全屬於你。當 dev-ready 發布新版本時，請你的程式開發代理執行 `dev-ready` 技能的更新模式：它會更新 `.agents/skills/` 中未修改過的技能，在更動任何你編輯過的技能前先顯示差異比對，且絕不觸碰應用程式碼、`.env` 或 `## Project context`。
+產生的每個檔案從第一天起就完全屬於你。當 dev-ready 發布新版本時，請先更新 `dev-ready` 技能本身，因為它固定了所執行的 dev-ready 版本：
+
+```bash
+npx skills update dev-ready
+```
+
+接著請你的程式開發代理在專案中執行 `dev-ready` 技能的更新模式：它會更新 `.agents/skills/` 中未修改過的技能，在更動任何你編輯過的技能前先顯示差異比對，且絕不觸碰應用程式碼、`.env` 或 `## Project context`。
 
 ## 環境需求
 
