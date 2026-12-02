@@ -74,6 +74,13 @@ from that step's `paths` entry and never derived from the step id so identically
 named skills from different upstreams never collide in the package (ADR-029).
 _Avoid_: skill path, template path, vendor dir, skill folder
 
+**Flow Guide**:
+The per-[[Engineering Flow]] usage guide that maps one fixed set of development
+situations (tiny change, single-session feature, multi-session feature, huge or
+ambiguous goal, bug or regression, first deployment, each deployment, unsure) to
+that flow's skills, naming only skills a generated project contains (ADR-033).
+_Avoid_: flow intro, cheat sheet, playbook, routing table
+
 **Flow Selection Criteria**:
 The ordered list of observable situations that tell a user which
 [[Engineering Flow]] to pick, declared per flow in `manifest.json` as
@@ -112,14 +119,15 @@ The skill package distributed at `skills/dev-ready/` (`SKILL.md` plus
 dev-ready's primary entry point: it converses in the user's language, resolves
 the [[Must-Ask]]s, runs one version-pinned `uvx dev-ready==X.Y.Z init` command,
 fills [[Project Context]], walks superuser and flow setup before first start,
-offers an initial Git commit, and provides [[Update Mode]].
+offers an initial Git commit, records the [[Deployment Route]], and provides
+[[Update Mode]].
 _Avoid_: setup skill, init skill, bootstrap skill, generate skill
 
 **Project Context**:
 The `## Project context` section at the end of a generated `AGENTS.md` recording
 what the project builds, who it serves, sensitive data, the chosen
-[[Engineering Flow]] and why, design direction, and communication language
-(ADR-032, FR-60). Written by the [[Generation Skill]] and maintained whenever
+[[Engineering Flow]] and why, design direction, [[Deployment Route]], and
+communication language (ADR-032, ADR-034). Written by the [[Generation Skill]] and maintained whenever
 project configuration changes; never holds passwords or secret values.
 _Avoid_: project profile, project memory, user settings, custom section
 
@@ -134,7 +142,8 @@ _Avoid_: upgrade (the retired CLI command), sync, migrate, refresh command
 **Must-Ask**:
 One of the fixed questions the [[Generation Skill]]'s interview must resolve
 before proposing an `init` command (name/destination, sensitive data, flow
-steering preference, UI ambition/design reference, and React quality tooling).
+steering preference, UI ambition/design reference, React quality tooling, and
+[[Deployment Route]]).
 An obligation to resolve rather than repeat if already stated.
 _Avoid_: required question, mandatory prompt, questionnaire item
 
@@ -142,6 +151,21 @@ _Avoid_: required question, mandatory prompt, questionnaire item
 An optional [[Catalog Item]] selected via `--with`, optionally declaring a
 [[Mount Point]] (`build`, `test`, or `review`).
 _Avoid_: plugin, extra, addon, optional skill
+
+**Deploy Skill**:
+The dev-ready-authored, user-invoked `deploy` skill in every generated project
+(ADR-034). It configures production Secrets and Variables for the recorded
+[[Deployment Route]], runs pre-flight checks, triggers and health-checks each
+deployment, and tags it by date.
+_Avoid_: release skill, ship skill, publish
+
+**Deployment Route**:
+Where a generated project is deployed, chosen during the [[Generation Skill]]
+interview and recorded in [[Project Context]]. The supported routes are FastAPI
+Cloud and Docker Compose on a Linux VM from any provider. Any other platform is
+unsupported: the [[Deploy Skill]] helps only after warning that dev-ready does
+not recommend or test that platform (ADR-034).
+_Avoid_: deploy target, hosting, environment, platform
 
 **Mount Point**:
 The role (`build`, `test`, or `review`) an [[Enhancement]] attaches to, resolved
@@ -157,7 +181,8 @@ _Avoid_: default selection, baseline, starter set, the cap
 
 **Overlay Infrastructure**:
 Overlay content every generated project receives unconditionally: `AGENTS.md`,
-`CLAUDE.md` (`@AGENTS.md`), `.claude/skills -> ../.agents/skills`, `README.md`,
+`CLAUDE.md` (`@AGENTS.md`), `.claude/skills -> ../.agents/skills`, the
+[[Deploy Skill]], `README.md`,
 `docs/architecture.md`, `docs/requirements.md`, and `.dev-ready.json` (v6).
 _Avoid_: always-on item, implicit default, base overlay, core set
 
@@ -196,10 +221,11 @@ _Avoid_: non-empty target, existing directory, in-place init, merge mode
 
 **Language Boundary**:
 The rule fixing what language each authored surface uses (ADR-016, amended by
-ADR-032): English across CLI output, source, tests, `docs/`, and generated files;
-Traditional Chinese in `README.zh-TW.md` only; and the user's own language in
-live [[Generation Skill]] conversations. Byte-identical vendored snapshots retain
-their upstream language.
+ADR-032 and ADR-033): English across CLI output, source, tests, `docs/`, and
+generated files; full French, Simplified Chinese, and Traditional Chinese
+translations of the README and of each [[Flow Guide]] only; and the user's own
+language in live [[Generation Skill]] conversations. Byte-identical vendored
+snapshots retain their upstream language.
 _Avoid_: localization, i18n, localized surface, translation policy
 
 ### Internal Process
