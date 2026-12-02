@@ -1,6 +1,6 @@
 # Writing `## Project context` in `AGENTS.md`
 
-After `uvx dev-ready==1.0.0 init ...` succeeds, replace the placeholder line under `## Project context` at the bottom of the generated `AGENTS.md` with a concise bullet list drawn from the interview:
+After `uvx dev-ready==1.1.0 init ...` succeeds, replace the placeholder line under `## Project context` at the bottom of the generated `AGENTS.md` with a concise bullet list drawn from the interview:
 
 ```markdown
 ## Project context
