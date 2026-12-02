@@ -1,6 +1,6 @@
 ## Superpowers Engineering Flow
 
-Authored by Jesse Vincent (Obra), Superpowers is a model-invoked flow: once you describe a task, the agent selects and advances through skills automatically, while `/deploy` remains strictly user-invoked. Its main chain is `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development or /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`.
+Built by Jesse Vincent (Obra). Once you agree on a plan, the agent moves through the steps on its own; only `/deploy` always waits for you. It suits larger, multi-part work, which it splits across fresh helper sessions so the agent stays sharp. Its work ends when the result is checked and finished on its own branch. To start, describe what you want, and the agent begins by brainstorming with you. The main steps are `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development or /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`.
 
 | Situation | Suggested skills | Why |
 |---|---|---|

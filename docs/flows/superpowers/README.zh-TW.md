@@ -2,7 +2,7 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md) | **繁體中文**
 
-由 Jesse Vincent（Obra）撰寫的 Superpowers 採用模型驅動模式：只要描述需求，代理就會自動挑選並串接各項技能推進，唯獨 `/deploy` 始終必須由使用者親自啟動。其主鏈為 `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development 或 /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`。
+本流程由 Jesse Vincent（Obra）撰寫。計畫和你確認後，代理會自己一步步往下推進；只有 `/deploy` 永遠等你親自啟動。它適合規模較大、分成多個部分的工作，會把工作拆給全新的輔助工作階段來做，讓代理保持清醒。結果檢查完畢、在它自己的分支上收尾時，它的工作就結束了。開始時，描述你想做什麼，代理會先和你一起腦力激盪。主要步驟是 `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development 或 /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`。
 
 | 情境 | 建議技能 | 原因 |
 |---|---|---|
