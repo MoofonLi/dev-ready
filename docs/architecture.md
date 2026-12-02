@@ -41,7 +41,7 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-013](decisions/adr-013-internal-process-v2-spec-loop-adoption.md) | Internal process v2 — Spec Loop layered into Handoff Protocol | Partly superseded by ADR-021 |
 | [ADR-014](decisions/archive/adr-014-truthful-overlay-lifecycle-state.md) | Separate immutable Base Provenance from Overlay Currency | Superseded in full by ADR-032 |
 | [ADR-015](decisions/adr-015-agent-targets-canonical-content-pointer-stubs.md) | Canonical Content at `.agents/skills/` and `AGENTS.md` | Accepted (Canonical Content half); Agent Targets superseded by ADR-032 |
-| [ADR-016](decisions/adr-016-language-boundary.md) | Language boundary — English on authored surfaces | Accepted; amended by ADR-032 (skill conversation language) and ADR-033 (four-language READMEs and Flow Guides) |
+| [ADR-016](decisions/adr-016-language-boundary.md) | Language boundary — English on authored surfaces | Accepted; amended by ADR-032 (skill conversation language), ADR-033 (four-language READMEs and Flow Guides), and ADR-035 (Conversation Language asked first) |
 | [ADR-017](decisions/archive/adr-017-category-first-selection.md) | Category replaces Component as the user-facing selection axis | Superseded in full by ADR-032 |
 | [ADR-018](decisions/adr-018-spec-loop-spine-and-default-set.md) | Mandatory Engineering Flow and Default Set | Accepted; amended by ADR-032 |
 | [ADR-019](decisions/archive/adr-019-agent-target-map-drift-guard.md) | Agent Target Map derived from reference installer | Superseded in full by ADR-032 |
@@ -49,7 +49,7 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-021](decisions/adr-021-internal-process-v3-spec-loop-only.md) | Internal process v3 — Spec Loop only, no gate documents | Accepted; amended by ADR-032 (three-step loop & release git rule) |
 | [ADR-022](decisions/adr-022-upstream-config-not-application-source.md) | Modify upstream configuration, never upstream application source | Accepted |
 | [ADR-023](decisions/adr-023-upstream-facts-drift-guard.md) | Generated content states upstream facts only under a drift guard | Accepted |
-| [ADR-024](decisions/adr-024-engineering-flow-selection-spine.md) | Engineering Flow selection spine, named after its source | Accepted; amended by ADR-032 and ADR-033 |
+| [ADR-024](decisions/adr-024-engineering-flow-selection-spine.md) | Engineering Flow selection spine, named after its source | Accepted; amended by ADR-032, ADR-033, and ADR-035 |
 | [ADR-025](decisions/archive/adr-025-skill-delivery-mode.md) | Skill Delivery Mode — symlink or copy | Superseded in full by ADR-028 |
 | [ADR-026](decisions/archive/adr-026-setup-project-is-project-infrastructure.md) | `setup-project` as unconditional project infrastructure | Superseded in full by ADR-032 |
 | [ADR-027](decisions/archive/adr-027-repository-is-the-plugin.md) | Repository root as Claude and Codex plugin | Withdrawn (2026-12-01) |
@@ -57,9 +57,10 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-029](decisions/adr-029-a-flow-declares-its-own-shape.md) | An Engineering Flow declares its own chain and mount roles | Accepted |
 | [ADR-030](decisions/adr-030-executable-vendored-content.md) | Vendored skills carry executable file modes | Accepted |
 | [ADR-031](decisions/adr-031-occupied-target-directory.md) | `init` may generate into an Occupied Target | Accepted; amended by ADR-032 |
-| [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, Copier-free upstream | Accepted (2026-12-01); amended by ADR-034 |
+| [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, Copier-free upstream | Accepted (2026-12-01); amended by ADR-034 and ADR-035 |
 | [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md) | Four-language READMEs and Flow Guides, kept in step by rule and structure test | Accepted (2026-12-02) |
 | [ADR-034](decisions/adr-034-built-in-deploy-skill.md) | Every generated project ships a user-invoked `deploy` skill | Accepted (2026-12-02) |
+| [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md) | Plain-language interview; catalog regains `caveman`, `i-have-adhd`, adds `graphify` | Accepted (2026-12-02) |
 
 ## Module Boundary
 

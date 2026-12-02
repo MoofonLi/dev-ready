@@ -82,12 +82,12 @@ that flow's skills, naming only skills a generated project contains (ADR-033).
 _Avoid_: flow intro, cheat sheet, playbook, routing table
 
 **Flow Selection Criteria**:
-The ordered list of observable situations that tell a user which
-[[Engineering Flow]] to pick, declared per flow in `manifest.json` as
-`choose_when` (ADR-024, amended by ADR-032 and ADR-033). Every clause names a
-declared flow field or step id in backticks and is quoted verbatim in the
-[[Generation Skill]] (`skills/dev-ready/references/flows.md`), while public
-READMEs link to each flow's [[Flow Guide]].
+The plain-language comparison that tells a user which [[Engineering Flow]] to
+pick: who decides the next step (the user or the agent), which situations the
+flow suits best, and where its work ends. It names no skill ids and no
+jargon, so a non-engineer can choose from it, and ends by recommending
+`mattpocock` when the user is unsure (ADR-035, replacing the verbatim
+`choose_when` quoting of ADR-024).
 _Avoid_: flow recommendation, flow comparison, which-flow guidance, pick-this-if
 
 **Workflow**:
@@ -106,6 +106,20 @@ An individually selectable unit declared as data in `manifest.json` (ADR-010,
 ADR-032) — either an [[Engineering Flow]] (`--flow`) or an [[Enhancement]]
 (`--with`).
 _Avoid_: skill entry, module, addon
+
+**Project Name**:
+The ASCII identifier (`[A-Za-z0-9][A-Za-z0-9_-]*`) written into `.env` and the
+provenance stamp. Distinct from the [[Project Folder]]: the
+[[Generation Skill]] derives it from what the user calls the project and states
+it in one sentence rather than asking for it.
+_Avoid_: app name, slug, folder name
+
+**Project Folder**:
+The absolute path the project is generated into, named exactly as the user
+asked (any script, e.g. `~/Desktop/測試devReady`). The [[Generation Skill]]
+confirms it can write there before generating, and never generates elsewhere
+to move the result afterwards.
+_Avoid_: destination, output dir, workspace
 
 **Generation Intent**:
 The pure resolved model (`Answers` + `ProjectSelection`) holding `project_name`,
@@ -132,6 +146,13 @@ communication language (ADR-032, ADR-034). Written by the [[Generation Skill]] a
 project configuration changes; never holds passwords or secret values.
 _Avoid_: project profile, project memory, user settings, custom section
 
+**Conversation Language**:
+The language the user picks in the [[Generation Skill]]'s very first question,
+before anything else is asked. Every later message in that conversation uses
+it, and it is recorded in [[Project Context]] so later sessions in the
+generated project keep it.
+_Avoid_: locale, UI language, detected language
+
 **Update Mode**:
 The [[Generation Skill]]'s Git-backed procedure (`references/update.md`) for
 refreshing `.agents/skills/` in a stamp-v6 project: regenerate at the recorded
@@ -142,9 +163,10 @@ _Avoid_: upgrade (the retired CLI command), sync, migrate, refresh command
 
 **Must-Ask**:
 One of the fixed questions the [[Generation Skill]]'s interview must resolve
-before proposing an `init` command (name/destination, sensitive data, flow
-steering preference, UI ambition/design reference, React quality tooling, and
-[[Deployment Route]]).
+before proposing an `init` command ([[Conversation Language]] first, then
+[[Project Folder]], sensitive data, flow steering preference, UI
+ambition/design reference, React quality tooling, and [[Deployment Route]]),
+asked one at a time in plain language with a recommended answer (ADR-035).
 An obligation to resolve rather than repeat if already stated.
 _Avoid_: required question, mandatory prompt, questionnaire item
 
