@@ -265,7 +265,7 @@ def test_apply_overlay_writes_v6_stamp_without_inventory(tmp_path: Path) -> None
         "upstream": {"repo": PIN.repo, "commit": PIN.commit},
         "project_name": "my-app",
         "flow": "mattpocock",
-        "with": ["design-linear", "design-stripe", "security-audit"],
+        "with": ["design-linear", "design-stripe", "frontend-design", "security-audit"],
     }
 
 
@@ -805,6 +805,7 @@ def test_render_stamp_structure(tmp_path: Path) -> None:
         "with": [
             "design-linear",
             "design-stripe",
+            "frontend-design",
             "react-doctor",
             "security-audit",
         ],
@@ -945,6 +946,47 @@ def test_mixed_mount_keeps_skill_guidance_before_collapsed_documentation(
     assert skill_entry in implement
     assert documentation_entry in implement
     assert implement.index(skill_entry) < implement.index(documentation_entry)
+    pairing_entry = (
+        "- **Design pairing** — Apply `frontend-design`'s UI methodology "
+        "(layout, visual hierarchy, spacing) using `docs/design-linear.md`, "
+        "`docs/design-stripe.md` as the brand reference for colours, typography, "
+        "and tokens."
+    )
+    assert pairing_entry in implement
+    assert implement.index(documentation_entry) < implement.index(pairing_entry)
+
+
+def test_design_reference_alone_still_renders_paired_guidance(tmp_path: Path) -> None:
+    answers = Answers(
+        "my-app",
+        tmp_path / "my-app",
+        ProjectSelection.from_items(CATALOG, docs_items=frozenset({"design-ibm"})),
+    )
+    implement = build_overlay_content(answers, CATALOG)[
+        ".agents/skills/implement/SKILL.md"
+    ].decode("utf-8")
+
+    assert "- **frontend-design** —" in implement
+    assert (
+        "- **Design pairing** — Apply `frontend-design`'s UI methodology "
+        "(layout, visual hierarchy, spacing) using `docs/design-ibm.md` as the brand "
+        "reference for colours, typography, and tokens."
+    ) in implement
+
+
+def test_frontend_design_alone_renders_no_pairing_line(tmp_path: Path) -> None:
+    content = build_overlay_content(
+        _answers(
+            tmp_path,
+            skills_items=frozenset({"frontend-design"}),
+            include_docs=False,
+        ),
+        CATALOG,
+    )
+
+    assert "Design pairing" not in content[".agents/skills/implement/SKILL.md"].decode(
+        "utf-8"
+    )
 
 
 def test_browser_testing_mounts_on_the_test_writing_step(tmp_path: Path) -> None:

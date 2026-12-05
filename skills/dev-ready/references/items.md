@@ -13,7 +13,7 @@ Each line gives the plain, consequence-first sentence to use in the interview, t
 
 ### design items
 
-- `frontend-design`: The app gets a distinctive, polished look instead of a plain standard one.
+- `frontend-design`: The app gets a distinctive, polished look instead of a plain standard one. Every `design-*` item below adds it automatically, pairing the brand's design guide with this craft.
 - `design-airbnb`: The app follows Airbnb's look, using its design guide as a reference.
 - `design-airtable`: The app follows Airtable's look, using its design guide as a reference.
 - `design-apple`: The app follows Apple's look, using its design guide as a reference.

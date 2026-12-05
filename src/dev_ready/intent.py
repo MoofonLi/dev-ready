@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from dev_ready.errors import InvalidArgumentsError
-from dev_ready.manifest.models import ComponentCatalog
+from dev_ready.manifest.models import CATALOG_COMPONENTS, ComponentCatalog
 
 _PROJECT_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")
 
@@ -77,8 +77,9 @@ class ProjectSelection:
             catalog,
             resolved_skills,
         )
-        resolved_skills = _resolve_requirements("skills", resolved_skills, catalog)
-        resolved_docs = _resolve_requirements("docs", docs_items, catalog)
+        resolved = _resolve_requirements(resolved_skills | docs_items, catalog)
+        resolved_skills = resolved & catalog.item_ids("skills")
+        resolved_docs = resolved & catalog.item_ids("docs")
         return cls._create(
             skills=resolved_skills,
             docs_items=resolved_docs,
@@ -169,11 +170,15 @@ def _resolve_development_loop(
 
 
 def _resolve_requirements(
-    name: str,
     selected: frozenset[str],
     catalog: ComponentCatalog,
 ) -> frozenset[str]:
-    item_by_id = {item.id: item for item in catalog.get(name, ())}
+    """Add transitive requirements across every Component (ADR-036)."""
+    item_by_id = {
+        item.id: item
+        for component in CATALOG_COMPONENTS
+        for item in catalog.get(component, ())
+    }
     resolved = set(selected)
     pending = sorted(selected)
     while pending:

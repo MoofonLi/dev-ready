@@ -29,6 +29,7 @@ def test_derivation_reproduces_shipped_identifiers_and_composes_catalog_fields()
             "id": "design-linear",
             "title": "Linear",
             "mount": "build",
+            "requires": ["frontend-design"],
             "description": "Linear-inspired DESIGN.md reference.",
             "mode": "vendor",
             "license": "MIT",
@@ -41,6 +42,7 @@ def test_derivation_reproduces_shipped_identifiers_and_composes_catalog_fields()
             "id": "design-stripe",
             "title": "Stripe",
             "mount": "build",
+            "requires": ["frontend-design"],
             "description": "Stripe-inspired DESIGN.md reference.",
             "mode": "vendor",
             "license": "MIT",
@@ -52,7 +54,8 @@ def test_derivation_reproduces_shipped_identifiers_and_composes_catalog_fields()
     ]
     assert skill_section == (
         "### design items\n\n"
-        "- `frontend-design`: The app gets a distinctive, polished look instead of a plain standard one.\n"
+        "- `frontend-design`: The app gets a distinctive, polished look instead of a plain standard one. "
+        "Every `design-*` item below adds it automatically, pairing the brand's design guide with this craft.\n"
         "- `design-linear`: The app follows Linear's look, using its design guide as a reference.\n"
         "- `design-stripe`: The app follows Stripe's look, using its design guide as a reference.\n\n"
     )

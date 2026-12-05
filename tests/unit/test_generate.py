@@ -143,6 +143,33 @@ def test_generate_happy_path_merges_upstream_and_overlay(
     assert Path("CLAUDE.md") in written
 
 
+def test_design_reference_generation_installs_paired_frontend_design(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from dev_ready.cli import build_answers, build_parser
+
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "cafe"
+    args = build_parser().parse_args(
+        ["init", "cafe", "--dir", str(target_dir), "--with", "design-ibm"]
+    )
+    answers = build_answers(args, CATALOG)
+
+    generate(answers, PIN, CATALOG)
+
+    assert (target_dir / "docs" / "design-ibm.md").is_file()
+    assert (target_dir / ".agents" / "skills" / "frontend-design" / "SKILL.md").is_file()
+    stamp = json.loads((target_dir / ".dev-ready.json").read_text(encoding="utf-8"))
+    assert stamp["with"] == ["design-ibm", "frontend-design"]
+    implement = (target_dir / ".agents" / "skills" / "implement" / "SKILL.md").read_text(
+        encoding="utf-8"
+    )
+    assert "**Design pairing**" in implement
+    assert "`docs/design-ibm.md`" in implement
+
+
 def test_superpowers_generation_preserves_declared_executable_modes_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

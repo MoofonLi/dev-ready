@@ -29,7 +29,8 @@ _TITLE_OVERRIDES = {
 }
 _FRONTEND_DESIGN_SKILL_LINE = (
     "- `frontend-design`: The app gets a distinctive, polished look instead of a "
-    "plain standard one."
+    "plain standard one. Every `design-*` item below adds it automatically, "
+    "pairing the brand's design guide with this craft."
 )
 
 
@@ -76,6 +77,7 @@ def derive_design_references(
                     "id": identifier,
                     "title": title,
                     "mount": "build",
+                    "requires": ["frontend-design"],
                     "description": f"{title}-inspired DESIGN.md reference.",
                     "mode": "vendor",
                     "license": "MIT",

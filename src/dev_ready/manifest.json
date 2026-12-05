@@ -1345,6 +1345,9 @@
           "id": "design-airbnb",
           "title": "Airbnb",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Airbnb-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1360,6 +1363,9 @@
           "id": "design-airtable",
           "title": "Airtable",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Airtable-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1375,6 +1381,9 @@
           "id": "design-apple",
           "title": "Apple",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Apple-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1390,6 +1399,9 @@
           "id": "design-binance",
           "title": "Binance",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Binance-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1405,6 +1417,9 @@
           "id": "design-bmw",
           "title": "Bmw",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Bmw-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1420,6 +1435,9 @@
           "id": "design-bmw-m",
           "title": "BMW M",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "BMW M-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1435,6 +1453,9 @@
           "id": "design-bugatti",
           "title": "Bugatti",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Bugatti-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1450,6 +1471,9 @@
           "id": "design-cal",
           "title": "Cal",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Cal-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1465,6 +1489,9 @@
           "id": "design-claude",
           "title": "Claude",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Claude-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1480,6 +1507,9 @@
           "id": "design-clay",
           "title": "Clay",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Clay-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1495,6 +1525,9 @@
           "id": "design-clickhouse",
           "title": "ClickHouse",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "ClickHouse-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1510,6 +1543,9 @@
           "id": "design-cohere",
           "title": "Cohere",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Cohere-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1525,6 +1561,9 @@
           "id": "design-coinbase",
           "title": "Coinbase",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Coinbase-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1540,6 +1579,9 @@
           "id": "design-composio",
           "title": "Composio",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Composio-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1555,6 +1597,9 @@
           "id": "design-cursor",
           "title": "Cursor",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Cursor-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1570,6 +1615,9 @@
           "id": "design-dell-1996",
           "title": "Dell (1996)",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Dell (1996)-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1585,6 +1633,9 @@
           "id": "design-elevenlabs",
           "title": "Elevenlabs",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Elevenlabs-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1600,6 +1651,9 @@
           "id": "design-expo",
           "title": "Expo",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Expo-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1615,6 +1669,9 @@
           "id": "design-ferrari",
           "title": "Ferrari",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Ferrari-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1630,6 +1687,9 @@
           "id": "design-figma",
           "title": "Figma",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Figma-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1645,6 +1705,9 @@
           "id": "design-framer",
           "title": "Framer",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Framer-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1660,6 +1723,9 @@
           "id": "design-hashicorp",
           "title": "HashiCorp",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "HashiCorp-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1675,6 +1741,9 @@
           "id": "design-hp",
           "title": "HP",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "HP-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1690,6 +1759,9 @@
           "id": "design-ibm",
           "title": "IBM",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "IBM-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1705,6 +1777,9 @@
           "id": "design-intercom",
           "title": "Intercom",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Intercom-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1720,6 +1795,9 @@
           "id": "design-kraken",
           "title": "Kraken",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Kraken-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1735,6 +1813,9 @@
           "id": "design-lamborghini",
           "title": "Lamborghini",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Lamborghini-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1750,6 +1831,9 @@
           "id": "design-linear",
           "title": "Linear",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Linear-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1765,6 +1849,9 @@
           "id": "design-lovable",
           "title": "Lovable",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Lovable-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1780,6 +1867,9 @@
           "id": "design-mastercard",
           "title": "Mastercard",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Mastercard-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1795,6 +1885,9 @@
           "id": "design-meta",
           "title": "Meta",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Meta-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1810,6 +1903,9 @@
           "id": "design-minimax",
           "title": "Minimax",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Minimax-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1825,6 +1921,9 @@
           "id": "design-mintlify",
           "title": "Mintlify",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Mintlify-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1840,6 +1939,9 @@
           "id": "design-miro",
           "title": "Miro",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Miro-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1855,6 +1957,9 @@
           "id": "design-mistral",
           "title": "Mistral AI",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Mistral AI-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1870,6 +1975,9 @@
           "id": "design-mongodb",
           "title": "Mongodb",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Mongodb-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1885,6 +1993,9 @@
           "id": "design-nike",
           "title": "Nike",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Nike-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1900,6 +2011,9 @@
           "id": "design-nintendo-2001",
           "title": "Nintendo.com (2001)",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Nintendo.com (2001)-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1915,6 +2029,9 @@
           "id": "design-notion",
           "title": "Notion",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Notion-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1930,6 +2047,9 @@
           "id": "design-nvidia",
           "title": "NVIDIA",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "NVIDIA-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1945,6 +2065,9 @@
           "id": "design-ollama",
           "title": "Ollama",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Ollama-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1960,6 +2083,9 @@
           "id": "design-opencode",
           "title": "OpenCode AI",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "OpenCode AI-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1975,6 +2101,9 @@
           "id": "design-pinterest",
           "title": "Pinterest",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Pinterest-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -1990,6 +2119,9 @@
           "id": "design-playstation",
           "title": "Playstation",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Playstation-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2005,6 +2137,9 @@
           "id": "design-posthog",
           "title": "Posthog",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Posthog-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2020,6 +2155,9 @@
           "id": "design-raycast",
           "title": "Raycast",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Raycast-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2035,6 +2173,9 @@
           "id": "design-renault",
           "title": "Renault",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Renault-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2050,6 +2191,9 @@
           "id": "design-replicate",
           "title": "Replicate",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Replicate-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2065,6 +2209,9 @@
           "id": "design-resend",
           "title": "Resend",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Resend-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2080,6 +2227,9 @@
           "id": "design-revolut",
           "title": "Revolut",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Revolut-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2095,6 +2245,9 @@
           "id": "design-runwayml",
           "title": "RunwayML",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "RunwayML-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2110,6 +2263,9 @@
           "id": "design-sanity",
           "title": "Sanity",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Sanity-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2125,6 +2281,9 @@
           "id": "design-sentry",
           "title": "Sentry",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Sentry-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2140,6 +2299,9 @@
           "id": "design-shopify",
           "title": "Shopify",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Shopify-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2155,6 +2317,9 @@
           "id": "design-slack",
           "title": "Slack",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Slack-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2170,6 +2335,9 @@
           "id": "design-spacex",
           "title": "Spacex",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Spacex-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2185,6 +2353,9 @@
           "id": "design-spotify",
           "title": "Spotify",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Spotify-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2200,6 +2371,9 @@
           "id": "design-starbucks",
           "title": "Starbucks",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Starbucks-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2215,6 +2389,9 @@
           "id": "design-stripe",
           "title": "Stripe",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Stripe-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2230,6 +2407,9 @@
           "id": "design-supabase",
           "title": "Supabase",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Supabase-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2245,6 +2425,9 @@
           "id": "design-superhuman",
           "title": "Superhuman",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Superhuman-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2260,6 +2443,9 @@
           "id": "design-tesla",
           "title": "Tesla",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Tesla-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2275,6 +2461,9 @@
           "id": "design-theverge",
           "title": "The Verge",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "The Verge-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2290,6 +2479,9 @@
           "id": "design-together",
           "title": "Together AI",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Together AI-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2305,6 +2497,9 @@
           "id": "design-uber",
           "title": "Uber",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Uber-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2320,6 +2515,9 @@
           "id": "design-vercel",
           "title": "Vercel",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Vercel-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2335,6 +2533,9 @@
           "id": "design-vodafone",
           "title": "Vodafone",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Vodafone-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2350,6 +2551,9 @@
           "id": "design-voltagent",
           "title": "VoltAgent",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "VoltAgent-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2365,6 +2569,9 @@
           "id": "design-warp",
           "title": "Warp",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Warp-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2380,6 +2587,9 @@
           "id": "design-webflow",
           "title": "Webflow",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Webflow-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2395,6 +2605,9 @@
           "id": "design-wired",
           "title": "Wired",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Wired-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2410,6 +2623,9 @@
           "id": "design-wise",
           "title": "Wise",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Wise-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2425,6 +2641,9 @@
           "id": "design-xai",
           "title": "xAI",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "xAI-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
@@ -2440,6 +2659,9 @@
           "id": "design-zapier",
           "title": "Zapier",
           "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
           "description": "Zapier-inspired DESIGN.md reference.",
           "mode": "vendor",
           "license": "MIT",
