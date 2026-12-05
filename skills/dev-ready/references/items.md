@@ -2,11 +2,13 @@
 
 Each line gives the plain, consequence-first sentence to use in the interview, then the id for the step 4 command. Pass selected ids as a comma-separated list to `--with IDS` (omit `--with` when none are wanted; `all` and `none` are not valid ids).
 
+The Scenario Bundle (Must-Ask 6) maps to the skill items: `react-doctor` and `webapp-testing` (screen health checks and real-browser testing), `caveman` and `i-have-adhd` (the two reply helpers), `security-audit` (when the app handles logins, payments, or personal data), and `graphify` (only when the user asks for the code map). Look and design language (Must-Ask 5) maps to the design items. Any `design-<slug>` automatically adds `frontend-design` through the catalog, so a product look always pairs the brand's design guide with polished frontend design craft; listing `frontend-design` as well is harmless.
+
 ### skill items
 
 - `security-audit`: The app handles logins, payments, or personal data, so every code review also runs a security check.
-- `react-doctor`: The agent can run an automatic health check on the app's screens and fix what it finds. Offered together with `webapp-testing` as one question.
-- `webapp-testing`: The agent can test the app in a real browser, clicking through pages the way a user would. Offered together with `react-doctor` as one question.
+- `react-doctor`: The agent can run an automatic health check on the app's screens and fix what it finds. Part of the Scenario Bundle's default recommendation.
+- `webapp-testing`: The agent can test the app in a real browser, clicking through pages the way a user would. Part of the Scenario Bundle's default recommendation.
 - `caveman`: The agent answers briefly when switched on, which helps while implementing. The user types `/caveman` to start it and says "normal mode" to stop.
 - `i-have-adhd`: The agent makes answers structured and easy to skim, leading with the next action, when switched on. It helps while learning or thinking a problem through. The user types `/i-have-adhd` to start it and says "normal mode" to stop.
 - `graphify`: The agent keeps a map of the code, so it finds things faster as the project grows. It installs one small extra program (`graphifyy`), so it helps most once a codebase is large.

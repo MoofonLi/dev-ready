@@ -364,14 +364,11 @@ def test_public_readmes_are_skill_first_and_within_budget() -> None:
 FOUR_LANGUAGES = ("English", "繁體中文", "简体中文", "Français")
 MUST_ASK_ORDER = (
     "Conversation Language",
-    "What and for whom",
+    "What, for whom, and sensitive data",
     "Project Folder",
-    "Sensitive data",
     "How much to steer",
     "Look and design language",
-    "React quality tooling",
-    "Reply skills",
-    "Code map",
+    "Scenario Bundle",
     "Deployment Route",
 )
 
@@ -421,7 +418,7 @@ def test_interview_style_rules_bind_every_must_ask() -> None:
     assert "Never re-ask" in style
 
 
-def test_must_asks_follow_fr_66_order_and_name_no_ids() -> None:
+def test_must_asks_follow_fr_72_order_and_name_no_ids() -> None:
     must_asks = _section(_skill_text(), "Must-Asks", 2)
     labels = re.findall(r"^\d+\. \*\*([^*]+)\*\*", must_asks, flags=re.MULTILINE)
     assert tuple(labels) == MUST_ASK_ORDER
@@ -436,25 +433,71 @@ def test_must_asks_follow_fr_66_order_and_name_no_ids() -> None:
     assert "--" not in must_asks
 
 
-def test_react_quality_is_one_question_and_reply_skills_are_not_exclusive() -> None:
+def _must_ask(label: str, next_label: str | None) -> str:
     must_asks = " ".join(_section(_skill_text(), "Must-Asks", 2).split())
-    react = must_asks.split("**React quality tooling**", 1)[1].split("**Reply skills**", 1)[0]
-    assert "one question" in react
-    assert "Recommended: yes" in react
+    body = must_asks.split(f"**{label}**", 1)[1]
+    return body.split(f"**{next_label}**", 1)[0] if next_label else body
 
-    reply = must_asks.split("**Reply skills**", 1)[1].split("**Code map**", 1)[0]
-    assert "brief" in reply and "skim" in reply
-    assert "do not conflict" in reply
-    assert "not a choice between" in reply
-    assert "both, one, or neither" in reply
-    assert "Recommended: install both" in reply
 
-    code_map = must_asks.split("**Code map**", 1)[1].split("**Deployment Route**", 1)[0]
-    assert (
-        "Do you want the agent to keep a map of your code so it finds things faster "
-        "as the project grows? This installs one small extra program."
-    ) in code_map
-    assert "Recommended: no" in code_map
+def test_product_scenario_question_folds_in_sensitive_data() -> None:
+    scenario = _must_ask("What, for whom, and sensitive data", "Project Folder")
+    assert "one question" in scenario
+    for topic in ("building", "who", "logins", "payments", "personal data"):
+        assert topic in scenario
+
+
+def test_look_question_pairs_a_named_product_look_with_polished_craft() -> None:
+    look = _must_ask("Look and design language", "Scenario Bundle")
+    assert "plain and standard" in look
+    assert "distinctive and polished" in look
+    assert "references/items.md" in look
+    assert "automatically" in look and "design guide" in look
+    assert "Recommended: distinctive and polished." in look
+
+
+def test_scenario_bundle_is_one_consequence_first_message() -> None:
+    bundle = _must_ask("Scenario Bundle", "Deployment Route")
+    assert "one" in bundle and "message" in bundle
+    assert "question 2" in bundle
+    assert "To get" in bundle and "I recommend attaching" in bundle
+    assert "add or drop" in bundle
+    # Recommended by default:
+    assert "health checks" in bundle and "real browser" in bundle
+    assert "brief" in bundle and "skim" in bundle
+    assert "do not conflict" in bundle
+    # Security joins when the app handles sensitive data; accounts ship by default.
+    assert "security check" in bundle
+    assert "logins, payments, or personal data" in bundle
+    assert "user accounts" in bundle
+    # The code map is a brief parenthetical, off by default.
+    assert "(" in bundle and "code map" in bundle
+    assert "one small extra program" in bundle
+    assert "off" in bundle and "unless the user asks" in bundle
+    # Never one by one, and future items join the bundle.
+    assert "Never ask optional helpers one by one" in bundle
+    assert "joins this bundle" in bundle
+
+
+def test_old_per_skill_must_asks_are_gone() -> None:
+    must_asks = _section(_skill_text(), "Must-Asks", 2)
+    for label in ("Sensitive data**", "React quality tooling", "Reply skills", "Code map**"):
+        assert label not in must_asks
+
+
+def test_fixed_facts_name_both_skill_links_and_the_guard_hooks() -> None:
+    facts = " ".join(_section(_skill_text(), "Fixed project facts", 2).split())
+    assert ".claude/skills -> ../.agents/skills" in facts
+    assert ".bob/skills -> ../.agents/skills" in facts
+    assert "Agent Guard Hooks" in facts
+    for agent in ("Claude", "Codex", "Antigravity", "IBM Bob"):
+        assert agent in facts
+
+
+def test_items_reference_maps_the_scenario_bundle_and_design_pairing() -> None:
+    text = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
+    assert "Scenario Bundle" in text
+    assert "automatically adds `frontend-design`" in text
+    assert "one question" not in text
 
 
 def test_project_folder_rules_are_present() -> None:
@@ -481,7 +524,9 @@ def test_project_folder_recommends_ascii_because_docker_cannot_build_elsewhere()
     assert "any part of the absolute path" in folder
     assert "warn" in folder and "before generating" in folder
     must_asks = " ".join(_section(_skill_text(), "Must-Asks", 2).split())
-    project_folder_ask = must_asks.split("**Project Folder**", 1)[1].split("**Sensitive data**", 1)[0]
+    project_folder_ask = must_asks.split("**Project Folder**", 1)[1].split(
+        "**How much to steer**", 1
+    )[0]
     assert "English letters" in project_folder_ask
 
 
@@ -494,6 +539,9 @@ def test_hand_off_teaches_the_flow_and_the_reply_skills() -> None:
     assert "/caveman" in step and "/i-have-adhd" in step
     assert '"normal mode"' in step
     assert "do not conflict" in step
+    assert "/graphify ." in step
+    assert "Codex" in step and "/hooks" in step
+    assert ".bob/skills" in step
 
 
 def test_every_graphify_install_matches_the_manifest_pin() -> None:
