@@ -11,7 +11,7 @@ from dev_ready.executable_modes import (
 )
 from dev_ready.inspection import (
     AGENT_SKILL_LINKS,
-    CLAUDE_SKILL_LINK_TARGET,
+    SKILL_LINK_TARGET,
     FORBIDDEN_PATHS,
     REQUIRED_OVERLAY_PATHS,
     REQUIRED_UPSTREAM_PATHS,
@@ -64,7 +64,7 @@ def _ensure_skill_link(project_dir: Path, link: Path) -> None:
         )
     try:
         link_path.parent.mkdir(parents=True, exist_ok=True)
-        os.symlink(CLAUDE_SKILL_LINK_TARGET, link_path, target_is_directory=True)
+        os.symlink(SKILL_LINK_TARGET, link_path, target_is_directory=True)
     except OSError as error:
         raise VerificationError(
             f"failed to create symlink at {link.as_posix()}: {error}. "

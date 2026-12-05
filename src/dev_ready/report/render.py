@@ -116,7 +116,7 @@ def _render_selection_block(
         ScreenLine("documentation skeletons: architecture, requirements"),
         ScreenLine("enhancements: " + (", ".join(selected_enhancements) or "(none)")),
         ScreenLine("agents: AGENTS.md, CLAUDE.md, .agents/skills/"),
-        ScreenLine("claude skills link: .claude/skills -> ../.agents/skills", wrap=False),
+        ScreenLine("skill links: .claude/skills, .bob/skills -> ../.agents/skills", wrap=False),
     ]
     return ScreenBlock(
         heading=f"Engineering Flow (required): {answers.selection.development_loop}",

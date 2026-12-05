@@ -217,7 +217,7 @@ def test_report_names_the_password_key_and_upstream_local_default() -> None:
     assert "http://localhost:8000" in report
 
 
-def test_report_mentions_claude_link_without_agent_targets_section() -> None:
+def test_report_mentions_both_skill_links_without_agent_targets_section() -> None:
     answers = Answers(
         project_name="my-app",
         target_dir=Path("/does/not/exist/my-app"),
@@ -231,7 +231,7 @@ def test_report_mentions_claude_link_without_agent_targets_section() -> None:
 
     assert "agent targets" not in report.casefold()
     assert "standard-compliant" not in report.casefold()
-    assert ".claude/skills -> ../.agents/skills" in report
+    assert "skill links: .claude/skills, .bob/skills -> ../.agents/skills" in report
     assert ".mcp.json" not in report
 
 

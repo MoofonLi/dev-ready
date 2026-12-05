@@ -18,7 +18,7 @@ CLAUDE_SKILL_LINK = Path(".claude", "skills")
 BOB_SKILL_LINK = Path(".bob", "skills")
 # Every committed relative skill symlink onto Canonical Content (ADR-015, ADR-036).
 AGENT_SKILL_LINKS: tuple[Path, ...] = (CLAUDE_SKILL_LINK, BOB_SKILL_LINK)
-CLAUDE_SKILL_LINK_TARGET = "../.agents/skills"
+SKILL_LINK_TARGET = "../.agents/skills"
 
 REQUIRED_UPSTREAM_PATHS: tuple[str, ...] = (
     "backend",
@@ -194,7 +194,7 @@ def _inspect_skill_link(root: Path, link: Path, issues: list[ProjectIssue]) -> N
             issues.append(
                 ProjectIssue(
                     f"invalid {agent} skill link",
-                    f"path {path_text!r} must be a symbolic link to {CLAUDE_SKILL_LINK_TARGET!r}",
+                    f"path {path_text!r} must be a symbolic link to {SKILL_LINK_TARGET!r}",
                 )
             )
             return
@@ -203,7 +203,7 @@ def _inspect_skill_link(root: Path, link: Path, issues: list[ProjectIssue]) -> N
                 f"missing {agent} skill link",
                 f"required symlink {path_text!r} is missing",
                 f"generated project is missing required symlink {path_text!r} -> "
-                f"{CLAUDE_SKILL_LINK_TARGET!r}. Run dev-ready inside WSL or enable "
+                f"{SKILL_LINK_TARGET!r}. Run dev-ready inside WSL or enable "
                 "Windows Developer Mode.",
             )
         )
@@ -226,11 +226,11 @@ def _inspect_skill_link(root: Path, link: Path, issues: list[ProjectIssue]) -> N
         return
 
     normalized_target = PurePosixPath(raw_target.replace("\\", "/")).as_posix()
-    if normalized_target != CLAUDE_SKILL_LINK_TARGET:
+    if normalized_target != SKILL_LINK_TARGET:
         issues.append(
             ProjectIssue(
                 f"invalid {agent} skill link",
-                f"symlink {path_text!r} points to {raw_target!r} instead of {CLAUDE_SKILL_LINK_TARGET!r}",
+                f"symlink {path_text!r} points to {raw_target!r} instead of {SKILL_LINK_TARGET!r}",
             )
         )
         return
