@@ -93,5 +93,5 @@ The Scenario Bundle (Must-Ask 6) maps to the skill items: `react-doctor` and `we
 
 ### CLI flags and exit codes
 
-- `uvx dev-ready==1.2.0 init [PROJECT_NAME] [--dir PATH] [--flow ID] [--with IDS]`
+- `uvx dev-ready==1.3.0 init [PROJECT_NAME] [--dir PATH] [--flow ID] [--with IDS]`
 - Exit codes: `0` success, `1` unexpected error, `2` invalid arguments, `3` upstream tarball fetch failed, `4` destination collision, `5` verification failed.

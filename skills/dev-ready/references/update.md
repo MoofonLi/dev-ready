@@ -11,7 +11,7 @@ Run update mode when the user asks to update or refresh an existing project's de
    - Read the recorded `"project_name"`, `"flow"`, and `"with"` list.
 3. **Regenerate into a temporary directory at this skill's pinned CLI version.**
    - Create an empty temporary directory outside the project tree (e.g. `mktemp -d`).
-   - Run `uvx dev-ready==1.2.0 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
+   - Run `uvx dev-ready==1.3.0 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
 4. **Compare and update `.agents/skills/` directory by directory.**
    - For each skill directory in `<temp_dir>/fresh/.agents/skills/<skill>/` and `<project>/.agents/skills/<skill>/`:
      - **Unchanged locally since generation** (judged by `git log` / `git diff` on `.agents/skills/<skill>` showing no user edits since the commit that introduced or last updated `.agents/skills/<skill>`, and clean working tree): replace `<project>/.agents/skills/<skill>/` with the fresh copy.
@@ -20,4 +20,4 @@ Run update mode when the user asks to update or refresh an existing project's de
      - **Skill present in `<project>/.agents/skills/` that no longer exists in the fresh copy**: ask the user before removing it (it may be a custom project skill they authored).
 5. **Never touch application code, `.env`, or `## Project context`.** Leave `backend/`, `frontend/`, `compose*.yml`, `.env`, user docs, and the `## Project context` section of `AGENTS.md` completely untouched.
 6. **Offer (do not auto-apply) a diff of `AGENTS.md`'s fixed part.** Compare the portion of `AGENTS.md` above `## Project context` against the fresh `<temp_dir>/fresh/AGENTS.md`. If they differ, show the diff and let the user decide whether to apply it, preserving their `## Project context` verbatim.
-7. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "1.2.0"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.
+7. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "1.3.0"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.

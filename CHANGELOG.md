@@ -2,13 +2,13 @@
 
 All notable changes to dev-ready are documented here.
 
-## [Unreleased]
+## [1.3.0] — 2026-12-05
 
 ### Added
 
 - **Install dev-ready as a plugin.** Besides `npx skills add MoofonLi/dev-ready --skill dev-ready`, you can now install `dev-ready` straight from this GitHub repository as a plugin in Claude Desktop and Claude Code (`/plugin marketplace add MoofonLi/dev-ready`), Codex (`codex plugin marketplace add MoofonLi/dev-ready`), Antigravity (`agy plugin install https://github.com/MoofonLi/dev-ready`), and IBM Bob. All four install the same skill, and the README explains how to update each way.
 - **Generated projects work in Claude, Codex, Antigravity, and IBM Bob.** A committed `.bob/skills -> ../.agents/skills` link joins `.claude/skills`, so every agent reads the same `AGENTS.md` and skills.
-- **Agent Guard Hooks.** Every new project ships one small Python script, `.agents/hooks/guard.py`, wired into all four agents. It stops the agent from hand-editing the generated frontend API client (and tells it to run `bash scripts/generate-client.sh`), stops `docker compose down -v` from wiping your database without your explicit consent, and, before Claude, Codex, or Antigravity finishes a turn, runs quick `ruff` and `biome` checks on the files it changed so it fixes its own mistakes first. The checks skip themselves when those tools are not installed, for example when you run everything in Docker. Codex asks you once, via `/hooks`, to trust the project's hooks.
+- **Agent Guard Hooks.** Every new project ships one small Python script, `.agents/hooks/guard.py`, wired into all four agents. It stops the agent from hand-editing the generated frontend API client (and tells it to run `bash scripts/generate-client.sh`), stops `docker compose down -v` from wiping your database without your explicit consent (Claude and Antigravity ask you; Codex and IBM Bob block it), and, before Claude, Codex, or Antigravity finishes a turn, runs quick `ruff` and `biome` checks on the files changed during that turn so it fixes its own mistakes first. Your own uncommitted work is left alone. The checks skip themselves when those tools are not installed, for example when you run everything in Docker. Codex asks you once, via `/hooks`, to trust the project's hooks.
 
 ### Changed
 
