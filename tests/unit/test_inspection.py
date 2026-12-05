@@ -17,7 +17,7 @@ MANIFEST = load_default_manifest()
 CATALOG = MANIFEST.components
 
 
-@pytest.mark.parametrize("forbidden_path", [".git", "copier.yml"])
+@pytest.mark.parametrize("forbidden_path", [".git", "copier.yml", ".pre-commit-config.yaml"])
 def test_forbidden_paths_apply_to_generation(
     tmp_path: Path, forbidden_path: str
 ) -> None:
@@ -292,6 +292,40 @@ def test_inspection_requires_claude_md_and_relative_claude_skills_symlink(
     assert missing_link_issues
     assert "WSL" in missing_link_issues[0].verification_message
     assert "Windows Developer Mode" in missing_link_issues[0].verification_message
+
+
+@pytest.mark.parametrize(
+    "hook_file",
+    [
+        ".agents/hooks/guard.py",
+        ".agents/hooks.json",
+        ".claude/settings.json",
+        ".codex/hooks.json",
+        ".bob/settings.json",
+    ],
+)
+def test_inspection_requires_every_agent_guard_hook_file(
+    tmp_path: Path, hook_file: str
+) -> None:
+    selection = ProjectSelection.from_items(CATALOG, skills=frozenset({"security-audit"}))
+    materialize_project_structure(tmp_path, CATALOG, selection)
+    (tmp_path / hook_file).unlink()
+
+    issues = inspect_project(tmp_path, CATALOG, ProjectExpectation.generation(selection))
+
+    assert any(hook_file in issue.detail for issue in issues)
+
+
+def test_inspection_requires_the_bob_skills_link(tmp_path: Path) -> None:
+    selection = ProjectSelection.from_items(CATALOG, skills=frozenset({"security-audit"}))
+    materialize_project_structure(tmp_path, CATALOG, selection)
+    (tmp_path / ".bob" / "skills").unlink()
+
+    issues = inspect_project(tmp_path, CATALOG, ProjectExpectation.generation(selection))
+
+    missing = [issue for issue in issues if ".bob/skills" in issue.verification_message]
+    assert missing
+    assert "WSL" in missing[0].verification_message
 
 
 def test_inspection_rejects_wrong_or_escaping_claude_skills_link(

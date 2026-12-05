@@ -10,13 +10,27 @@ Dites à votre agent de code ce que vous voulez construire, et dev-ready vous li
 
 ## Démarrage rapide
 
-1. Installez la compétence `dev-ready` dans votre agent de code :
+1. Installez la compétence `dev-ready` dans votre agent de code, de la manière qui convient à votre environnement. Depuis un terminal :
 
 ```bash
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-2. Ouvrez Claude Code ou Antigravity et décrivez votre projet dans votre propre langue :
+   Ou installez-la comme plugin directement depuis GitHub (`MoofonLi/dev-ready`) — pratique dans Claude Desktop et les autres sessions d'application ou d'IDE. Dans Claude Desktop, ajoutez `MoofonLi/dev-ready` comme marketplace de plugins dans les réglages des plugins, puis installez `dev-ready` ; dans Claude Code, Codex et Antigravity, exécutez les lignes correspondantes ci-dessous ; dans IBM Bob, ajoutez le dépôt `MoofonLi/dev-ready` comme source de plugins, puis installez `dev-ready`.
+
+```text
+# Claude Code
+/plugin marketplace add MoofonLi/dev-ready
+/plugin install dev-ready@dev-ready
+
+# Codex (then install dev-ready from the marketplace it adds)
+codex plugin marketplace add MoofonLi/dev-ready
+
+# Antigravity
+agy plugin install https://github.com/MoofonLi/dev-ready
+```
+
+2. Ouvrez Claude Code, Claude Desktop, Codex, Antigravity ou IBM Bob et décrivez votre projet dans votre propre langue :
 
 > « Utilise dev-ready pour créer un portail de facturation client destiné aux petits studios. »
 
@@ -25,7 +39,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 ## Ce que la compétence fait pour vous
 
 - Demande d'abord dans quelle langue échanger, s'y tient pour chaque message et vérifie `uv`, Docker et `git` avant toute modification.
-- Mène un court entretien en langage simple, une question à la fois avec une réponse recommandée — ce que vous construisez, l'emplacement du dossier du projet, données sensibles, degré de contrôle souhaité, apparence, outils qualité, compétences de réponse et carte du code optionnelles, et cible de déploiement — puis affiche une commande `uvx dev-ready` épinglée pour validation.
+- Mène un court entretien de sept questions en langage simple, une à la fois avec une réponse recommandée — ce que vous construisez et s'il gère des connexions, des paiements ou des données personnelles, l'emplacement du dossier du projet, degré de contrôle souhaité, apparence, un ensemble d'aides optionnelles adapté à votre application qu'un seul « oui » confirme, et cible de déploiement — puis affiche une commande `uvx dev-ready` épinglée pour validation.
 - Génère le projet à partir d'un commit épinglé et vérifié par la CI, puis consigne vos choix dans `AGENTS.md` sous `## Project context`, sans jamais enregistrer de secrets.
 - Propose de configurer le premier super-utilisateur, exécute la configuration du flux choisi, propose d'aligner la branche de déploiement FastAPI Cloud si pertinent et propose un premier commit Git.
 - Transmet les deux commandes de démarrage, explique comment démarrer avec le flux choisi et renvoie vers son guide dans votre langue, rappelle d'ouvrir une nouvelle session d'agent dans le dossier généré et mentionne `/deploy` pour le passage en production.
@@ -33,9 +47,10 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 ## Ce que vous obtenez
 
 - **Socle full-stack** : Chaque projet généré assemble FastAPI, React, PostgreSQL et Docker Compose sur un commit épinglé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template), avec React servi sur `:8000` et Mailpit pour les e-mails locaux.
-- **Configuration agent** : `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), les compétences canoniques dans `.agents/skills/` et un lien symbolique versionné `.claude/skills -> ../.agents/skills` pour que Claude Code et Antigravity lisent exactement les mêmes fichiers.
+- **Configuration agent** : `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), les compétences canoniques dans `.agents/skills/` et des liens symboliques versionnés `.claude/skills` et `.bob/skills` qui y pointent, pour que Claude, Codex, Antigravity et IBM Bob lisent exactement les mêmes fichiers.
+- **Agent Guard Hooks** : Un seul script en bibliothèque standard, `.agents/hooks/guard.py`, branché sur les quatre agents, bloque les modifications manuelles du client d'API frontend généré, empêche `docker compose down -v` d'effacer votre base de données sans votre accord explicite (Claude et Antigravity demandent, Codex et IBM Bob bloquent) et lance des vérifications lint rapides sur les fichiers modifiés pendant le tour avant que l'agent ne le termine.
 - **Flux d'ingénierie** : Un flux de développement structuré (`mattpocock`, `superpowers` ou `addyosmani`), des squelettes `docs/architecture.md` et `docs/requirements.md`, ainsi qu'un guide associant chaque situation aux compétences dans le `README.md` du projet.
-- **Extensions `--with` optionnelles** : `security-audit`, `react-doctor`, `webapp-testing`, `caveman` (réponses brèves), `i-have-adhd` (réponses structurées et faciles à parcourir), `graphify` (une carte locale du code), `frontend-design` et les références design `design-*` lorsque vous les demandez.
+- **Extensions `--with` optionnelles** : `security-audit`, `react-doctor`, `webapp-testing`, `caveman` (réponses brèves), `i-have-adhd` (réponses structurées et faciles à parcourir), `graphify` (une carte locale du code), `frontend-design` et les références design `design-*` lorsque vous les demandez. Chaque référence `design-*` ajoute automatiquement `frontend-design`, pour que le style d'une marque s'accompagne du savoir-faire nécessaire pour l'appliquer.
 - **Compétence `deploy` intégrée** : Une compétence `/deploy` invoquée uniquement par l'utilisateur qui configure les Secrets et Variables GitHub, exécute les vérifications préalables, contrôle la santé en production et étiquette chaque déploiement par date.
 
 ## Flux d'ingénierie
@@ -51,6 +66,8 @@ Chaque fichier généré vous appartient dès le premier jour. Lorsqu'une nouvel
 ```bash
 npx skills update dev-ready
 ```
+
+Si vous l'avez installée comme plugin, mettez plutôt à jour le plugin `dev-ready` via le gestionnaire de plugins de votre agent — par exemple `/plugin marketplace update dev-ready` dans Claude Code.
 
 Demandez ensuite à votre agent de code d'exécuter le mode mise à jour de la compétence `dev-ready` dans votre projet : il actualise les compétences non modifiées dans `.agents/skills/`, présente un diff avant de toucher celles que vous avez éditées et ne modifie jamais votre code applicatif, `.env` ni `## Project context`.
 

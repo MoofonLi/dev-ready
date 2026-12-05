@@ -5,7 +5,8 @@ from importlib import resources
 from importlib.resources.abc import Traversable
 from pathlib import Path
 
-from dev_ready.inspection import CLAUDE_SKILL_LINK, REQUIRED_UPSTREAM_PATHS
+from dev_ready.inspection import AGENT_SKILL_LINKS, REQUIRED_UPSTREAM_PATHS
+from dev_ready.overlay.infrastructure import agent_guard_hook_paths
 from dev_ready.intent import ProjectSelection
 from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog
 
@@ -43,6 +44,9 @@ def materialize_project_structure(
     (root / ".dev-ready.json").write_text("{}", encoding="utf-8")
 
     (root / "docs").mkdir(exist_ok=True)
+    for _source, destination in agent_guard_hook_paths():
+        (root / destination).parent.mkdir(parents=True, exist_ok=True)
+        (root / destination).write_text("{}", encoding="utf-8")
     deploy_dir = root / ".agents" / "skills" / "deploy"
     deploy_dir.mkdir(parents=True, exist_ok=True)
     (deploy_dir / "SKILL.md").write_text(
@@ -67,7 +71,8 @@ def materialize_project_structure(
                     target.write_text("{}", encoding="utf-8")
                 item.effect.apply(root)
 
-    link_path = root / CLAUDE_SKILL_LINK
-    link_path.parent.mkdir(parents=True, exist_ok=True)
-    if not link_path.is_symlink():
-        os.symlink("../.agents/skills", link_path, target_is_directory=True)
+    for link in AGENT_SKILL_LINKS:
+        link_path = root / link
+        link_path.parent.mkdir(parents=True, exist_ok=True)
+        if not link_path.is_symlink():
+            os.symlink("../.agents/skills", link_path, target_is_directory=True)

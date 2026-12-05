@@ -900,48 +900,50 @@ def _parse_requirements(
 def _validate_catalog_requirements(
     components: dict[str, tuple[CatalogItem, ...]], source: str
 ) -> None:
-    all_components_by_id = {
+    """Validate ``requires`` as one catalog-wide graph across Components (ADR-036)."""
+    component_by_id = {
         item.id: component
         for component, items in components.items()
         for item in items
     }
+    item_by_id = {item.id: item for items in components.values() for item in items}
 
     for component, items in components.items():
-        item_by_id = {item.id: item for item in items}
         for item in items:
             for required_id in item.requires:
                 if required_id == item.id:
                     raise ManifestError(
                         f"{source}: component '{component}' item '{item.id}' cannot require itself"
                     )
-                if required_id not in item_by_id:
-                    other_component = all_components_by_id.get(required_id)
-                    if other_component is not None:
-                        raise ManifestError(
-                            f"{source}: component '{component}' item '{item.id}' requirement {required_id!r} must reference an item in the same component, not '{other_component}'"
-                        )
+                required = item_by_id.get(required_id)
+                if required is None:
                     raise ManifestError(
                         f"{source}: component '{component}' item '{item.id}' requires unknown item {required_id!r}"
                     )
+                if required.kind == "development-loop":
+                    raise ManifestError(
+                        f"{source}: component '{component}' item '{item.id}' cannot require development loop {required_id!r}"
+                    )
 
-        visiting: list[str] = []
-        visited: set[str] = set()
+    visiting: list[str] = []
+    visited: set[str] = set()
 
-        def visit(item_id: str) -> None:
-            if item_id in visited:
-                return
-            if item_id in visiting:
-                cycle_start = visiting.index(item_id)
-                cycle = [*visiting[cycle_start:], item_id]
-                raise ManifestError(
-                    f"{source}: component '{component}' dependency cycle: {' -> '.join(cycle)}"
-                )
-            visiting.append(item_id)
-            for required_id in item_by_id[item_id].requires:
-                visit(required_id)
-            visiting.pop()
-            visited.add(item_id)
+    def visit(item_id: str) -> None:
+        if item_id in visited:
+            return
+        if item_id in visiting:
+            cycle_start = visiting.index(item_id)
+            cycle = [*visiting[cycle_start:], item_id]
+            raise ManifestError(
+                f"{source}: component '{component_by_id[cycle[0]]}' dependency cycle: {' -> '.join(cycle)}"
+            )
+        visiting.append(item_id)
+        for required_id in item_by_id[item_id].requires:
+            visit(required_id)
+        visiting.pop()
+        visited.add(item_id)
 
+    for items in components.values():
         for item in items:
             visit(item.id)
 

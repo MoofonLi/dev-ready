@@ -441,11 +441,11 @@ def _add_required_skill(
 def test_catalog_item_requirements_are_parsed_in_manifest_order() -> None:
     data = json.loads(json.dumps(VALID))
     _add_required_skill(data, item_id="unit-test")
-    _add_required_skill(data, item_id="bundle", requires=["unit-test", "sample-skill"])
+    _add_required_skill(data, item_id="bundle", requires=["unit-test", "sample-addon"])
 
     manifest = parse_manifest(json.dumps(data))
 
-    assert manifest.components["skills"][-1].requires == ("unit-test", "sample-skill")
+    assert manifest.components["skills"][-1].requires == ("unit-test", "sample-addon")
 
 
 @pytest.mark.parametrize(
@@ -465,21 +465,66 @@ def test_catalog_item_requirements_reject_invalid_references(
         parse_manifest(json.dumps(data))
 
 
-def test_catalog_item_requirements_reject_cross_component_reference() -> None:
+def _add_doc(
+    data: dict[str, object], *, item_id: str, requires: list[str] | None = None
+) -> None:
+    item: dict[str, object] = {
+        "id": item_id,
+        "description": f"{item_id} doc",
+        "mode": "builtin",
+        "license": "MIT",
+        "paths": [{"src": f"docs/{item_id}.md", "dest": f"docs/{item_id}.md"}],
+    }
+    if requires is not None:
+        item["requires"] = requires
+    data["components"]["docs"]["items"].append(item)
+
+
+def test_catalog_item_requirements_span_components() -> None:
     data = json.loads(json.dumps(VALID))
-    data["components"]["docs"]["items"].append(
-        {
-            "id": "sample-doc",
-            "description": "Sample doc",
-            "mode": "builtin",
-            "license": "MIT",
-            "paths": [{"src": "docs/sample.md", "dest": "docs/sample.md"}],
-        }
-    )
+    _add_doc(data, item_id="sample-doc", requires=["sample-addon"])
     _add_required_skill(data, item_id="bundle", requires=["sample-doc"])
 
-    with pytest.raises(ManifestError, match="same component"):
+    manifest = parse_manifest(json.dumps(data))
+
+    assert manifest.components["docs"][-1].requires == ("sample-addon",)
+    assert manifest.components["skills"][-1].requires == ("sample-doc",)
+
+
+def test_catalog_item_requirements_reject_cycles_across_components() -> None:
+    data = json.loads(json.dumps(VALID))
+    _add_doc(data, item_id="sample-doc", requires=["bundle"])
+    _add_required_skill(data, item_id="bundle", requires=["sample-doc"])
+
+    with pytest.raises(ManifestError, match="dependency cycle.*sample-doc.*bundle"):
         parse_manifest(json.dumps(data))
+
+
+@pytest.mark.parametrize("component", ["skills", "docs"])
+def test_catalog_item_requirements_reject_development_loop_targets(component: str) -> None:
+    data = json.loads(json.dumps(VALID))
+    if component == "skills":
+        _add_required_skill(data, item_id="bundle", requires=["sample-skill"])
+    else:
+        _add_doc(data, item_id="bundle", requires=["sample-skill"])
+
+    with pytest.raises(ManifestError, match="development loop"):
+        parse_manifest(json.dumps(data))
+
+
+def test_catalog_item_requirements_reject_unknown_ids_from_docs() -> None:
+    data = json.loads(json.dumps(VALID))
+    _add_doc(data, item_id="sample-doc", requires=["missing"])
+
+    with pytest.raises(ManifestError, match="unknown item"):
+        parse_manifest(json.dumps(data))
+
+
+def test_every_default_design_reference_requires_frontend_design() -> None:
+    catalog = load_default_manifest().components
+    for item in catalog["docs"]:
+        assert item.id.startswith("design-")
+        assert item.requires == ("frontend-design",), item.id
 
 
 def test_catalog_item_requirements_reject_cycles() -> None:
@@ -1607,3 +1652,8 @@ def test_default_manifest_pins_the_graphify_cli() -> None:
         for item in items.values()
         if item.id != "graphify"
     )
+
+
+def test_default_manifest_prunes_upstream_pre_commit_config() -> None:
+    prune = load_default_manifest().upstream["base_template"].prune
+    assert ".pre-commit-config.yaml" in prune

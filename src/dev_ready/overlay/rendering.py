@@ -186,6 +186,19 @@ def inject_mounted_enhancements(
                 f"- **Documentation references** — {identifiers}. "
                 f"See `{_DOCUMENTATION_ROOT}/`."
             )
+        design_references = tuple(
+            item for item in documentation_items if item.id.startswith("design-")
+        )
+        if design_references and any(item.id == "frontend-design" for item in items):
+            # ADR-036: a Design Reference supplies the tokens; frontend-design the craft.
+            reference_paths = ", ".join(
+                f"`{item.paths[0].dest}`" for item in design_references
+            )
+            per_item_entries.append(
+                "- **Design pairing** — Apply `frontend-design`'s UI methodology "
+                f"(layout, visual hierarchy, spacing) using {reference_paths} as the "
+                "brand reference for colours, typography, and tokens."
+            )
         entries = "\n".join(per_item_entries)
         block = (
             "<!-- dev-ready:mounted-enhancements:start -->\n"

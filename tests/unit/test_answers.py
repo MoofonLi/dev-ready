@@ -149,8 +149,9 @@ def _dependency_catalog() -> ComponentCatalog:
                 item("tdd", "review"),
                 item("mattpocock", "tdd"),
                 item("standalone"),
+                item("frontend-design"),
             ),
-            "docs": (),
+            "docs": (item("design-ibm", "frontend-design"),),
         },
         default_set=DefaultSet(development_loop="mattpocock"),
     )
@@ -162,6 +163,22 @@ def test_selection_resolves_transitive_requirements() -> None:
     )
 
     assert selection.skills == frozenset({"mattpocock", "tdd", "review"})
+
+
+def test_selection_resolves_requirements_across_components() -> None:
+    selection = ProjectSelection.from_items(
+        _dependency_catalog(), docs_items=frozenset({"design-ibm"})
+    )
+
+    assert selection.docs_items == frozenset({"design-ibm"})
+    assert "frontend-design" in selection.skills
+
+
+def test_real_catalog_pairs_design_reference_with_frontend_design() -> None:
+    selection = ProjectSelection.from_items(CATALOG, docs_items=frozenset({"design-ibm"}))
+
+    assert selection.docs_items == frozenset({"design-ibm"})
+    assert "frontend-design" in selection.skills
 
 
 def test_project_selection_does_not_parse_flags() -> None:

@@ -1,0 +1,43 @@
+{
+  "dev-ready-agent-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse 2>/dev/null || python3 .agents/hooks/guard.py --agent antigravity --event PreToolUse",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse 2>/dev/null || python3 .agents/hooks/guard.py --agent antigravity --event PreToolUse",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse 2>/dev/null || python3 .agents/hooks/guard.py --agent antigravity --event PreToolUse",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 hooks/guard.py --agent antigravity --event Stop 2>/dev/null || python3 .agents/hooks/guard.py --agent antigravity --event Stop",
+        "timeout": 15
+      }
+    ]
+  }
+}

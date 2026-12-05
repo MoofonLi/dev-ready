@@ -1,0 +1,16 @@
+{
+  "name": "dev-ready",
+  "displayName": "dev-ready",
+  "version": "1.2.0",
+  "description": "Scaffold an AI-development-ready FastAPI + React + PostgreSQL + Docker Compose project through a plain-language interview, with an engineering flow, optional skills, and design references.",
+  "author": {
+    "name": "Moofon Li"
+  },
+  "homepage": "https://github.com/MoofonLi/dev-ready",
+  "repository": "https://github.com/MoofonLi/dev-ready",
+  "suggestedPrompts": [
+    "Start a new FastAPI + React project with dev-ready",
+    "Scaffold an online shop with user logins and payments",
+    "Update my dev-ready project's skills"
+  ]
+}

@@ -77,8 +77,11 @@ class ProjectSelection:
             catalog,
             resolved_skills,
         )
-        resolved_skills = _resolve_requirements("skills", resolved_skills, catalog)
-        resolved_docs = _resolve_requirements("docs", docs_items, catalog)
+        resolved = catalog.by_component(
+            _resolve_requirements(resolved_skills | docs_items, catalog)
+        )
+        resolved_skills = resolved["skills"]
+        resolved_docs = resolved["docs"]
         return cls._create(
             skills=resolved_skills,
             docs_items=resolved_docs,
@@ -169,11 +172,11 @@ def _resolve_development_loop(
 
 
 def _resolve_requirements(
-    name: str,
     selected: frozenset[str],
     catalog: ComponentCatalog,
 ) -> frozenset[str]:
-    item_by_id = {item.id: item for item in catalog.get(name, ())}
+    """Add transitive requirements across every Component (ADR-036)."""
+    item_by_id = {item.id: item for item in catalog.all_items()}
     resolved = set(selected)
     pending = sorted(selected)
     while pending:

@@ -441,7 +441,9 @@ def test_init_flags_reach_generate_via_answers(
     assert answers.project_name == "my-app"
     assert answers.target_dir == target_dir
     assert answers.development_loop == "superpowers"
-    assert answers.skills_items == frozenset({"superpowers", "security-audit"})
+    assert answers.skills_items == frozenset(
+        {"superpowers", "security-audit", "frontend-design"}
+    )
     assert answers.items("docs") == frozenset({"design-stripe"})
 
 

@@ -182,6 +182,31 @@ def test_verify_rejects_claude_skills_symlink_pointing_elsewhere(tmp_path: Path)
         verify_project(tmp_path, ans, CATALOG)
 
 
+def test_verify_creates_the_bob_skills_symlink(tmp_path: Path) -> None:
+    ans = _answers(tmp_path, skills_items=frozenset({"security-audit"}))
+    _make_generated_project(tmp_path, ans)
+    link = tmp_path / ".bob" / "skills"
+    assert not link.exists() and not link.is_symlink()
+
+    verify_project(tmp_path, ans, CATALOG)
+
+    assert link.is_symlink()
+    assert os.readlink(link) == "../.agents/skills"
+    assert (link / "security-audit" / "SKILL.md").is_file()
+
+
+def test_verify_rejects_bob_skills_symlink_pointing_elsewhere(tmp_path: Path) -> None:
+    ans = _answers(tmp_path, skills_items=frozenset({"security-audit"}))
+    _make_complete_project(tmp_path, ans)
+    link = tmp_path / ".bob" / "skills"
+    link.unlink()
+    (tmp_path / "elsewhere").mkdir()
+    os.symlink("../elsewhere", link, target_is_directory=True)
+
+    with pytest.raises(VerificationError, match=r"\.bob/skills"):
+        verify_project(tmp_path, ans, CATALOG)
+
+
 def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
     ans = _answers(tmp_path)
     _make_complete_project(tmp_path, ans)

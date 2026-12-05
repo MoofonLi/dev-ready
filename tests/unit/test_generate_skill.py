@@ -364,14 +364,11 @@ def test_public_readmes_are_skill_first_and_within_budget() -> None:
 FOUR_LANGUAGES = ("English", "繁體中文", "简体中文", "Français")
 MUST_ASK_ORDER = (
     "Conversation Language",
-    "What and for whom",
+    "What, for whom, and sensitive data",
     "Project Folder",
-    "Sensitive data",
     "How much to steer",
     "Look and design language",
-    "React quality tooling",
-    "Reply skills",
-    "Code map",
+    "Scenario Bundle",
     "Deployment Route",
 )
 
@@ -421,7 +418,7 @@ def test_interview_style_rules_bind_every_must_ask() -> None:
     assert "Never re-ask" in style
 
 
-def test_must_asks_follow_fr_66_order_and_name_no_ids() -> None:
+def test_must_asks_follow_fr_72_order_and_name_no_ids() -> None:
     must_asks = _section(_skill_text(), "Must-Asks", 2)
     labels = re.findall(r"^\d+\. \*\*([^*]+)\*\*", must_asks, flags=re.MULTILINE)
     assert tuple(labels) == MUST_ASK_ORDER
@@ -436,25 +433,71 @@ def test_must_asks_follow_fr_66_order_and_name_no_ids() -> None:
     assert "--" not in must_asks
 
 
-def test_react_quality_is_one_question_and_reply_skills_are_not_exclusive() -> None:
+def _must_ask(label: str, next_label: str | None) -> str:
     must_asks = " ".join(_section(_skill_text(), "Must-Asks", 2).split())
-    react = must_asks.split("**React quality tooling**", 1)[1].split("**Reply skills**", 1)[0]
-    assert "one question" in react
-    assert "Recommended: yes" in react
+    body = must_asks.split(f"**{label}**", 1)[1]
+    return body.split(f"**{next_label}**", 1)[0] if next_label else body
 
-    reply = must_asks.split("**Reply skills**", 1)[1].split("**Code map**", 1)[0]
-    assert "brief" in reply and "skim" in reply
-    assert "do not conflict" in reply
-    assert "not a choice between" in reply
-    assert "both, one, or neither" in reply
-    assert "Recommended: install both" in reply
 
-    code_map = must_asks.split("**Code map**", 1)[1].split("**Deployment Route**", 1)[0]
-    assert (
-        "Do you want the agent to keep a map of your code so it finds things faster "
-        "as the project grows? This installs one small extra program."
-    ) in code_map
-    assert "Recommended: no" in code_map
+def test_product_scenario_question_folds_in_sensitive_data() -> None:
+    scenario = _must_ask("What, for whom, and sensitive data", "Project Folder")
+    assert "one question" in scenario
+    for topic in ("building", "who", "logins", "payments", "personal data"):
+        assert topic in scenario
+
+
+def test_look_question_pairs_a_named_product_look_with_polished_craft() -> None:
+    look = _must_ask("Look and design language", "Scenario Bundle")
+    assert "plain and standard" in look
+    assert "distinctive and polished" in look
+    assert "references/items.md" in look
+    assert "automatically" in look and "design guide" in look
+    assert "Recommended: distinctive and polished." in look
+
+
+def test_scenario_bundle_is_one_consequence_first_message() -> None:
+    bundle = _must_ask("Scenario Bundle", "Deployment Route")
+    assert "one" in bundle and "message" in bundle
+    assert "question 2" in bundle
+    assert "To get" in bundle and "I recommend attaching" in bundle
+    assert "add or drop" in bundle
+    # Recommended by default:
+    assert "health checks" in bundle and "real browser" in bundle
+    assert "brief" in bundle and "skim" in bundle
+    assert "do not conflict" in bundle
+    # Security joins when the app handles sensitive data; accounts ship by default.
+    assert "security check" in bundle
+    assert "logins, payments, or personal data" in bundle
+    assert "user accounts" in bundle
+    # The code map is a brief parenthetical, off by default.
+    assert "(" in bundle and "code map" in bundle
+    assert "one small extra program" in bundle
+    assert "off" in bundle and "unless the user asks" in bundle
+    # Never one by one, and future items join the bundle.
+    assert "Never ask optional helpers one by one" in bundle
+    assert "joins this bundle" in bundle
+
+
+def test_old_per_skill_must_asks_are_gone() -> None:
+    must_asks = _section(_skill_text(), "Must-Asks", 2)
+    for label in ("Sensitive data**", "React quality tooling", "Reply skills", "Code map**"):
+        assert label not in must_asks
+
+
+def test_fixed_facts_name_both_skill_links_and_the_guard_hooks() -> None:
+    facts = " ".join(_section(_skill_text(), "Fixed project facts", 2).split())
+    assert ".claude/skills -> ../.agents/skills" in facts
+    assert ".bob/skills -> ../.agents/skills" in facts
+    assert "Agent Guard Hooks" in facts
+    for agent in ("Claude", "Codex", "Antigravity", "IBM Bob"):
+        assert agent in facts
+
+
+def test_items_reference_maps_the_scenario_bundle_and_design_pairing() -> None:
+    text = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
+    assert "Scenario Bundle" in text
+    assert "automatically adds `frontend-design`" in text
+    assert "one question" not in text
 
 
 def test_project_folder_rules_are_present() -> None:
@@ -481,7 +524,9 @@ def test_project_folder_recommends_ascii_because_docker_cannot_build_elsewhere()
     assert "any part of the absolute path" in folder
     assert "warn" in folder and "before generating" in folder
     must_asks = " ".join(_section(_skill_text(), "Must-Asks", 2).split())
-    project_folder_ask = must_asks.split("**Project Folder**", 1)[1].split("**Sensitive data**", 1)[0]
+    project_folder_ask = must_asks.split("**Project Folder**", 1)[1].split(
+        "**How much to steer**", 1
+    )[0]
     assert "English letters" in project_folder_ask
 
 
@@ -494,6 +539,9 @@ def test_hand_off_teaches_the_flow_and_the_reply_skills() -> None:
     assert "/caveman" in step and "/i-have-adhd" in step
     assert '"normal mode"' in step
     assert "do not conflict" in step
+    assert "/graphify ." in step
+    assert "Codex" in step and "/hooks" in step
+    assert ".bob/skills" in step
 
 
 def test_every_graphify_install_matches_the_manifest_pin() -> None:
@@ -510,3 +558,166 @@ def test_every_graphify_install_matches_the_manifest_pin() -> None:
     setup = " ".join(SETUP_REF_PATH.read_text(encoding="utf-8").split())
     assert "consent" in setup.split(expected, 1)[0].rsplit("##", 1)[-1]
     assert "/graphify ." in setup
+
+
+# FR-70 — four-ecosystem Plugin Distribution (ADR-036)
+
+VERSIONED_PLUGIN_MANIFESTS = (
+    ".claude-plugin/plugin.json",
+    ".codex-plugin/plugin.json",
+    ".antigravity-plugin/plugin.json",
+    "plugin.json",
+)
+MARKETPLACE_FILES = (
+    ".claude-plugin/marketplace.json",
+    ".agents/plugins/marketplace.json",
+    ".bob-plugin/marketplace.json",
+)
+FORBIDDEN_ROOT_PLUGIN_ENTRIES = (
+    "agents",
+    "commands",
+    "hooks",
+    "rules",
+    "bin",
+    "monitors",
+    ".mcp.json",
+    "mcp.json",
+    "mcp_config.json",
+    "hooks.json",
+    ".lsp.json",
+    "settings.json",
+)
+REPO_URL = "https://github.com/MoofonLi/dev-ready"
+
+
+def _plugin_json(relative: str) -> dict:
+    path = REPO_ROOT / relative
+    assert path.is_file(), f"missing plugin file: {relative}"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def _all_versions(value: object) -> list[str]:
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if key == "version":
+                found.append(inner)
+            else:
+                found += _all_versions(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            found += _all_versions(inner)
+    return found
+
+
+@pytest.mark.parametrize("relative", VERSIONED_PLUGIN_MANIFESTS + MARKETPLACE_FILES)
+def test_plugin_files_name_dev_ready_and_share_the_package_version(relative: str) -> None:
+    data = _plugin_json(relative)
+    assert data["name"] == "dev-ready"
+    for version in _all_versions(data):
+        assert version == _package_version(), relative
+    if relative in VERSIONED_PLUGIN_MANIFESTS:
+        assert data["version"] == _package_version()
+        assert data["description"]
+        assert data["author"] == {"name": "Moofon Li"}
+        assert data["homepage"] == REPO_URL
+        assert data["repository"] == REPO_URL
+
+
+def test_claude_plugin_and_marketplace_point_at_the_single_skill() -> None:
+    plugin = _plugin_json(".claude-plugin/plugin.json")
+    assert plugin["skills"] == ["./skills/dev-ready"]
+    marketplace = _plugin_json(".claude-plugin/marketplace.json")
+    assert marketplace["owner"] == {"name": "Moofon Li"}
+    (entry,) = marketplace["plugins"]
+    assert entry["name"] == "dev-ready"
+    assert entry["source"] == "./"
+    assert entry["skills"] == ["./skills/dev-ready"]
+
+
+def test_codex_plugin_and_marketplace_resolve_against_the_repository_root() -> None:
+    plugin = _plugin_json(".codex-plugin/plugin.json")
+    assert plugin["skills"] == "./skills/"
+    marketplace = _plugin_json(".agents/plugins/marketplace.json")
+    assert marketplace["interface"]["displayName"] == "dev-ready"
+    (entry,) = marketplace["plugins"]
+    assert entry["name"] == "dev-ready"
+    assert entry["source"] == {"source": "local", "path": "./"}
+
+
+def test_antigravity_manifest_uses_only_documented_fields() -> None:
+    plugin = _plugin_json(".antigravity-plugin/plugin.json")
+    assert set(plugin) == {
+        "name",
+        "displayName",
+        "version",
+        "description",
+        "author",
+        "homepage",
+        "repository",
+        "suggestedPrompts",
+    }
+    assert plugin["displayName"] == "dev-ready"
+    assert len(plugin["suggestedPrompts"]) == 3
+    assert all(isinstance(p, str) and p for p in plugin["suggestedPrompts"])
+
+
+def test_bob_agent_plugins_manifest_and_bazaar_marketplace() -> None:
+    plugin = _plugin_json("plugin.json")
+    assert plugin["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+    assert plugin["license"] == "MIT"
+    assert plugin["keywords"]
+    assert plugin["extensions"]["com.ibm.bob"]["category"] == "productivity"
+    marketplace = _plugin_json(".bob-plugin/marketplace.json")
+    assert marketplace["description"]
+    assert marketplace["owner"] == {"name": "Moofon Li"}
+    (entry,) = marketplace["plugins"]
+    assert entry["name"] == "dev-ready"
+    assert entry["source"] == "./"
+
+
+def test_shared_plugin_metadata_is_identical_across_antigravity_and_bob() -> None:
+    antigravity = _plugin_json(".antigravity-plugin/plugin.json")
+    bob = _plugin_json("plugin.json")
+    for key in ("name", "version", "description", "author", "homepage", "repository"):
+        assert antigravity[key] == bob[key], key
+
+
+def test_repository_root_carries_no_stray_plugin_components() -> None:
+    for name in FORBIDDEN_ROOT_PLUGIN_ENTRIES:
+        assert not (REPO_ROOT / name).exists(), f"stray plugin component at root: {name}"
+
+
+def test_release_skill_bumps_and_stages_every_versioned_plugin_manifest() -> None:
+    text = (REPO_ROOT / ".agents" / "skills" / "release" / "SKILL.md").read_text(encoding="utf-8")
+    bump = _section(text, "1. Bump version & update skill pin", 3)
+    stage = _section(text, "4. Commit, push, and wait for CI", 3)
+    for relative in VERSIONED_PLUGIN_MANIFESTS:
+        assert f"`{relative}`" in bump, relative
+        assert f"`{relative}`" in stage, relative
+
+
+PLUGIN_INSTALL_LINES = (
+    "/plugin marketplace add MoofonLi/dev-ready",
+    "/plugin install dev-ready@dev-ready",
+    "codex plugin marketplace add MoofonLi/dev-ready",
+    "agy plugin install https://github.com/MoofonLi/dev-ready",
+)
+
+
+@pytest.mark.parametrize("suffix", ["", ".fr", ".zh-CN", ".zh-TW"])
+def test_readmes_document_both_install_channels_and_their_updates(suffix: str) -> None:
+    text = (REPO_ROOT / f"README{suffix}.md").read_text(encoding="utf-8")
+    quick_start = text.split("## ")[1]
+    assert INSTALL_COMMAND in quick_start
+    for line in PLUGIN_INSTALL_LINES:
+        assert line in quick_start, (suffix, line)
+    for agent in ("Claude Desktop", "Claude Code", "Codex", "Antigravity", "IBM Bob"):
+        assert agent in quick_start, (suffix, agent)
+    assert "MoofonLi/dev-ready" in quick_start
+    assert "npx skills update dev-ready" in text
+    assert "/plugin marketplace update dev-ready" in text
+    assert ".bob/skills" in text
+    assert ".agents/hooks/guard.py" in text

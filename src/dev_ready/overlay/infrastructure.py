@@ -8,6 +8,15 @@ _INFRASTRUCTURE_SKILL_PATHS = (
     (Path("skills", "deploy"), Path(".agents", "skills", "deploy")),
 )
 
+# Agent Guard Hooks (ADR-036): one shared script, one thin config per agent.
+_AGENT_GUARD_HOOK_PATHS = (
+    (Path("hooks", "guard.py"), Path(".agents", "hooks", "guard.py")),
+    (Path("hooks", "antigravity-hooks.json"), Path(".agents", "hooks.json")),
+    (Path("hooks", "claude-settings.json"), Path(".claude", "settings.json")),
+    (Path("hooks", "codex-hooks.json"), Path(".codex", "hooks.json")),
+    (Path("hooks", "bob-settings.json"), Path(".bob", "settings.json")),
+)
+
 _DOCUMENTATION_SCAFFOLD_PATHS = (
     (Path("docs", "architecture.md.tmpl"), Path("docs", "architecture.md")),
     (Path("docs", "requirements.md.tmpl"), Path("docs", "requirements.md")),
@@ -17,6 +26,11 @@ _DOCUMENTATION_SCAFFOLD_PATHS = (
 def infrastructure_skill_paths() -> tuple[tuple[Path, Path], ...]:
     """Return unconditional canonical skill paths shipped in every project."""
     return _INFRASTRUCTURE_SKILL_PATHS
+
+
+def agent_guard_hook_paths() -> tuple[tuple[Path, Path], ...]:
+    """Return the Agent Guard Hook script and per-agent configs shipped in every project."""
+    return _AGENT_GUARD_HOOK_PATHS
 
 
 def documentation_scaffold_paths() -> tuple[tuple[Path, Path], ...]:

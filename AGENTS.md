@@ -6,23 +6,23 @@ Rules for all AI agents working in this repository (`CLAUDE.md` imports this fil
 
 dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
 
-Current phase: **v1.2.0 released** (governed by [ADR-035](docs/decisions/adr-035-plain-language-interview-and-restored-items.md) and [docs/specs/v1.2/fr-66-fr-69-plain-interview-and-catalog.md](docs/specs/v1.2/fr-66-fr-69-plain-interview-and-catalog.md)).
+Current phase: **v1.3 implemented on branch `v1.3`, awaiting review** (governed by [ADR-036](docs/decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md) and [docs/specs/v1.3/fr-70-fr-73-plugins-scenario-bundle-and-agent-hooks.md](docs/specs/v1.3/fr-70-fr-73-plugins-scenario-bundle-and-agent-hooks.md)).
 
-### v1.2 handoff note
+### v1.3 handoff note
 
 Moofon does not read code. Report progress to him in plain Traditional Chinese.
 
-- **Implementing (Gemini / Antigravity, triggered by `"實作 v1.2"`):**
-  - Read [ADR-035](docs/decisions/adr-035-plain-language-interview-and-restored-items.md) and [docs/specs/v1.2/fr-66-fr-69-plain-interview-and-catalog.md](docs/specs/v1.2/fr-66-fr-69-plain-interview-and-catalog.md) first.
+- **Implementing (Claude Code, triggered by `"實作 v1.3"`):**
+  - Read [ADR-036](docs/decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md) and [docs/specs/v1.3/fr-70-fr-73-plugins-scenario-bundle-and-agent-hooks.md](docs/specs/v1.3/fr-70-fr-73-plugins-scenario-bundle-and-agent-hooks.md) first.
   - Start only when the spec's Status line reads **Accepted**. If it does not, stop and tell Moofon.
-  - Create branch `v1.2` from `main`, then follow the spec's Implementation order.
-  - Commit each step on `v1.2` without asking. Never push and never touch `main`.
-  - When done, tell Moofon to open a new Claude Code session and say `"審查 v1.2"`.
-- **Reviewing (Claude Code, triggered by `"審查 v1.2"`):**
-  - Run `code-review` on `v1.2` against the commit that added the spec, checking the Spec axis against the spec and ADR-035.
+  - Create branch `v1.3` from `main`, then follow the spec's Implementation order.
+  - Commit each step on `v1.3` without asking. Never push and never touch `main`.
+  - When done, tell Moofon to open a new Claude Code session and say `"審查 v1.3"`.
+- **Reviewing (new Claude Code session, triggered by `"審查 v1.3"`):**
+  - Run `code-review` on `v1.3` against the commit that added the accepted spec, checking the Spec axis against the spec and ADR-036.
   - Tick every item of the spec's Review checklist.
-  - Fix and commit any issues, merge `v1.2` into `main`, push, and watch CI until it is green.
-  - Then ask Moofon once whether to publish `v1.2.0`. If yes, run the `release` skill.
+  - Fix and commit any issues, merge `v1.3` into `main`, push, and watch CI until it is green.
+  - Then ask Moofon once whether to publish `v1.3.0`. If yes, run the `release` skill.
 
 ## Read before writing code
 
@@ -47,7 +47,7 @@ Moofon does not read code. Report progress to him in plain Traditional Chinese.
 - Generation into an absent or empty destination commits via one same-filesystem atomic rename and leaves no partial directory on failure. Generation into an Occupied Target (ADR-031) commits via bounded atomic per-entry moves with best-effort restoration — failure leaves only reported whole entries, never a half-written file — and never touches, moves, or removes content that existed first. State both parts wherever the guarantee is claimed.
 - Never modify byte-identical vendored third-party snapshots under `src/dev_ready/templates/` by hand (FR-16; enforced by `scripts/sync_vendored.py --check`).
 - Unit tests: no network access, no filesystem writes outside `tmp_path`.
-- Package version lives only in `pyproject.toml` (`src/dev_ready/__init__.py` reads `importlib.metadata.version("dev-ready")`), and every `uvx dev-ready==X.Y.Z` pin in `skills/dev-ready/` must match it.
+- Package version lives only in `pyproject.toml` (`src/dev_ready/__init__.py` reads `importlib.metadata.version("dev-ready")`), and every `uvx dev-ready==X.Y.Z` pin in `skills/dev-ready/` and the `version` in the four plugin manifests (`plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.antigravity-plugin/plugin.json`) must match it (ADR-036).
 - Conventional Commits on all commits.
 - English everywhere dev-ready authors, emits, or generates — CLI output, generated content, source, tests, and internal `docs/` (ADR-016, ADR-032, ADR-033). The Generation Skill converses in the user's own language at runtime. The root README translations (`README.fr.md`, `README.zh-CN.md`, `README.zh-TW.md`) and the per-flow Flow Guide translations (`docs/flows/<flow-id>/README.{fr,zh-CN,zh-TW}.md`) are the only non-English authored files in this repository.
 - Any change to an English README (`README.md`) or English Flow Guide (`docs/flows/<flow-id>/README.md` / `src/dev_ready/templates/flows/<flow-id>/readme.md`) must update its three translations (`.fr.md`, `.zh-CN.md`, `.zh-TW.md`) in the same commit (ADR-033).
