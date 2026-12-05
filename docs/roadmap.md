@@ -25,6 +25,13 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 - **Plain flow choice and flow teaching (FR-68)**: each flow is compared by who decides the next step, what it suits, and where its work ends; after generation the skill explains how to start and links the Flow Guide in the user's language.
 - **A fuller catalog (FR-69)**: `prototype` ships with `mattpocock` and `idea-refine` with `addyosmani`, so their skills' hand-offs resolve; `--with` regains `caveman` and `i-have-adhd` and adds `graphify`, a local code map installed at a pinned version only with consent.
 
+## What v1.3 adds
+
+- **Plugin Distribution across four agents (ADR-036 / FR-70)**: the repository root installs as a skills-only plugin in Claude (Claude Desktop and Claude Code), Codex, Antigravity, and IBM Bob, alongside `npx skills add`, all serving the single `skills/dev-ready/` copy, with versions held equal to `pyproject.toml` by tests and the `release` skill.
+- **Design References always pair with `frontend-design` (FR-71)**: catalog `requires` spans Components, every `design-*` item requires `frontend-design`, and the `build` mount tells the agent to apply the craft using the brand's `docs/design-*.md`.
+- **A seven-question interview with a Scenario Bundle (FR-72)**: sensitive data folds into the product-scenario question, and optional helpers are proposed together in one consequence-first bundle that a single "yes" confirms; future optional items join the bundle instead of adding questions.
+- **Four-agent projects with Agent Guard Hooks (FR-73)**: generated projects add `.bob/skills -> ../.agents/skills` and one stdlib Python guard script wired into Antigravity, Claude, Codex, and IBM Bob that blocks hand-edits to the generated frontend client, gates `docker compose down -v`, and runs fast lint self-checks before the agent finishes; upstream's inert `.pre-commit-config.yaml` is pruned.
+
 ## Known candidates (unscheduled)
 
 - **Container platforms (Cloud Run, App Runner, Render, Railway, Fly.io) as supported Deployment Routes** — evaluate dedicated workflows and verification beyond FastAPI Cloud and Linux VMs.
@@ -34,6 +41,6 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 
 - **A Next.js or second base template** — dev-ready targets `fastapi/full-stack-fastapi-template` only.
 - **A Web UI** — the user's coding agent is the interface.
-- **Editor or agent plugin marketplaces** — `npx skills add MoofonLi/dev-ready --skill dev-ready` is the single distribution channel.
+- **Gating releases on external plugin storefronts** — the repository itself is the plugin marketplace for Claude, Codex, Antigravity, and IBM Bob (ADR-036); submissions to human-reviewed public directories are optional, out of band, and never hold a version back.
 - **`headroom`, `code-memory`, or a dev-ready-authored reply-style skill** — rejected in ADR-035: `headroom` needs machine-level setup a project file cannot configure, `code-memory` overlaps `graphify`, and `caveman` plus `i-have-adhd` already cover reply style.
 - **CLI `check` or `upgrade` commands** — generated files belong to the user from creation; skill refreshes run through the Generation Skill's person-in-the-loop update mode.

@@ -697,3 +697,27 @@ def test_release_skill_bumps_and_stages_every_versioned_plugin_manifest() -> Non
     for relative in VERSIONED_PLUGIN_MANIFESTS:
         assert f"`{relative}`" in bump, relative
         assert f"`{relative}`" in stage, relative
+
+
+PLUGIN_INSTALL_LINES = (
+    "/plugin marketplace add MoofonLi/dev-ready",
+    "/plugin install dev-ready@dev-ready",
+    "codex plugin marketplace add MoofonLi/dev-ready",
+    "agy plugin install https://github.com/MoofonLi/dev-ready",
+)
+
+
+@pytest.mark.parametrize("suffix", ["", ".fr", ".zh-CN", ".zh-TW"])
+def test_readmes_document_both_install_channels_and_their_updates(suffix: str) -> None:
+    text = (REPO_ROOT / f"README{suffix}.md").read_text(encoding="utf-8")
+    quick_start = text.split("## ")[1]
+    assert INSTALL_COMMAND in quick_start
+    for line in PLUGIN_INSTALL_LINES:
+        assert line in quick_start, (suffix, line)
+    for agent in ("Claude Desktop", "Claude Code", "Codex", "Antigravity", "IBM Bob"):
+        assert agent in quick_start, (suffix, agent)
+    assert "MoofonLi/dev-ready" in quick_start
+    assert "npx skills update dev-ready" in text
+    assert "/plugin marketplace update dev-ready" in text
+    assert ".bob/skills" in text
+    assert ".agents/hooks/guard.py" in text

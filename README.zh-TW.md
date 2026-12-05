@@ -10,13 +10,27 @@
 
 ## 快速開始
 
-1. 將 `dev-ready` 技能安裝進你的程式開發代理：
+1. 依你的工作環境，選擇一種方式將 `dev-ready` 技能安裝進你的程式開發代理。在終端機中：
 
 ```bash
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-2. 打開 Claude Code 或 Antigravity，直接用你習慣的語言說出需求：
+   或者直接從 GitHub（`MoofonLi/dev-ready`）以外掛形式安裝——適合 Claude Desktop 以及其他應用程式或 IDE 工作階段。在 Claude Desktop 中，於外掛設定裡把 `MoofonLi/dev-ready` 加入為外掛市集，然後安裝 `dev-ready`；在 Claude Code、Codex 與 Antigravity 中，執行下方對應的指令；在 IBM Bob 中，把 `MoofonLi/dev-ready` 儲存庫加入為外掛來源，然後安裝 `dev-ready`。
+
+```text
+# Claude Code
+/plugin marketplace add MoofonLi/dev-ready
+/plugin install dev-ready@dev-ready
+
+# Codex (then install dev-ready from the marketplace it adds)
+codex plugin marketplace add MoofonLi/dev-ready
+
+# Antigravity
+agy plugin install https://github.com/MoofonLi/dev-ready
+```
+
+2. 打開 Claude Code、Claude Desktop、Codex、Antigravity 或 IBM Bob，直接用你習慣的語言說出需求：
 
 > 「用 dev-ready 幫小型工作室建立一個客戶請款入口網站。」
 
@@ -25,7 +39,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 ## 這項技能會為你做什麼
 
 - 先詢問要用哪種語言，之後每則訊息都堅持使用它，並在進行任何變更前檢查 `uv`、Docker 與 `git`。
-- 用白話進行簡短訪談，一次只問一個問題並附上建議答案——你要做什麼、專案資料夾放在哪裡、敏感資料、你想掌控多少、外觀風格、品質工具、可選的回覆技能與程式碼地圖，以及預計部署的位置——再列出固定版本的 `uvx dev-ready` 指令請你確認。
+- 用白話進行七個問題的簡短訪談，一次只問一個並附上建議答案——你要做什麼、是否涉及登入、付款或個人資料、專案資料夾放在哪裡、你想掌控多少、外觀風格、一組依你的應用程式量身搭配、只要一句「好」就能確認的可選輔助工具，以及預計部署的位置——再列出固定版本的 `uvx dev-ready` 指令請你確認。
 - 從通過 CI 驗證的固定提交版本建立專案，並將你的選擇寫入 `AGENTS.md` 的 `## Project context`，絕不存入任何密碼或金鑰。
 - 協助設定初始管理員帳號、執行所選開發流程的初始設定、在選用 FastAPI Cloud 時主動詢問是否對齊部署分支，並詢問是否建立第一個 Git commit。
 - 交付兩行啟動指令、說明如何開始使用所選開發流程並附上你所用語言的流程指南連結、提醒你在新專案資料夾開啟新的代理工作階段，並告知準備上線時可輸入 `/deploy`。
@@ -33,9 +47,10 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 ## 你會得到什麼
 
 - **全端基底**：每個產生的專案都基於 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定提交版本，整合 FastAPI、React、PostgreSQL 與 Docker Compose，React 由後端於 `:8000` 提供服務，本機信件由 Mailpit 接收。
-- **代理設定**：包含 `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位於 `.agents/skills/` 的標準技能目錄，以及一條納入版控的相對符號連結 `.claude/skills -> ../.agents/skills`，讓 Claude Code 與 Antigravity 讀取同一份檔案。
+- **代理設定**：包含 `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位於 `.agents/skills/` 的標準技能目錄，以及納入版控、指向它的 `.claude/skills` 與 `.bob/skills` 符號連結，讓 Claude、Codex、Antigravity 與 IBM Bob 讀取同一份檔案。
+- **Agent Guard Hooks**：一支只用標準函式庫的腳本 `.agents/hooks/guard.py` 接上全部四種代理，阻止手動修改自動產生的前端 API 用戶端，在 `docker compose down -v` 清空資料庫前先徵求確認，並在代理結束回合前對改動過的檔案執行快速 lint 檢查。
 - **開發流程**：一套結構化開發流程（`mattpocock`、`superpowers` 或 `addyosmani`）、`docs/architecture.md` 與 `docs/requirements.md` 文件骨架，以及寫入專案 `README.md` 的情境對應技能指南。
-- **可選 `--with` 強化項目**：依需求加裝 `security-audit`、`react-doctor`、`webapp-testing`、`caveman`（簡短回覆）、`i-have-adhd`（結構清楚、容易瀏覽的回覆）、`graphify`（本機程式碼地圖）、`frontend-design` 與 `design-*` 設計參考。
+- **可選 `--with` 強化項目**：依需求加裝 `security-audit`、`react-doctor`、`webapp-testing`、`caveman`（簡短回覆）、`i-have-adhd`（結構清楚、容易瀏覽的回覆）、`graphify`（本機程式碼地圖）、`frontend-design` 與 `design-*` 設計參考。每個 `design-*` 設計參考都會自動帶上 `frontend-design`，讓品牌風格與落實它的設計功力一起到位。
 - **內建 `deploy` 技能**：僅由使用者手動啟動的 `/deploy` 技能，負責設定 GitHub Secrets 與 Variables、執行部署前檢查、確認正式環境健康檢查，並依日期為每次上線加上標籤。
 
 ## 開發流程
@@ -51,6 +66,8 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 ```bash
 npx skills update dev-ready
 ```
+
+如果你是以外掛形式安裝的，請改用代理的外掛管理器更新 `dev-ready` 外掛——例如在 Claude Code 中執行 `/plugin marketplace update dev-ready`。
 
 接著請你的程式開發代理在專案中執行 `dev-ready` 技能的更新模式：它會更新 `.agents/skills/` 中未修改過的技能，在更動任何你編輯過的技能前先顯示差異比對，且絕不觸碰應用程式碼、`.env` 或 `## Project context`。
 

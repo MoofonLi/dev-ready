@@ -2,6 +2,20 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+### Added
+
+- **Install dev-ready as a plugin.** Besides `npx skills add MoofonLi/dev-ready --skill dev-ready`, you can now install `dev-ready` straight from this GitHub repository as a plugin in Claude Desktop and Claude Code (`/plugin marketplace add MoofonLi/dev-ready`), Codex (`codex plugin marketplace add MoofonLi/dev-ready`), Antigravity (`agy plugin install https://github.com/MoofonLi/dev-ready`), and IBM Bob. All four install the same skill, and the README explains how to update each way.
+- **Generated projects work in Claude, Codex, Antigravity, and IBM Bob.** A committed `.bob/skills -> ../.agents/skills` link joins `.claude/skills`, so every agent reads the same `AGENTS.md` and skills.
+- **Agent Guard Hooks.** Every new project ships one small Python script, `.agents/hooks/guard.py`, wired into all four agents. It stops the agent from hand-editing the generated frontend API client (and tells it to run `bash scripts/generate-client.sh`), stops `docker compose down -v` from wiping your database without your explicit consent, and, before Claude, Codex, or Antigravity finishes a turn, runs quick `ruff` and `biome` checks on the files it changed so it fixes its own mistakes first. The checks skip themselves when those tools are not installed, for example when you run everything in Docker. Codex asks you once, via `/hooks`, to trust the project's hooks.
+
+### Changed
+
+- **Picking a brand's look now brings the craft to apply it.** Any `design-*` Design Reference (for example `design-ibm`) automatically installs `frontend-design` too, including when you pass `--with design-ibm` to the CLI directly, and the build step tells the agent to apply that craft using the brand's design guide.
+- **A shorter interview: seven questions instead of ten.** Logins, payments, and personal data are asked as part of "what are you building?", and the optional helpers (screen health checks, real-browser testing, the two reply skills, and a security check when your app handles sensitive data) are proposed together in one message tailored to your app, which a single "yes" confirms. You can add the code map or drop anything in the same reply.
+- **Upstream's unused `.pre-commit-config.yaml` is no longer copied into new projects.** It needed extra tooling, called `npm` instead of `bun`, and referenced a script dev-ready already removes.
+
 ## [1.2.0] — 2026-12-02
 
 ### Changed

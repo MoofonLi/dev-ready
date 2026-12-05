@@ -1,6 +1,6 @@
 # Architecture — dev-ready
 
-Status: v1.2 (2026-12-02, governed by [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md), [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md), [ADR-034](decisions/adr-034-built-in-deploy-skill.md), and [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md))
+Status: v1.3 (2026-12-05, governed by [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md), [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md), [ADR-034](decisions/adr-034-built-in-deploy-skill.md), [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md), and [ADR-036](decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md))
 
 ## System Overview
 
@@ -13,9 +13,9 @@ Agent Skill (interview + setup) ──► uvx dev-ready==X.Y.Z init my-app [--fl
           ▼                                   ▼                                   ▼
 ┌──────────────────────┐        ┌──────────────────────────┐        ┌──────────────────────────┐
 │ 1. Fetch tarball     │ ─────► │ 2. Apply overlay         │ ─────► │ 3. Verify & finalize     │
-│    Pinned commit via │        │    AGENTS.md, CLAUDE.md, │        │    .claude/skills link,  │
+│    Pinned commit via │        │    AGENTS.md, CLAUDE.md, │        │    .claude + .bob links, │
 │    stdlib urllib +   │        │    README.md, .agents/,  │        │    structural checks,    │
-│    tarfile (filter=  │        │    docs/, mounts,        │        │    atomic move + rich    │
+│    tarfile (filter=  │        │    docs/, mounts, hooks, │        │    atomic move + rich    │
 │    "data") + .env    │        │    .dev-ready.json (v6)  │        │    generation report     │
 └──────────────────────┘        └──────────────────────────┘        └──────────────────────────┘
 ```
@@ -68,15 +68,15 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | Module | Responsibility | Must not |
 |---|---|---|
 | `cli` | Non-interactive argument parsing (`init`, `--version`, `--help`), removed-flag/command diagnostics, progress rendering, exit codes `0`–`5` | contain generation or filesystem staging logic |
-| `intent` | Pure Generation Intent models (`Answers`, `ProjectSelection`) and project-name validation | perform filesystem or network I/O, or parse raw CLI `Namespace` objects |
-| `manifest` | Load and validate `manifest.json` (`UpstreamPin`, `VendoredPin`, `CatalogItem`, `ComponentCatalog`, `DefaultSet`, and `InstallRequirement`, the exact-pinned external program an item such as `graphify` needs, which dev-ready records but never installs) | be bypassed by other modules reading `manifest.json` directly |
+| `intent` | Pure Generation Intent models (`Answers`, `ProjectSelection`), catalog-wide `requires` resolution (a `docs` item may pull in a `skills` item, ADR-036), and project-name validation | perform filesystem or network I/O, or parse raw CLI `Namespace` objects |
+| `manifest` | Load and validate `manifest.json` (`UpstreamPin`, `VendoredPin`, `CatalogItem`, `ComponentCatalog`, `DefaultSet`, and `InstallRequirement`, the exact-pinned external program an item such as `graphify` needs, which dev-ready records but never installs); validate `requires` as one graph across Components (unknown ids, self-requirements, development-loop targets, duplicates, cycles) | be bypassed by other modules reading `manifest.json` directly |
 | `fetch` | Download the pinned upstream GitHub tarball via `urllib.request`, pre-filter `exclude` + `prune`, and extract with `tarfile` (`filter="data"`) | know about overlay content or invoke external `git`/`copier` processes |
 | `generate` | Sequence destination preflight, `fetch`, `.env` `PROJECT_NAME` rewrite, `overlay`, `verify`, and atomic or Occupied Target `finalize` | perform network I/O outside `fetch`, overwrite/move pre-existing user files, or fall back to cross-filesystem copies |
-| `overlay` | Render templates (`AGENTS.md`, `CLAUDE.md`, `README.md` with the selected flow's Flow Guide situation table, `.agents/skills/deploy/`, `docs/`), copy selected `.agents/skills/` and `docs/`, inject Mount Points, apply executable modes, apply `catalog_effects`, and write `.dev-ready.json` v6 | perform network I/O |
+| `overlay` | Render templates (`AGENTS.md`, `CLAUDE.md`, `README.md` with the selected flow's Flow Guide situation table, `.agents/skills/deploy/`, the Agent Guard Hooks `.agents/hooks/guard.py` + `.agents/hooks.json` + `.claude/settings.json` + `.codex/hooks.json` + `.bob/settings.json`, `docs/`), copy selected `.agents/skills/` and `docs/`, inject Mount Points (with a Design pairing line when `frontend-design` and Design References share `build`), apply executable modes, apply `catalog_effects`, and write `.dev-ready.json` v6 | perform network I/O |
 | `catalog_effects` | Validate, apply, and inspect catalog-declared mutations to upstream files (e.g. `react-doctor` in `frontend/package.json`) | read `manifest.json`, perform network I/O, or choose CLI exit codes |
 | `executable_modes` | Resolve manifest-declared executable paths and check/report their POSIX executable bits | perform network I/O, read `manifest.json`, or choose CLI exit codes |
-| `inspection` | Read-only structural verification of staging/generated project trees (upstream paths, core overlay files including `.agents/skills/deploy/SKILL.md`, forbidden template-repo leaks, catalog items, `.claude/skills` symlink) | mutate the project, perform network I/O, or choose CLI exit codes |
-| `verify` | Materialize `.claude/skills -> ../.agents/skills` in staging and map structural/executable issues to `VerificationError` (exit `5`) | perform network I/O or duplicate `inspection` traversal |
+| `inspection` | Read-only structural verification of staging/generated project trees (upstream paths, core overlay files including `.agents/skills/deploy/SKILL.md` and the five Agent Guard Hook files, forbidden template-repo leaks including `.pre-commit-config.yaml`, catalog items, `.claude/skills` and `.bob/skills` symlinks) | mutate the project, perform network I/O, or choose CLI exit codes |
+| `verify` | Materialize `.claude/skills -> ../.agents/skills` and `.bob/skills -> ../.agents/skills` in staging and map structural/executable issues to `VerificationError` (exit `5`) | perform network I/O or duplicate `inspection` traversal |
 | `presentation` | Render frameless `rich` screen blocks and detect stream colour/width capabilities | touch the filesystem, perform network I/O, or decide CLI policy |
 | `report` | Pure post-generation summary and first-start instructions | touch the filesystem or mutate the generated project |
 | `errors` | Typed exception hierarchy mapped to exit codes solely at the `cli` boundary | perform I/O |
@@ -86,7 +86,8 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 - **Direction**: `cli` → `intent` / `manifest` / `generate` / `presentation` / `report` / `errors`. `generate` sequences `fetch`, `overlay`, and `verify`. Lower modules never import `cli`.
 - **Network isolation**: Inside `src/dev_ready/`, network calls exist **only** in `fetch/`. Maintainer scripts under `scripts/` (`bump_upstream.py`, `bump_vendored.py`, `sync_vendored.py`, `sync_design_references.py`) are CI/maintainer tools excluded from the wheel.
 - **Deterministic overlay transforms**: Content dev-ready owns (`AGENTS.md`, `README.md`, Mount Point blocks) is rendered deterministically inside `build_overlay_content` before disk writes; mutations to upstream-owned files (`frontend/package.json`) run afterwards via `catalog_effects`. Nothing hashes overlay content in v1.0, so this separation exists purely for determinism and clean testability.
-- **Single committed link in staging**: `verify` creates the relative symlink `.claude/skills -> ../.agents/skills` inside `project_staging` and `inspection` validates it. Because the link is relative, it survives both the single-rename finalize (absent/empty destination) and per-entry atomic renames (Occupied Target) without post-finalize link recreation.
+- **Committed links in staging**: `verify` creates the relative symlinks `.claude/skills -> ../.agents/skills` and `.bob/skills -> ../.agents/skills` inside `project_staging` and `inspection` validates both. Because the links are relative, it survives both the single-rename finalize (absent/empty destination) and per-entry atomic renames (Occupied Target) without post-finalize link recreation.
+- **Agent Guard Hooks are generated data, not dev-ready code**: `.agents/hooks/guard.py` is a stdlib-only template asset that runs inside the user's project. It resolves the project root from its own path (Antigravity runs hooks from `.agents/`), never invokes `uv run` or any installer, and fails open on unexpected input. Its behaviour is pinned by the black-box seam `tests/unit/test_agent_guard_hooks.py`.
 - **Runtime dependencies**: `rich` is the sole runtime dependency (resolved tree: `rich`, `markdown-it-py`, `mdurl`, `pygments`). Package version lives solely in `pyproject.toml` and is read at runtime via `importlib.metadata.version("dev-ready")`.
 
 ## Coding Standards
@@ -119,7 +120,7 @@ skill / user        cli            generate           fetch/overlay/verify      
      │               ├──generate──────►├──fetch_snapshot───────►│ (tarball -> stage) │
      │               │                 ├──_rewrite_project_name►│ (.env)             │
      │               │                 ├──apply_overlay────────►│ (files + effects)  │
-     │               │                 ├──verify_project───────►│ (.claude/skills)   │
+     │               │                 ├──verify_project───────►│ (skill links)      │
      │               │                 ├──_finalize_project─────────────────────────►│
      │               │◄──written[]─────┤                        │                    │
      │               ├──render_report  │                        │                    │
