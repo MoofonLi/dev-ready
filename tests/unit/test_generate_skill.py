@@ -510,3 +510,142 @@ def test_every_graphify_install_matches_the_manifest_pin() -> None:
     setup = " ".join(SETUP_REF_PATH.read_text(encoding="utf-8").split())
     assert "consent" in setup.split(expected, 1)[0].rsplit("##", 1)[-1]
     assert "/graphify ." in setup
+
+
+# FR-70 — four-ecosystem Plugin Distribution (ADR-036)
+
+VERSIONED_PLUGIN_MANIFESTS = (
+    ".claude-plugin/plugin.json",
+    ".codex-plugin/plugin.json",
+    ".antigravity-plugin/plugin.json",
+    "plugin.json",
+)
+MARKETPLACE_FILES = (
+    ".claude-plugin/marketplace.json",
+    ".agents/plugins/marketplace.json",
+    ".bob-plugin/marketplace.json",
+)
+FORBIDDEN_ROOT_PLUGIN_ENTRIES = (
+    "agents",
+    "commands",
+    "hooks",
+    "rules",
+    "bin",
+    "monitors",
+    ".mcp.json",
+    "mcp.json",
+    "mcp_config.json",
+    "hooks.json",
+    ".lsp.json",
+    "settings.json",
+)
+REPO_URL = "https://github.com/MoofonLi/dev-ready"
+
+
+def _plugin_json(relative: str) -> dict:
+    path = REPO_ROOT / relative
+    assert path.is_file(), f"missing plugin file: {relative}"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+def _all_versions(value: object) -> list[str]:
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            if key == "version":
+                found.append(inner)
+            else:
+                found += _all_versions(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            found += _all_versions(inner)
+    return found
+
+
+@pytest.mark.parametrize("relative", VERSIONED_PLUGIN_MANIFESTS + MARKETPLACE_FILES)
+def test_plugin_files_name_dev_ready_and_share_the_package_version(relative: str) -> None:
+    data = _plugin_json(relative)
+    assert data["name"] == "dev-ready"
+    for version in _all_versions(data):
+        assert version == _package_version(), relative
+    if relative in VERSIONED_PLUGIN_MANIFESTS:
+        assert data["version"] == _package_version()
+        assert data["description"]
+        assert data["author"] == {"name": "Moofon Li"}
+        assert data["homepage"] == REPO_URL
+        assert data["repository"] == REPO_URL
+
+
+def test_claude_plugin_and_marketplace_point_at_the_single_skill() -> None:
+    plugin = _plugin_json(".claude-plugin/plugin.json")
+    assert plugin["skills"] == ["./skills/dev-ready"]
+    marketplace = _plugin_json(".claude-plugin/marketplace.json")
+    assert marketplace["owner"] == {"name": "Moofon Li"}
+    (entry,) = marketplace["plugins"]
+    assert entry["name"] == "dev-ready"
+    assert entry["source"] == "./"
+    assert entry["skills"] == ["./skills/dev-ready"]
+
+
+def test_codex_plugin_and_marketplace_resolve_against_the_repository_root() -> None:
+    plugin = _plugin_json(".codex-plugin/plugin.json")
+    assert plugin["skills"] == "./skills/"
+    marketplace = _plugin_json(".agents/plugins/marketplace.json")
+    assert marketplace["interface"]["displayName"] == "dev-ready"
+    (entry,) = marketplace["plugins"]
+    assert entry["name"] == "dev-ready"
+    assert entry["source"] == {"source": "local", "path": "./"}
+
+
+def test_antigravity_manifest_uses_only_documented_fields() -> None:
+    plugin = _plugin_json(".antigravity-plugin/plugin.json")
+    assert set(plugin) == {
+        "name",
+        "displayName",
+        "version",
+        "description",
+        "author",
+        "homepage",
+        "repository",
+        "suggestedPrompts",
+    }
+    assert plugin["displayName"] == "dev-ready"
+    assert len(plugin["suggestedPrompts"]) == 3
+    assert all(isinstance(p, str) and p for p in plugin["suggestedPrompts"])
+
+
+def test_bob_agent_plugins_manifest_and_bazaar_marketplace() -> None:
+    plugin = _plugin_json("plugin.json")
+    assert plugin["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+    assert plugin["license"] == "MIT"
+    assert plugin["keywords"]
+    assert plugin["extensions"]["com.ibm.bob"]["category"] == "productivity"
+    marketplace = _plugin_json(".bob-plugin/marketplace.json")
+    assert marketplace["description"]
+    assert marketplace["owner"] == {"name": "Moofon Li"}
+    (entry,) = marketplace["plugins"]
+    assert entry["name"] == "dev-ready"
+    assert entry["source"] == "./"
+
+
+def test_shared_plugin_metadata_is_identical_across_antigravity_and_bob() -> None:
+    antigravity = _plugin_json(".antigravity-plugin/plugin.json")
+    bob = _plugin_json("plugin.json")
+    for key in ("name", "version", "description", "author", "homepage", "repository"):
+        assert antigravity[key] == bob[key], key
+
+
+def test_repository_root_carries_no_stray_plugin_components() -> None:
+    for name in FORBIDDEN_ROOT_PLUGIN_ENTRIES:
+        assert not (REPO_ROOT / name).exists(), f"stray plugin component at root: {name}"
+
+
+def test_release_skill_bumps_and_stages_every_versioned_plugin_manifest() -> None:
+    text = (REPO_ROOT / ".agents" / "skills" / "release" / "SKILL.md").read_text(encoding="utf-8")
+    bump = _section(text, "1. Bump version & update skill pin", 3)
+    stage = _section(text, "4. Commit, push, and wait for CI", 3)
+    for relative in VERSIONED_PLUGIN_MANIFESTS:
+        assert f"`{relative}`" in bump, relative
+        assert f"`{relative}`" in stage, relative

@@ -15,6 +15,7 @@ Per ADR-032, a single `"release vX.Y.Z"` instruction from Moofon authorizes this
 
 - `pyproject.toml` (`project.version`) is the single package version source (`src/dev_ready/__init__.py` reads it via `importlib.metadata`).
 - Every `uvx dev-ready==X.Y.Z` invocation in `skills/dev-ready/` (`SKILL.md` and `references/*.md`, plus `"dev_ready_version"` in `references/update.md`) must match `pyproject.toml` (enforced by `tests/unit/test_generate_skill.py`).
+- The four versioned plugin manifests (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.antigravity-plugin/plugin.json`, `plugin.json`) must match `pyproject.toml` (enforced by `tests/unit/test_generate_skill.py`).
 - `release.yml` verifies that the pushed `vX.Y.Z` tag matches `pyproject.toml` before building and publishing to PyPI via Trusted Publishing.
 
 ## Steps
@@ -24,7 +25,8 @@ Per ADR-032, a single `"release vX.Y.Z"` instruction from Moofon authorizes this
 1. Confirm `X.Y.Z` is greater than the current `version` in `pyproject.toml`, and confirm you are on a clean `main` branch.
 2. Set `version = "X.Y.Z"` in `pyproject.toml`.
 3. Update every `uvx dev-ready==...` pin (and the target `"dev_ready_version"` example in `skills/dev-ready/references/update.md`) under `skills/dev-ready/` to `X.Y.Z`.
-4. Update the `Current phase` line in `AGENTS.md` if needed.
+4. Set `"version": "X.Y.Z"` in all four versioned plugin manifests (ADR-036): `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.antigravity-plugin/plugin.json`, and `plugin.json`. The marketplace files carry no version.
+5. Update the `Current phase` line in `AGENTS.md` if needed.
 
 ### 2. Write / finalize the CHANGELOG entry
 
@@ -48,7 +50,7 @@ uv run python scripts/check_notices_sync.py
 
 ### 4. Commit, push, and wait for CI
 
-Stage the release files (`pyproject.toml`, `uv.lock`, `skills/dev-ready/`, `CHANGELOG.md`, and `AGENTS.md` if touched — verify with `git status` first):
+Stage the release files (`pyproject.toml`, `uv.lock`, `skills/dev-ready/`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.antigravity-plugin/plugin.json`, `plugin.json`, `CHANGELOG.md`, and `AGENTS.md` if touched — verify with `git status` first):
 
 ```bash
 git commit -m "chore(release): vX.Y.Z"

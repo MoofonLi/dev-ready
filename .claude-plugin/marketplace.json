@@ -1,0 +1,16 @@
+{
+  "name": "dev-ready",
+  "owner": {
+    "name": "Moofon Li"
+  },
+  "plugins": [
+    {
+      "name": "dev-ready",
+      "source": "./",
+      "description": "Scaffold an AI-development-ready FastAPI + React + PostgreSQL + Docker Compose project through a plain-language interview, with an engineering flow, optional skills, and design references.",
+      "skills": [
+        "./skills/dev-ready"
+      ]
+    }
+  ]
+}

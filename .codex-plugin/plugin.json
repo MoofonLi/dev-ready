@@ -1,0 +1,26 @@
+{
+  "name": "dev-ready",
+  "version": "1.2.0",
+  "description": "Scaffold an AI-development-ready FastAPI + React + PostgreSQL + Docker Compose project through a plain-language interview, with an engineering flow, optional skills, and design references.",
+  "author": {
+    "name": "Moofon Li"
+  },
+  "homepage": "https://github.com/MoofonLi/dev-ready",
+  "repository": "https://github.com/MoofonLi/dev-ready",
+  "license": "MIT",
+  "keywords": [
+    "fastapi",
+    "react",
+    "postgresql",
+    "docker-compose",
+    "scaffold",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "dev-ready",
+    "shortDescription": "Scaffold an AI-ready FastAPI full-stack project",
+    "developerName": "Moofon Li",
+    "category": "Productivity"
+  }
+}
