@@ -31,16 +31,16 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-003](decisions/adr-003-distribution-via-uvx.md) | Distribution via uvx (Python), superseding npx plan | Accepted; amended by ADR-032 (`rich` sole runtime dep) |
 | [ADR-004](decisions/archive/adr-004-interactive-prompts-escape-hatch.md) | Interactive prompts with a non-interactive escape hatch | Superseded in full by ADR-032 |
 | [ADR-005](decisions/archive/adr-005-consume-upstream-via-copier.md) | Consume upstream via Copier, superseding the tarball fetch | Superseded in full by ADR-032 |
-| [ADR-006](decisions/adr-006-manifest-prune-list.md) | Manifest-driven prune list, separate from exclude | Accepted |
+| [ADR-006](decisions/adr-006-manifest-prune-list.md) | Manifest-driven prune list, separate from exclude | Accepted; amended by ADR-036 (`.pre-commit-config.yaml`) |
 | [ADR-007](decisions/archive/adr-007-multi-agent-handoff-protocol.md) | Multi-agent development team and handoff protocol | Superseded by ADR-021 |
 | [ADR-008](decisions/adr-008-integration-modes-vendor-vs-pinned.md) | Two third-party integration modes — vendor vs pinned dependency | Accepted |
 | [ADR-009](decisions/adr-009-manifest-vendored-provenance.md) | Manifest `vendored` section with enforced provenance | Accepted |
-| [ADR-010](decisions/adr-010-item-level-catalog-selection.md) | Item-level catalog selection with a data-driven catalog | Accepted |
+| [ADR-010](decisions/adr-010-item-level-catalog-selection.md) | Item-level catalog selection with a data-driven catalog | Accepted; amended by ADR-036 (cross-Component `requires`) |
 | [ADR-011](decisions/adr-011-agent-config-restructure.md) | Standard agent-config layout: AGENTS.md, docs/decisions/, .agents/skills/ | Accepted; partly superseded by ADR-021 and ADR-032 |
 | [ADR-012](decisions/adr-012-spec-loop-bundle-and-methodology-layering.md) | Spec Loop as a single bundled catalog item | Accepted; amended by ADR-018 and ADR-024 |
 | [ADR-013](decisions/adr-013-internal-process-v2-spec-loop-adoption.md) | Internal process v2 — Spec Loop layered into Handoff Protocol | Partly superseded by ADR-021 |
 | [ADR-014](decisions/archive/adr-014-truthful-overlay-lifecycle-state.md) | Separate immutable Base Provenance from Overlay Currency | Superseded in full by ADR-032 |
-| [ADR-015](decisions/adr-015-agent-targets-canonical-content-pointer-stubs.md) | Canonical Content at `.agents/skills/` and `AGENTS.md` | Accepted (Canonical Content half); Agent Targets superseded by ADR-032 |
+| [ADR-015](decisions/adr-015-agent-targets-canonical-content-pointer-stubs.md) | Canonical Content at `.agents/skills/` and `AGENTS.md` | Accepted (Canonical Content half); amended by ADR-032 and ADR-036 |
 | [ADR-016](decisions/adr-016-language-boundary.md) | Language boundary — English on authored surfaces | Accepted; amended by ADR-032 (skill conversation language), ADR-033 (four-language READMEs and Flow Guides), and ADR-035 (Conversation Language asked first) |
 | [ADR-017](decisions/archive/adr-017-category-first-selection.md) | Category replaces Component as the user-facing selection axis | Superseded in full by ADR-032 |
 | [ADR-018](decisions/adr-018-spec-loop-spine-and-default-set.md) | Mandatory Engineering Flow and Default Set | Accepted; amended by ADR-032 |
@@ -60,7 +60,8 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, Copier-free upstream | Accepted (2026-12-01); amended by ADR-034 and ADR-035 |
 | [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md) | Four-language READMEs and Flow Guides, kept in step by rule and structure test | Accepted (2026-12-02) |
 | [ADR-034](decisions/adr-034-built-in-deploy-skill.md) | Every generated project ships a user-invoked `deploy` skill | Accepted (2026-12-02) |
-| [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md) | Plain-language interview; catalog regains `caveman`, `i-have-adhd`, adds `graphify` | Accepted (2026-12-02) |
+| [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md) | Plain-language interview; catalog regains `caveman`, `i-have-adhd`, adds `graphify` | Accepted (2026-12-02); amended by ADR-036 |
+| [ADR-036](decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md) | Four-agent plugin distribution, `design-*` → `frontend-design` pairing, Scenario Bundle interview, and deterministic Agent Guard Hooks | Accepted (2026-12-05) |
 
 ## Module Boundary
 

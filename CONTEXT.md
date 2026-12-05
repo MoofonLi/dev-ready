@@ -163,18 +163,33 @@ diff for locally modified skills, and never touch application code, `.env`, or
 _Avoid_: upgrade (the retired CLI command), sync, migrate, refresh command
 
 **Must-Ask**:
-One of the fixed questions the [[Generation Skill]]'s interview must resolve
-before proposing an `init` command ([[Conversation Language]] first, then
-[[Project Folder]], sensitive data, flow steering preference, UI
-ambition/design reference, React quality tooling, and [[Deployment Route]]),
-asked one at a time in plain language with a recommended answer (ADR-035).
-An obligation to resolve rather than repeat if already stated.
+One of the seven fixed questions the [[Generation Skill]]'s interview must
+resolve before proposing an `init` command ([[Conversation Language]] first,
+then what is being built / who it serves / sensitive data, [[Project Folder]],
+flow steering preference, look and design language, the [[Scenario Bundle]],
+and [[Deployment Route]]), asked one at a time in plain language with a
+recommended answer (ADR-035, amended by ADR-036). An obligation to resolve
+rather than repeat if already stated.
 _Avoid_: required question, mandatory prompt, questionnaire item
+
+**Scenario Bundle**:
+The single [[Must-Ask]] step that groups optional [[Enhancement]]
+recommendations around what the user's app does and the outcomes each helper
+provides, rather than asking one question per skill (ADR-036). New optional
+enhancements join this bundle instead of lengthening the interview.
+_Avoid_: optional checklist, skill-by-skill prompt, add-on menu
 
 **Enhancement**:
 An optional [[Catalog Item]] selected via `--with`, optionally declaring a
 [[Mount Point]] (`build`, `test`, or `review`).
 _Avoid_: plugin, extra, addon, optional skill
+
+**Plugin Distribution**:
+Packaging the dev-ready repository root as an installable skills-only plugin
+across Claude, Codex, Antigravity, and IBM Bob from the single
+`skills/dev-ready/` source alongside `npx skills add`, without gating releases
+on external storefront review queues (ADR-036).
+_Avoid_: forked skill copy, storefront-gated release
 
 **Deploy Skill**:
 The dev-ready-authored, user-invoked `deploy` skill in every generated project
@@ -197,6 +212,13 @@ at generation time onto the selected [[Engineering Flow]]'s declared role steps
 (ADR-018, ADR-029).
 _Avoid_: hook, anchor, attachment point, phase, mount role
 
+**Agent Guard Hooks**:
+The deterministic lifecycle hooks shipped in every generated project so the
+agent's environment blocks edits to generated client/route files, gates
+destructive database-reset commands, and runs fast lint self-checks before
+finishing a turn rather than relying on prose reminders alone (ADR-036).
+_Avoid_: sticky-note rules, pre-commit config, manual lint reminder
+
 **Default Set**:
 What `dev-ready init my-app` generates when no `--flow` or `--with` flags are
 given: the default [[Engineering Flow]] (`mattpocock`) and nothing else, alongside
@@ -205,17 +227,19 @@ _Avoid_: default selection, baseline, starter set, the cap
 
 **Overlay Infrastructure**:
 Overlay content every generated project receives unconditionally: `AGENTS.md`,
-`CLAUDE.md` (`@AGENTS.md`), `.claude/skills -> ../.agents/skills`, the
-[[Deploy Skill]], `README.md`,
-`docs/architecture.md`, `docs/requirements.md`, and `.dev-ready.json` (v6).
+`CLAUDE.md` (`@AGENTS.md`), `.claude/skills -> ../.agents/skills`,
+`.bob/skills -> ../.agents/skills`, the [[Agent Guard Hooks]], the
+[[Deploy Skill]], `README.md`, `docs/architecture.md`, `docs/requirements.md`,
+and `.dev-ready.json` (v6) (ADR-032, ADR-034, ADR-036).
 _Avoid_: always-on item, implicit default, base overlay, core set
 
 **Canonical Content**:
 The single authoritative copy of generated project rules (`AGENTS.md`) and
-skills (`.agents/skills/<id>/`). Antigravity and other standard-reading agents
-consume `.agents/skills/` directly; Claude Code reaches the exact same directory
-through the committed `.claude/skills -> ../.agents/skills` symlink (ADR-015,
-ADR-032).
+skills (`.agents/skills/<id>/`). Antigravity and Codex read both directly;
+Claude reaches them through `CLAUDE.md` (`@AGENTS.md`) and the committed
+`.claude/skills -> ../.agents/skills` symlink; IBM Bob reads `AGENTS.md`
+directly and reaches `.agents/skills/` through the committed
+`.bob/skills -> ../.agents/skills` symlink (ADR-015, ADR-032, ADR-036).
 _Avoid_: master copy, source-of-truth copy, primary
 
 **Standards Source**:
@@ -230,8 +254,9 @@ selected as one unit, including its dependency closure.
 **Design Reference**:
 An [[Enhancement]] (`design-<slug>`) derived from `VoltAgent/awesome-design-md`
 by `scripts/sync_design_references.py` that places an inspired `DESIGN.md`
-reference into `docs/` and mounts a collapsed discovery pointer on `build`
-(FR-40).
+reference into `docs/`, requires `frontend-design` so visual tokens always pair
+with UI engineering methodology, and mounts paired guidance on `build` (FR-40,
+ADR-036).
 _Avoid_: theme, skin, style guide, brand pack
 
 ### Destination & Language

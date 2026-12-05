@@ -8,21 +8,21 @@ dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add 
 
 Current phase: **v1.2.0 released** (governed by [ADR-035](docs/decisions/adr-035-plain-language-interview-and-restored-items.md) and [docs/specs/v1.2/fr-66-fr-69-plain-interview-and-catalog.md](docs/specs/v1.2/fr-66-fr-69-plain-interview-and-catalog.md)).
 
-### v1.2 handoff note
+### v1.3 handoff note
 
 Moofon does not read code. Report progress to him in plain Traditional Chinese.
 
-- **Implementing (Gemini / Antigravity, triggered by `"實作 v1.2"`):**
-  - Read [ADR-035](docs/decisions/adr-035-plain-language-interview-and-restored-items.md) and [docs/specs/v1.2/fr-66-fr-69-plain-interview-and-catalog.md](docs/specs/v1.2/fr-66-fr-69-plain-interview-and-catalog.md) first.
+- **Implementing (Claude Code, triggered by `"實作 v1.3"`):**
+  - Read [ADR-036](docs/decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md) and [docs/specs/v1.3/fr-70-fr-73-plugins-scenario-bundle-and-agent-hooks.md](docs/specs/v1.3/fr-70-fr-73-plugins-scenario-bundle-and-agent-hooks.md) first.
   - Start only when the spec's Status line reads **Accepted**. If it does not, stop and tell Moofon.
-  - Create branch `v1.2` from `main`, then follow the spec's Implementation order.
-  - Commit each step on `v1.2` without asking. Never push and never touch `main`.
-  - When done, tell Moofon to open a new Claude Code session and say `"審查 v1.2"`.
-- **Reviewing (Claude Code, triggered by `"審查 v1.2"`):**
-  - Run `code-review` on `v1.2` against the commit that added the spec, checking the Spec axis against the spec and ADR-035.
+  - Create branch `v1.3` from `main`, then follow the spec's Implementation order.
+  - Commit each step on `v1.3` without asking. Never push and never touch `main`.
+  - When done, tell Moofon to open a new Claude Code session and say `"審查 v1.3"`.
+- **Reviewing (new Claude Code session, triggered by `"審查 v1.3"`):**
+  - Run `code-review` on `v1.3` against the commit that added the accepted spec, checking the Spec axis against the spec and ADR-036.
   - Tick every item of the spec's Review checklist.
-  - Fix and commit any issues, merge `v1.2` into `main`, push, and watch CI until it is green.
-  - Then ask Moofon once whether to publish `v1.2.0`. If yes, run the `release` skill.
+  - Fix and commit any issues, merge `v1.3` into `main`, push, and watch CI until it is green.
+  - Then ask Moofon once whether to publish `v1.3.0`. If yes, run the `release` skill.
 
 ## Read before writing code
 
