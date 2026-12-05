@@ -48,7 +48,7 @@ agy plugin install https://github.com/MoofonLi/dev-ready
 
 - **全栈底座**：每个生成的项目都基于 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定提交，集成 FastAPI、React、PostgreSQL 与 Docker Compose，React 由后端在 `:8000` 提供服务，本地邮件由 Mailpit 捕获。
 - **智能体配置**：包含 `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位于 `.agents/skills/` 的规范技能目录，以及纳入版本控制、指向它的 `.claude/skills` 与 `.bob/skills` 符号链接，让 Claude、Codex、Antigravity 与 IBM Bob 读取完全相同的文件。
-- **Agent Guard Hooks**：一个仅用标准库的脚本 `.agents/hooks/guard.py` 接入全部四种智能体，阻止手动修改自动生成的前端 API 客户端，在 `docker compose down -v` 清空数据库前先征求确认，并在智能体结束回合前对改动过的文件运行快速 lint 检查。
+- **Agent Guard Hooks**：一个仅用标准库的脚本 `.agents/hooks/guard.py` 接入全部四种智能体，阻止手动修改自动生成的前端 API 客户端，在 `docker compose down -v` 清空数据库前要求你明确同意（Claude 和 Antigravity 会询问，Codex 和 IBM Bob 会直接拦下），并在智能体结束回合前对本回合改动过的文件运行快速 lint 检查。
 - **工程流程**：一套结构化开发流程（`mattpocock`、`superpowers` 或 `addyosmani`）、`docs/architecture.md` 与 `docs/requirements.md` 文档骨架，以及写入项目 `README.md` 的场景到技能路由表。
 - **可选 `--with` 增强项**：按需启用 `security-audit`、`react-doctor`、`webapp-testing`、`caveman`（简短回复）、`i-have-adhd`（结构清晰、易于浏览的回复）、`graphify`（本地代码地图）、`frontend-design` 以及 `design-*` 设计参考。每个 `design-*` 设计参考都会自动带上 `frontend-design`，让品牌风格与落地它的设计功力一起到位。
 - **内置 `deploy` 技能**：仅由用户触发的 `/deploy` 技能，负责配置 GitHub Secrets 与 Variables、执行上线前检查、轮询线上健康检查，并按日期为每次上线打标签。

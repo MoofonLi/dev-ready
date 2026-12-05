@@ -7,9 +7,10 @@ event as JSON on stdin.
 
 - PreToolUse: block hand-edits to the generated frontend API client and route
   tree, and stop ``docker compose down -v`` from wiping the database without
-  the user's explicit consent.
-- Stop: run fast local lint checks on changed files and send any errors back to
-  the agent before it finishes its turn.
+  the user's explicit consent. The first edit or command of a turn also notes
+  which files were already changed, so the Stop check judges only this turn.
+- Stop: run fast local lint checks on files changed during this turn and send
+  any errors back to the agent before it finishes.
 
 Anything unexpected (bad JSON, missing tools, timeouts) lets the agent carry on:
 a broken hook must never lock the user out of their own project.
@@ -24,10 +25,15 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+TURN_STATE = PROJECT_ROOT / ".git" / "dev-ready-guard-turn.json"
 TIMEOUT_SECONDS = 10
+# Every hook config allows 15 seconds; finish all checks well inside that.
+DEADLINE = time.monotonic() + 12
 MAX_REASON_CHARS = 4000
 
 GENERATED_DIR = "frontend/src/client/"
@@ -49,11 +55,16 @@ WIPE_BLOCK_REASON = (
 
 PATH_KEYS = ("file_path", "path", "Path", "TargetFile", "notebook_path")
 COMMAND_KEYS = ("command", "CommandLine", "cmd")
-WRITE_TOOL_HINTS = ("write", "edit", "diff", "replace", "insert", "patch", "create")
+WRITE_TOOL_HINTS = ("write", "edit", "apply_diff", "replace", "insert", "patch", "create")
+SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
 PATCH_HEADER = re.compile(
     r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", re.MULTILINE
 )
-REDIRECT = re.compile(r"(?<![0-9&])>>?\s*([^\s;&|<>]+)")
+# `>`, `>>`, `>|`, `&>`, `&>>`, `2>`; not `->`/`=>` arrows or `>&2` duplications.
+REDIRECT = re.compile(r"(?<![<>=\-])(?:&>>?|>>?\|?)\s*([^\s;&|<>()]+)")
+HEREDOC = re.compile(
+    r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE
+)
 COMMAND_SEPARATOR = re.compile(r"&&|\|\||[;|\n]")
 
 
@@ -82,6 +93,33 @@ def strings(args: dict, keys: tuple[str, ...]) -> list[str]:
     return [args[key] for key in keys if isinstance(args.get(key), str) and args[key]]
 
 
+# --- Shell command parsing ----------------------------------------------------
+
+
+def split_words(segment: str) -> list[str]:
+    try:
+        return shlex.split(segment)
+    except ValueError:
+        return [word.strip("'\"") for word in segment.split()]
+
+
+def command_words(command: str, depth: int = 0) -> Iterator[list[str]]:
+    """Yield the words of each simple command, looking inside `bash -c '...'`."""
+    for segment in COMMAND_SEPARATOR.split(HEREDOC.sub(heredoc_header, command)):
+        words = split_words(segment)
+        yield words
+        if depth < 3 and words and Path(words[0]).name in SHELLS:
+            for index, word in enumerate(words[1:-1], start=1):
+                if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", word):
+                    yield from command_words(words[index + 1], depth + 1)
+                    break
+
+
+def heredoc_header(match: re.Match[str]) -> str:
+    """Keep a heredoc's opening line (it may hold a redirect) and drop its body."""
+    return match.group(0).split("\n", 1)[0]
+
+
 # --- Guard 1: generated frontend files ----------------------------------------
 
 
@@ -103,19 +141,23 @@ def is_generated(relative: str | None) -> bool:
 
 def written_paths(name: str, args: dict) -> list[str]:
     paths: list[str] = []
-    lowered = name.lower()
-    if any(hint in lowered for hint in WRITE_TOOL_HINTS):
+    if any(hint in name.lower() for hint in WRITE_TOOL_HINTS):
         paths += strings(args, PATH_KEYS)
-    for text in strings(args, COMMAND_KEYS) + strings(args, ("patch", "input")):
-        for match in PATCH_HEADER.finditer(text):
-            paths.append((match.group(1) or match.group(2)).strip())
+    for text in strings(args, ("patch", "input")):
+        paths += patch_targets(text)
     for command in strings(args, COMMAND_KEYS):
-        paths += REDIRECT.findall(command)
-        for segment in COMMAND_SEPARATOR.split(command):
-            words = split_words(segment)
+        if "*** Begin Patch" in command:  # Codex apply_patch: the body is not shell
+            paths += patch_targets(command)
+            continue
+        paths += REDIRECT.findall(HEREDOC.sub(heredoc_header, command))
+        for words in command_words(command):
             if words[:1] == ["tee"]:
                 paths += [word for word in words[1:] if not word.startswith("-")]
     return paths
+
+
+def patch_targets(text: str) -> list[str]:
+    return [(match.group(1) or match.group(2)).strip() for match in PATCH_HEADER.finditer(text)]
 
 
 def touches_generated_file(event: dict, name: str, args: dict) -> bool:
@@ -127,28 +169,24 @@ def touches_generated_file(event: dict, name: str, args: dict) -> bool:
 # --- Guard 2: database-wiping command ----------------------------------------
 
 
-def split_words(segment: str) -> list[str]:
-    try:
-        return shlex.split(segment)
-    except ValueError:
-        return segment.split()
+def is_volume_flag(word: str) -> bool:
+    if word == "--volumes":
+        return True
+    if word.startswith("--volumes="):
+        return word.split("=", 1)[1].lower() not in {"false", "0"}
+    return re.fullmatch(r"-[A-Za-z]+", word) is not None and "v" in word
 
 
 def wipes_volumes(args: dict) -> bool:
     for command in strings(args, COMMAND_KEYS):
-        for segment in COMMAND_SEPARATOR.split(command):
-            words = split_words(segment)
+        for words in command_words(command):
             compose = any(
                 word == "docker-compose" or (word == "compose" and "docker" in words[:index])
                 for index, word in enumerate(words)
             )
-            if not compose or "down" not in words:
-                continue
-            after_down = words[words.index("down") + 1 :]
-            for word in after_down:
-                if word == "--volumes" or word.startswith("--volumes="):
-                    return True
-                if re.fullmatch(r"-[A-Za-z]+", word) and "v" in word:
+            if compose and "down" in words:
+                after_down = words[words.index("down") + 1 :]
+                if any(is_volume_flag(word) for word in after_down):
                     return True
     return False
 
@@ -156,21 +194,24 @@ def wipes_volumes(args: dict) -> bool:
 # --- Guard 3: fast turn-end lint self-check ----------------------------------
 
 
+def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str] | None:
+    """Run one fast tool inside the time budget; None when it cannot finish."""
+    timeout = min(TIMEOUT_SECONDS, DEADLINE - time.monotonic())
+    if timeout < 1:
+        return None
+    try:
+        return subprocess.run(
+            command, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def changed_files() -> list[str]:
     if not (PROJECT_ROOT / ".git").exists() or shutil.which("git") is None:
         return []
-    try:
-        result = subprocess.run(
-            ["git", "status", "--porcelain", "-z", "--untracked-files=all"],
-            cwd=PROJECT_ROOT,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECONDS,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return []
-    if result.returncode != 0:
+    result = run(["git", "status", "--porcelain", "-z", "--untracked-files=all"], PROJECT_ROOT)
+    if result is None or result.returncode != 0:
         return []
     files: list[str] = []
     entries = iter(result.stdout.split("\0"))
@@ -185,20 +226,48 @@ def changed_files() -> list[str]:
     return files
 
 
+def fingerprint(path: str) -> list[int] | None:
+    try:
+        stat = (PROJECT_ROOT / path).stat()
+    except OSError:
+        return None
+    return [stat.st_mtime_ns, stat.st_size]
+
+
+def start_turn() -> None:
+    """On a turn's first edit or command, note the files already changed."""
+    if not TURN_STATE.parent.is_dir() or TURN_STATE.exists():
+        return
+    baseline = {path: fingerprint(path) for path in changed_files()}
+    try:
+        TURN_STATE.write_text(json.dumps(baseline), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def end_turn() -> dict | None:
+    """Forget this turn; return its baseline, or None if nothing was edited or run."""
+    if not TURN_STATE.parent.is_dir():
+        return {}  # no place to keep turn state (e.g. a git worktree): check everything
+    try:
+        text = TURN_STATE.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    try:
+        TURN_STATE.unlink()
+    except OSError:
+        pass
+    try:
+        baseline = json.loads(text)
+    except ValueError:
+        return {}
+    return baseline if isinstance(baseline, dict) else {}
+
+
 def run_check(command: list[str], cwd: Path) -> str | None:
     """Run one fast check; return its diagnostics on failure, else None."""
-    try:
-        result = subprocess.run(
-            command,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT_SECONDS,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode == 0:
+    result = run(command, cwd)
+    if result is None or result.returncode == 0:
         return None
     return (result.stdout + result.stderr).strip() or f"{command[0]} exited {result.returncode}"
 
@@ -239,7 +308,10 @@ def frontend_failures(files: list[str]) -> list[str]:
 
 
 def lint_reason() -> str | None:
-    files = changed_files()
+    baseline = end_turn()
+    if baseline is None:
+        return None  # no edit or command ran this turn
+    files = [path for path in changed_files() if fingerprint(path) != baseline.get(path)]
     failures = backend_failures(files) + frontend_failures(files)
     if not failures:
         return None
@@ -247,7 +319,7 @@ def lint_reason() -> str | None:
     if len(details) > MAX_REASON_CHARS:
         details = details[:MAX_REASON_CHARS] + "\n... (truncated)"
     return (
-        "Fast lint checks failed on files changed in this project. Fix these "
+        "Fast lint checks failed on files changed during this turn. Fix these "
         "lint/format issues before finishing:\n\n" + details
     )
 
@@ -265,41 +337,57 @@ def block(reason: str) -> int:
     return 2
 
 
-def pre_tool_use(agent: str, event: dict) -> int:
-    name, args = tool_call(event)
-    if touches_generated_file(event, name, args):
-        if agent == "antigravity":
-            return emit({"decision": "deny", "reason": GENERATED_REASON})
-        return block(GENERATED_REASON)
-    if wipes_volumes(args):
-        if agent == "antigravity":
-            return emit({"decision": "ask", "reason": WIPE_REASON})
-        if agent == "claude":
-            return emit(
-                {
-                    "hookSpecificOutput": {
-                        "hookEventName": "PreToolUse",
-                        "permissionDecision": "ask",
-                        "permissionDecisionReason": WIPE_REASON,
-                    }
+def deny_tool(agent: str, reason: str) -> int:
+    if agent == "antigravity":
+        return emit({"decision": "deny", "reason": reason})
+    return block(reason)
+
+
+def confirm_wipe(agent: str) -> int:
+    if agent == "antigravity":
+        return emit({"decision": "ask", "reason": WIPE_REASON})
+    if agent == "claude":
+        return emit(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "ask",
+                    "permissionDecisionReason": WIPE_REASON,
                 }
-            )
-        # Codex and Bob ignore "ask" and would run the command, so block instead.
-        return block(WIPE_BLOCK_REASON)
-    return 0
+            }
+        )
+    # Codex and Bob do not support "ask" and would run the command, so block instead.
+    return block(WIPE_BLOCK_REASON)
 
 
-def stop(agent: str, event: dict) -> int:
-    if event.get("continuationActive") is True or event.get("stop_hook_active") is True:
-        return emit({"decision": "allow"}) if agent == "antigravity" else 0
-    reason = lint_reason()
-    if reason is None:
-        return emit({"decision": "allow"}) if agent == "antigravity" else 0
+def allow_stop(agent: str) -> int:
+    return emit({"decision": "allow"}) if agent == "antigravity" else 0
+
+
+def keep_going(agent: str, reason: str) -> int:
     if agent == "antigravity":
         return emit({"decision": "continue", "reason": reason})
     if agent in {"claude", "codex"}:
         return emit({"decision": "block", "reason": reason})
     return 0  # Bob's Stop event cannot block.
+
+
+def pre_tool_use(agent: str, event: dict) -> int:
+    name, args = tool_call(event)
+    if touches_generated_file(event, name, args):
+        return deny_tool(agent, GENERATED_REASON)
+    if wipes_volumes(args):
+        return confirm_wipe(agent)
+    start_turn()
+    return 0
+
+
+def stop(agent: str, event: dict) -> int:
+    if event.get("continuationActive") is True or event.get("stop_hook_active") is True:
+        end_turn()
+        return allow_stop(agent)
+    reason = lint_reason()
+    return allow_stop(agent) if reason is None else keep_going(agent, reason)
 
 
 def main() -> int:
@@ -311,11 +399,13 @@ def main() -> int:
     except SystemExit:
         return 0
     event = read_event()
-    if not event:
+    if not event or options.agent is None:
         return 0
     if options.event == "PreToolUse":
         return pre_tool_use(options.agent, event)
-    return stop(options.agent, event)
+    if options.event == "Stop":
+        return stop(options.agent, event)
+    return 0
 
 
 if __name__ == "__main__":

@@ -157,21 +157,45 @@ def _commands(groups: list[dict[str, object]]) -> list[str]:
     return commands
 
 
-def test_antigravity_hooks_json_runs_the_guard_from_the_agents_directory(
-    project: Path,
-) -> None:
+def _antigravity_events(project: Path) -> dict[str, list[dict[str, object]]]:
     config = json.loads((project / ".agents" / "hooks.json").read_text(encoding="utf-8"))
     (events,) = config.values()
+    return events
+
+
+def test_antigravity_hooks_json_wires_pre_tool_use_and_stop(project: Path) -> None:
+    events = _antigravity_events(project)
     pre = events["PreToolUse"]
     assert {group["matcher"] for group in pre} >= {"run_command", "write_file", "edit_file"}
-    assert set(_commands(pre)) == {
-        "python3 hooks/guard.py --agent antigravity --event PreToolUse"
-    }
+    (pre_command,) = set(_commands(pre))
+    assert "--agent antigravity --event PreToolUse" in pre_command
     assert all("matcher" not in handler for handler in events["Stop"])
-    assert _commands(events["Stop"]) == [
-        "python3 hooks/guard.py --agent antigravity --event Stop"
-    ]
+    (stop_command,) = _commands(events["Stop"])
+    assert "--agent antigravity --event Stop" in stop_command
     assert (project / ".agents" / "hooks" / "guard.py").is_file()
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("hook_cwd", [".", ".agents"])
+def test_antigravity_command_finds_the_guard_from_either_working_directory(
+    project: Path, hook_cwd: str
+) -> None:
+    # Antigravity does not document the hook process's working directory.
+    (command,) = set(_commands(_antigravity_events(project)["PreToolUse"]))
+    payload = _edit_payload("antigravity", project, "frontend/src/client/sdk.gen.ts")
+
+    result = subprocess.run(
+        ["sh", "-c", command],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        cwd=project / hook_cwd,
+        timeout=60,
+        check=False,
+    )
+
+    assert result.returncode == 0, result
+    assert json.loads(result.stdout)["decision"] == "deny"
 
 
 def test_claude_settings_wire_pre_tool_use_and_stop(project: Path) -> None:
@@ -236,6 +260,66 @@ def test_reading_a_generated_file_is_not_blocked(project: Path) -> None:
     assert _is_pass_through(_run(project, "bob", "PreToolUse", payload))
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo x > frontend/src/client/sdk.gen.ts",
+        "echo x >> frontend/src/client/sdk.gen.ts",
+        "echo x &> frontend/src/client/sdk.gen.ts",
+        "echo x >| frontend/src/routeTree.gen.ts",
+        "echo x | tee -a frontend/src/client/sdk.gen.ts",
+        "cat <<'EOF' > frontend/src/client/sdk.gen.ts\nexport {}\nEOF",
+        "bash -c 'echo x > frontend/src/client/sdk.gen.ts'",
+    ],
+)
+def test_shell_writes_to_generated_files_are_blocked(project: Path, command: str) -> None:
+    result = _run(project, "claude", "PreToolUse", _command_payload("claude", project, command))
+
+    assert "scripts/generate-client.sh" in _blocked_reason("claude", result)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat > docs/notes.md <<'EOF'\nclient -> frontend/src/client/sdk.gen.ts\nEOF",
+        "cat frontend/src/client/sdk.gen.ts 2>&1 | head",
+        "grep -n x frontend/src/client/sdk.gen.ts >&2",
+    ],
+)
+def test_shell_reads_and_mentions_of_generated_files_pass_through(
+    project: Path, command: str
+) -> None:
+    result = _run(project, "claude", "PreToolUse", _command_payload("claude", project, command))
+
+    assert _is_pass_through(result), result
+
+
+def test_codex_patch_bodies_are_not_parsed_as_shell(project: Path) -> None:
+    patch = (
+        "*** Begin Patch\n*** Update File: docs/notes.md\n@@\n"
+        "-old\n+client -> frontend/src/client/sdk.gen.ts\n+a > frontend/src/routeTree.gen.ts\n"
+        "*** End Patch\n"
+    )
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "cwd": str(project),
+        "tool_name": "apply_patch",
+        "tool_input": {"command": patch},
+    }
+
+    assert _is_pass_through(_run(project, "codex", "PreToolUse", payload))
+
+
+def test_reading_tools_with_diff_in_their_name_are_not_blocked(project: Path) -> None:
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "git_diff",
+        "tool_input": {"path": "frontend/src/client/sdk.gen.ts"},
+    }
+
+    assert _is_pass_through(_run(project, "bob", "PreToolUse", payload))
+
+
 def test_relative_edit_path_resolves_against_the_payload_cwd(project: Path) -> None:
     payload = {
         "hook_event_name": "PreToolUse",
@@ -257,8 +341,18 @@ WIPE_COMMANDS = (
     "docker compose down --volumes",
     "docker-compose down -rv",
     "cd backend && docker compose -f compose.yml down -v --remove-orphans",
+    "docker compose down --volumes=true",
+    "bash -c 'docker compose down -v'",
+    "sh -lc \"cd backend && docker compose down -v\"",
 )
-SAFE_COMMANDS = ("docker compose down", "docker compose watch", "ls -v", "git log -v")
+SAFE_COMMANDS = (
+    "docker compose down",
+    "docker compose watch",
+    "ls -v",
+    "git log -v",
+    "docker compose down --volumes=false",
+    "bash -c 'docker compose down'",
+)
 
 
 @pytest.mark.parametrize("command", WIPE_COMMANDS)
@@ -299,6 +393,23 @@ def test_volume_wipe_is_blocked_where_ask_is_unsupported(
 @pytest.mark.parametrize("command", SAFE_COMMANDS)
 def test_ordinary_commands_pass_through(project: Path, agent: str, command: str) -> None:
     result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert _is_pass_through(result), result
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_a_missing_event_argument_fails_open(project: Path, agent: str) -> None:
+    payload = _edit_payload(agent, project, "frontend/src/client/sdk.gen.ts")
+
+    result = subprocess.run(
+        [sys.executable, str(project / GUARD), "--agent", agent],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        cwd=project,
+        timeout=60,
+        check=False,
+    )
 
     assert _is_pass_through(result), result
 
@@ -353,6 +464,12 @@ def _git_project(project: Path) -> None:
     (project / "backend" / "app").mkdir(parents=True, exist_ok=True)
 
 
+def _start_turn(project: Path, agent: str, env: dict[str, str]) -> None:
+    """The turn's first edit or command records what was already changed."""
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, "ls"), env=env)
+    assert _is_pass_through(result), result
+
+
 @pytest.mark.parametrize("agent", STOP_AGENTS)
 def test_stop_honours_the_continuation_flag(project: Path, tmp_path: Path, agent: str) -> None:
     _git_project(project)
@@ -393,9 +510,10 @@ def test_stop_blocks_on_backend_lint_errors_until_fixed(
     project: Path, tmp_path: Path, agent: str
 ) -> None:
     _git_project(project)
+    env = _tool_path_env(tmp_path, ruff=RUFF_STUB)
+    _start_turn(project, agent, env)
     bad = project / "backend" / "app" / "bad.py"
     bad.write_text("BAD\n", encoding="utf-8")
-    env = _tool_path_env(tmp_path, ruff=RUFF_STUB)
 
     reason = _stop_blocked_reason(
         agent, _run(project, agent, "Stop", _stop_payload(agent, project), env=env)
@@ -403,19 +521,64 @@ def test_stop_blocks_on_backend_lint_errors_until_fixed(
     assert "F821 stub lint error" in reason
     assert "bad.py" in reason
 
+    _start_turn(project, agent, env)
     bad.write_text("x = 1\n", encoding="utf-8")
     assert _stop_allowed(_run(project, agent, "Stop", _stop_payload(agent, project), env=env))
 
 
 @POSIX_ONLY
-def test_stop_prefers_the_backend_virtualenv_ruff(project: Path, tmp_path: Path) -> None:
+@pytest.mark.parametrize("agent", STOP_AGENTS)
+def test_stop_ignores_a_turn_that_edited_and_ran_nothing(
+    project: Path, tmp_path: Path, agent: str
+) -> None:
     _git_project(project)
     (project / "backend" / "app" / "bad.py").write_text("BAD\n", encoding="utf-8")
+    env = _tool_path_env(tmp_path, ruff=RUFF_STUB)
+
+    assert _stop_allowed(_run(project, agent, "Stop", _stop_payload(agent, project), env=env))
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("agent", STOP_AGENTS)
+def test_stop_ignores_files_already_changed_before_the_turn(
+    project: Path, tmp_path: Path, agent: str
+) -> None:
+    _git_project(project)
+    (project / "backend" / "app" / "users_draft.py").write_text("BAD\n", encoding="utf-8")
+    env = _tool_path_env(tmp_path, ruff=RUFF_STUB)
+    _start_turn(project, agent, env)
+    (project / "backend" / "app" / "agent_edit.py").write_text("x = 1\n", encoding="utf-8")
+
+    assert _stop_allowed(_run(project, agent, "Stop", _stop_payload(agent, project), env=env))
+
+
+@POSIX_ONLY
+def test_stop_checks_a_previously_changed_file_the_turn_edits_again(
+    project: Path, tmp_path: Path
+) -> None:
+    _git_project(project)
+    draft = project / "backend" / "app" / "draft.py"
+    draft.write_text("x = 1\n", encoding="utf-8")
+    env = _tool_path_env(tmp_path, ruff=RUFF_STUB)
+    _start_turn(project, "claude", env)
+    draft.write_text("x = 1\nBAD\n", encoding="utf-8")
+
+    reason = _stop_blocked_reason(
+        "claude", _run(project, "claude", "Stop", _stop_payload("claude", project), env=env)
+    )
+    assert "draft.py" in reason
+
+
+@POSIX_ONLY
+def test_stop_prefers_the_backend_virtualenv_ruff(project: Path, tmp_path: Path) -> None:
+    _git_project(project)
     venv_ruff = project / "backend" / ".venv" / "bin" / "ruff"
     venv_ruff.parent.mkdir(parents=True)
     venv_ruff.write_text(RUFF_STUB, encoding="utf-8")
     venv_ruff.chmod(0o755)
     env = _tool_path_env(tmp_path)
+    _start_turn(project, "claude", env)
+    (project / "backend" / "app" / "bad.py").write_text("BAD\n", encoding="utf-8")
 
     reason = _stop_blocked_reason(
         "claude", _run(project, "claude", "Stop", _stop_payload("claude", project), env=env)
@@ -429,10 +592,8 @@ def test_stop_blocks_on_frontend_biome_errors(project: Path, tmp_path: Path, age
     _git_project(project)
     source = project / "frontend" / "src" / "routes" / "index.tsx"
     source.parent.mkdir(parents=True)
-    source.write_text("BAD\n", encoding="utf-8")
     generated = project / "frontend" / "src" / "client" / "sdk.gen.ts"
     generated.parent.mkdir(parents=True)
-    generated.write_text("export {}\n", encoding="utf-8")
     biome = project / "frontend" / "node_modules" / ".bin" / "biome"
     biome.parent.mkdir(parents=True)
     log = tmp_path / "biome-args.txt"
@@ -445,6 +606,9 @@ def test_stop_blocks_on_frontend_biome_errors(project: Path, tmp_path: Path, age
     )
     biome.chmod(0o755)
     env = _tool_path_env(tmp_path)
+    _start_turn(project, agent, env)
+    source.write_text("BAD\n", encoding="utf-8")
+    generated.write_text("export const x = 1\n", encoding="utf-8")
 
     reason = _stop_blocked_reason(
         agent, _run(project, agent, "Stop", _stop_payload(agent, project), env=env)

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse",
+            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse 2>/dev/null || python3 .agents/hooks/guard.py --agent antigravity --event PreToolUse",
             "timeout": 15
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse",
+            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse 2>/dev/null || python3 .agents/hooks/guard.py --agent antigravity --event PreToolUse",
             "timeout": 15
           }
         ]
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse",
+            "command": "python3 hooks/guard.py --agent antigravity --event PreToolUse 2>/dev/null || python3 .agents/hooks/guard.py --agent antigravity --event PreToolUse",
             "timeout": 15
           }
         ]
@@ -35,7 +35,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "python3 hooks/guard.py --agent antigravity --event Stop",
+        "command": "python3 hooks/guard.py --agent antigravity --event Stop 2>/dev/null || python3 .agents/hooks/guard.py --agent antigravity --event Stop",
         "timeout": 15
       }
     ]

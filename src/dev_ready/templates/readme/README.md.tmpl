@@ -38,7 +38,7 @@ Local Compose captures email with Mailpit (`http://localhost:8025`). For product
 - `deployment-docker-compose.md` — deploying to your own server with Docker Compose and Traefik.
 - `backend/README.md` and `frontend/README.md` — per-service details.
 - `AGENTS.md` — canonical guidance for AI agents working in this repo (added by dev-ready). Claude, Codex, Antigravity, and IBM Bob all read it and the skills in `.agents/skills/`.
-- Agent Guard Hooks — `.agents/hooks/guard.py` stops agents from hand-editing the generated frontend client, asks before `docker compose down -v` wipes the database, and runs quick lint checks before an agent finishes (see `AGENTS.md`).
+- Agent Guard Hooks — `.agents/hooks/guard.py` stops agents from hand-editing the generated frontend client, stops `docker compose down -v` from wiping the database until you explicitly agree (Claude and Antigravity ask; Codex and IBM Bob block), and runs quick lint checks on the files changed during a turn before an agent finishes it (see `AGENTS.md`).
 
 ## Credits
 
