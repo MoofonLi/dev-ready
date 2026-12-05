@@ -2,6 +2,7 @@
 
 import inspect
 import os
+import re
 import tempfile
 from pathlib import Path
 import stat
@@ -138,6 +139,18 @@ def test_generate_happy_path_merges_upstream_and_overlay(
     assert claude_skills_link.resolve() == (target_dir / ".agents" / "skills").resolve()
     assert (claude_skills_link / "security-audit" / "SKILL.md").is_file()
     assert not (target_dir / ".claude" / "skills" / ".gitignore").exists()
+    bob_skills_link = target_dir / ".bob" / "skills"
+    assert bob_skills_link.is_symlink()
+    assert os.readlink(bob_skills_link) == "../.agents/skills"
+    assert (bob_skills_link / "security-audit" / "SKILL.md").is_file()
+    for hook_file in (
+        ".agents/hooks/guard.py",
+        ".agents/hooks.json",
+        ".claude/settings.json",
+        ".codex/hooks.json",
+        ".bob/settings.json",
+    ):
+        assert (target_dir / hook_file).is_file(), hook_file
     assert not (target_dir / ".mcp.json").exists()
     assert Path("AGENTS.md") in written
     assert Path("CLAUDE.md") in written
@@ -644,6 +657,17 @@ def test_preflight_rejects_a_known_overlay_collision_before_fetch(
         preflight_generation(_answers(target_dir), CATALOG)
 
     assert fetch_called is False
+
+
+@pytest.mark.parametrize("occupant", [".bob", ".codex", ".agents", ".claude"])
+def test_preflight_rejects_every_agent_directory_collision(
+    tmp_path: Path, occupant: str
+) -> None:
+    target_dir = tmp_path / "my-app"
+    (target_dir / occupant).mkdir(parents=True)
+
+    with pytest.raises(TargetDirectoryError, match=re.escape(occupant)):
+        preflight_generation(_answers(target_dir), CATALOG)
 
 
 def test_finalize_catches_an_upstream_collision_the_preflight_cannot_predict(

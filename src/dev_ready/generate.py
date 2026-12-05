@@ -17,7 +17,7 @@ from typing import TypeVar
 
 from dev_ready.errors import TargetDirectoryError, VerificationError
 from dev_ready.fetch import fetch_snapshot
-from dev_ready.inspection import REQUIRED_UPSTREAM_PATHS
+from dev_ready.inspection import AGENT_SKILL_LINKS, REQUIRED_UPSTREAM_PATHS
 from dev_ready.intent import Answers
 from dev_ready.manifest import ComponentCatalog, UpstreamPin, VendoredPin
 from dev_ready.overlay import apply_overlay, build_overlay_content
@@ -107,7 +107,7 @@ def preflight_generation(
         for relative in (
             *build_overlay_content(answers, catalog),
             ".dev-ready.json",
-            ".claude/skills",
+            *(link.as_posix() for link in AGENT_SKILL_LINKS),
         )
     }
     known_upstream_names = {

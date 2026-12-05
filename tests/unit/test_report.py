@@ -39,11 +39,29 @@ def test_report_summarises_written_paths_with_a_count_and_breakdown() -> None:
     assert "root files: 2" in report
     assert "canonical agent content: 1" in report
     assert "documentation: 1" in report
+    assert "agent settings: 0" in normalized_report
     assert "Agent Target artifacts" not in normalized_report
     for path in written:
         assert str(path) not in report
     assert "dev-ready check" not in report
     assert "inventory" not in report
+
+
+def test_report_breakdown_counts_every_agent_hook_config() -> None:
+    answers = Answers(project_name="my-app", target_dir=Path("/does/not/exist/my-app"))
+    written = [
+        Path(".agents") / "hooks" / "guard.py",
+        Path(".agents") / "hooks.json",
+        Path(".claude") / "settings.json",
+        Path(".codex") / "hooks.json",
+        Path(".bob") / "settings.json",
+    ]
+
+    report = render_report(answers, PIN, written)
+
+    normalized_report = " ".join(report.split())
+    assert "canonical agent content: 2" in normalized_report
+    assert "agent settings: 3" in normalized_report
 
 
 def test_report_contains_runnable_next_steps() -> None:

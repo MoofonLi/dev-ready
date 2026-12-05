@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "write|edit|diff|replace|insert|patch|create|command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 .agents/hooks/guard.py --agent bob --event PreToolUse",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -15,6 +15,9 @@ from dev_ready.overlay.infrastructure import CANONICAL_SKILLS_ROOT
 from dev_ready.overlay.rendering import TEMPLATE_SUFFIX
 
 CLAUDE_SKILL_LINK = Path(".claude", "skills")
+BOB_SKILL_LINK = Path(".bob", "skills")
+# Every committed relative skill symlink onto Canonical Content (ADR-015, ADR-036).
+AGENT_SKILL_LINKS: tuple[Path, ...] = (CLAUDE_SKILL_LINK, BOB_SKILL_LINK)
 CLAUDE_SKILL_LINK_TARGET = "../.agents/skills"
 
 REQUIRED_UPSTREAM_PATHS: tuple[str, ...] = (
@@ -34,6 +37,7 @@ FORBIDDEN_PATHS: tuple[str, ...] = (
     "copier.yaml",
     ".copier",
     ".copier-answers.yml",
+    ".pre-commit-config.yaml",
 )
 
 _CORE_OVERLAY_FILES = (
@@ -41,6 +45,11 @@ _CORE_OVERLAY_FILES = (
     "CLAUDE.md",
     "README.md",
     ".agents/skills/deploy/SKILL.md",
+    ".agents/hooks/guard.py",
+    ".agents/hooks.json",
+    ".claude/settings.json",
+    ".codex/hooks.json",
+    ".bob/settings.json",
 )
 
 
@@ -168,28 +177,30 @@ def inspect_project(
                 )
                 _inspect_item_effect(root, item_group, item, expected, issues)
 
-    _inspect_claude_skill_link(root, issues)
+    for link in AGENT_SKILL_LINKS:
+        _inspect_skill_link(root, link, issues)
 
     return tuple(issues)
 
 
-def _inspect_claude_skill_link(root: Path, issues: list[ProjectIssue]) -> None:
-    path_text = CLAUDE_SKILL_LINK.as_posix()
-    link_path = root / CLAUDE_SKILL_LINK
+def _inspect_skill_link(root: Path, link: Path, issues: list[ProjectIssue]) -> None:
+    agent = link.parts[0].removeprefix(".")
+    path_text = link.as_posix()
+    link_path = root / link
     canonical_dir = root.joinpath(*CANONICAL_SKILLS_ROOT)
 
     if not link_path.is_symlink():
         if link_path.exists():
             issues.append(
                 ProjectIssue(
-                    "invalid claude skill link",
+                    f"invalid {agent} skill link",
                     f"path {path_text!r} must be a symbolic link to {CLAUDE_SKILL_LINK_TARGET!r}",
                 )
             )
             return
         issues.append(
             ProjectIssue(
-                "missing claude skill link",
+                f"missing {agent} skill link",
                 f"required symlink {path_text!r} is missing",
                 f"generated project is missing required symlink {path_text!r} -> "
                 f"{CLAUDE_SKILL_LINK_TARGET!r}. Run dev-ready inside WSL or enable "
@@ -204,7 +215,7 @@ def _inspect_claude_skill_link(root: Path, issues: list[ProjectIssue]) -> None:
     except OSError:
         issues.append(
             ProjectIssue(
-                "invalid claude skill link",
+                f"invalid {agent} skill link",
                 f"symlink {path_text!r} is unresolvable",
             )
         )
@@ -218,7 +229,7 @@ def _inspect_claude_skill_link(root: Path, issues: list[ProjectIssue]) -> None:
     if normalized_target != CLAUDE_SKILL_LINK_TARGET:
         issues.append(
             ProjectIssue(
-                "invalid claude skill link",
+                f"invalid {agent} skill link",
                 f"symlink {path_text!r} points to {raw_target!r} instead of {CLAUDE_SKILL_LINK_TARGET!r}",
             )
         )
@@ -227,7 +238,7 @@ def _inspect_claude_skill_link(root: Path, issues: list[ProjectIssue]) -> None:
     if canonical_dir.is_symlink() or not canonical_dir.is_dir() or resolved != canonical_dir.resolve():
         issues.append(
             ProjectIssue(
-                "invalid claude skill link",
+                f"invalid {agent} skill link",
                 f"symlink {path_text!r} must resolve to the '.agents/skills' directory",
             )
         )

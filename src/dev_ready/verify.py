@@ -10,7 +10,7 @@ from dev_ready.executable_modes import (
     executable_mode_issues,
 )
 from dev_ready.inspection import (
-    CLAUDE_SKILL_LINK,
+    AGENT_SKILL_LINKS,
     CLAUDE_SKILL_LINK_TARGET,
     FORBIDDEN_PATHS,
     REQUIRED_OVERLAY_PATHS,
@@ -35,8 +35,9 @@ def verify_project(
     catalog: ComponentCatalog,
     vendored: Collection[VendoredPin],
 ) -> None:
-    """Materialize the Claude skills symlink, then verify the staging tree."""
-    _ensure_claude_skill_link(project_dir)
+    """Materialize the Claude and Bob skills symlinks, then verify the staging tree."""
+    for link in AGENT_SKILL_LINKS:
+        _ensure_skill_link(project_dir, link)
     issues = inspect_project(
         project_dir,
         catalog,
@@ -52,13 +53,13 @@ def verify_project(
         raise VerificationError(f"generated project {mode_issues[0]}")
 
 
-def _ensure_claude_skill_link(project_dir: Path) -> None:
-    link_path = project_dir / CLAUDE_SKILL_LINK
+def _ensure_skill_link(project_dir: Path, link: Path) -> None:
+    link_path = project_dir / link
     if link_path.is_symlink():
         return
     if link_path.exists():
         raise VerificationError(
-            f"generated project cannot create symlink at {CLAUDE_SKILL_LINK.as_posix()}: "
+            f"generated project cannot create symlink at {link.as_posix()}: "
             "path already exists"
         )
     try:
@@ -66,6 +67,6 @@ def _ensure_claude_skill_link(project_dir: Path) -> None:
         os.symlink(CLAUDE_SKILL_LINK_TARGET, link_path, target_is_directory=True)
     except OSError as error:
         raise VerificationError(
-            f"failed to create symlink at {CLAUDE_SKILL_LINK.as_posix()}: {error}. "
+            f"failed to create symlink at {link.as_posix()}: {error}. "
             "Run dev-ready inside WSL or enable Windows Developer Mode."
         ) from error

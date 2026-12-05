@@ -1652,3 +1652,8 @@ def test_default_manifest_pins_the_graphify_cli() -> None:
         for item in items.values()
         if item.id != "graphify"
     )
+
+
+def test_default_manifest_prunes_upstream_pre_commit_config() -> None:
+    prune = load_default_manifest().upstream["base_template"].prune
+    assert ".pre-commit-config.yaml" in prune

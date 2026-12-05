@@ -79,6 +79,7 @@ def _render_overlay_summary(written: list[Path]) -> ScreenBlock:
         "root files": 0,
         "canonical agent content": 0,
         "documentation": 0,
+        "agent settings": 0,
     }
     for path in written:
         if len(path.parts) == 1:
@@ -87,6 +88,8 @@ def _render_overlay_summary(written: list[Path]) -> ScreenBlock:
             counts["canonical agent content"] += 1
         elif path.parts[0] == "docs":
             counts["documentation"] += 1
+        elif path.parts[0] in {".claude", ".codex", ".bob"}:
+            counts["agent settings"] += 1
     breakdown = "; ".join(f"{label}: {count}" for label, count in counts.items())
     return ScreenBlock(
         heading="Overlay Summary:",

@@ -33,6 +33,7 @@
         ".github/workflows/smokeshow.yml",
         ".github/workflows/zizmor.yml",
         "CONTRIBUTING.md",
+        ".pre-commit-config.yaml",
         "release-notes.md",
         "/README.md",
         "img/**",
