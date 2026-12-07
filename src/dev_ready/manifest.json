@@ -7,8 +7,8 @@
     "base_template": {
       "repo": "fastapi/full-stack-fastapi-template",
       "ref": "master",
-      "commit": "77e550a73bb49dd2967622c5ed11bf7a49603c93",
-      "verified_at": "2026-12-01",
+      "commit": "a79cf1cd4c4b3884b24a9361844726736ae423fb",
+      "verified_at": "2026-12-07",
       "license": "MIT",
       "exclude": [
         ".git",
