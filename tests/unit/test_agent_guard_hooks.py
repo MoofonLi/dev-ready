@@ -1252,6 +1252,15 @@ def test_generated_agents_md_documents_four_agents_and_the_guard_hooks(project: 
         "bash scripts/generate-client.sh",
         "docker compose down -v",
         "/hooks",
+        "git push --force",
+        "git reset --hard",
+        "git clean -f",
+        "useEffect",
+        "// external-sync: <reason>",
+        "@ts-ignore",
+        "# mypy: ignore-errors",
+        ".agents/hooks/project-rules.json",
+        "running `backend` container",
     ):
         assert path in section, path
     assert text.index("## Development guardrails") < text.index("**Agent Guard Hooks.**")
@@ -1263,3 +1272,12 @@ def test_generated_readme_mentions_four_agents_and_the_guard_hooks(project: Path
         assert agent in text
     assert "Agent Guard Hooks" in text
     assert ".agents/hooks/guard.py" in text
+    assert "git push --force" in text
+    assert "useEffect" in text
+    assert "running `backend` container" in text
+    assert "Project Guard Rules" in text
+    assert ".agents/hooks/project-rules.json" in text
+    assert "never overwrite" in text
+    assert "`/verify`" in text
+    assert "Verification Evidence" in text
+    assert ".scratch/evidence/" in text

@@ -14,3 +14,5 @@ Built by Addy Osmani. The AI leads each step from a short written spec; only `/d
 | Going live for the first time | `/shipping-and-launch → /deploy` (user types `/deploy`) | The AI runs the pre-launch checks, adding `/security-and-hardening` or `/observability-and-instrumentation` when needed. Then you type `/deploy`: it fills in your GitHub settings, confirms the live site responds, and tags the release with the date. |
 | Every later release | `/shipping-and-launch → /deploy` (user types `/deploy`) | The AI never releases on its own. After `/shipping-and-launch`, type `/deploy`: it runs the checks, releases, confirms the live site responds, and tags it `vYYYY.MM.DD`. |
 | Not sure where to start | Ask your agent | Say what you want to do and ask which path fits. It reads this table in your project's `README.md`. |
+
+Whatever the situation, before the AI calls a visible change done it runs `/verify`: it checks the running app at `http://localhost:8000`, saves screenshots of the changed screens to `.scratch/evidence/`, and tells you which checks passed, which failed, and which it had to skip and why. You can also type `/verify` yourself at any time.

@@ -12,3 +12,5 @@ Built from Matt Pocock's engineering skills. You start every step, and nothing m
 | Going live for the first time | `/deploy` | You type it yourself. The AI checks your GitHub setup, fills in your server's settings, runs pre-release checks, confirms the live site responds, and tags the release with the date. |
 | Every later release | `/deploy` | The AI reruns the tests and checks, releases, confirms the live site responds, and tags it `vYYYY.MM.DD`. If something fails, it tells you how to roll back. |
 | Not sure where to start | Ask your agent | Say what you want to do and ask where to start. It reads this table in your project's `README.md`. |
+
+Whatever the situation, before the AI calls a visible change done it runs `/verify`: it checks the running app at `http://localhost:8000`, saves screenshots of the changed screens to `.scratch/evidence/`, and tells you which checks passed, which failed, and which it had to skip and why. You can also type `/verify` yourself at any time.
