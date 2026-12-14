@@ -175,8 +175,9 @@ _Avoid_: required question, mandatory prompt, questionnaire item
 **Scenario Bundle**:
 The single [[Must-Ask]] step that groups optional [[Enhancement]]
 recommendations around what the user's app does and the outcomes each helper
-provides, rather than asking one question per skill (ADR-036). New optional
-enhancements join this bundle instead of lengthening the interview.
+provides, rather than asking one question per skill (ADR-036, amended by
+ADR-037). Real-browser and live-stack verification moves out of this bundle into
+unconditional [[Overlay Infrastructure]] via the [[Verify Skill]].
 _Avoid_: optional checklist, skill-by-skill prompt, add-on menu
 
 **Enhancement**:
@@ -198,6 +199,22 @@ The dev-ready-authored, user-invoked `deploy` skill in every generated project
 deployment, and tags it by date.
 _Avoid_: release skill, ship skill, publish
 
+**Verify Skill**:
+The dev-ready-authored, built-in `verify` skill shipped in every generated
+project (ADR-037), invoked by the agent before claiming observable work is
+complete and available to the user on demand via `/verify`. It exercises the
+live local stack, runs deterministic checks and database-migration alignment,
+captures visual and check proof, and produces [[Verification Evidence]].
+_Avoid_: webapp-testing (the legacy optional third-party toolkit), manual QA checklist, test reminder
+
+**Verification Evidence**:
+The concrete proof an agent hands back before claiming user-visible or
+functional work is complete: live browser screenshots of the changed flow,
+executed check and test results, and explicit disclosure of anything that
+could not be run (ADR-037). Replaces unverified prose completion claims so a
+project owner can accept work without reading source code.
+_Avoid_: verbal sign-off, "should work" summary, diff walkthrough
+
 **Deployment Route**:
 Where a generated project is deployed, chosen during the [[Generation Skill]]
 interview and recorded in [[Project Context]]. The supported routes are FastAPI
@@ -215,9 +232,24 @@ _Avoid_: hook, anchor, attachment point, phase, mount role
 **Agent Guard Hooks**:
 The deterministic lifecycle hooks shipped in every generated project so the
 agent's environment blocks edits to generated client/route files, gates
-destructive database-reset commands, and runs fast lint self-checks before
-finishing a turn rather than relying on prose reminders alone (ADR-036).
+destructive database-reset and Git history/worktree-wiping commands, blocks
+high-slop patterns in changed code, runs fast turn-end lint checks locally or
+through a running Docker container, and enforces [[Project Guard Rules]]
+rather than relying on prose reminders alone (ADR-036, amended by ADR-037).
 _Avoid_: sticky-note rules, pre-commit config, manual lint reminder
+
+**Project Guard Rules**:
+The user-owned, declarative set of project-specific deterministic checks
+loaded by the [[Agent Guard Hooks]] on every turn and preserved untouched
+across [[Update Mode]] runs (ADR-037).
+_Avoid_: prose reminders in AGENTS.md, hardcoded hook edits
+
+**Guardrail Ratchet**:
+The practice of turning each recurring agent mistake or user correction into
+an automated check — a test, a [[Project Guard Rules]] entry, or a dedicated
+project skill for multi-step procedures — while reserving `AGENTS.md` for
+concise project identity facts and principles tools cannot judge (ADR-037).
+_Avoid_: sticky-note accumulation, appending rules to AGENTS.md
 
 **Default Set**:
 What `dev-ready init my-app` generates when no `--flow` or `--with` flags are
@@ -228,9 +260,10 @@ _Avoid_: default selection, baseline, starter set, the cap
 **Overlay Infrastructure**:
 Overlay content every generated project receives unconditionally: `AGENTS.md`,
 `CLAUDE.md` (`@AGENTS.md`), `.claude/skills -> ../.agents/skills`,
-`.bob/skills -> ../.agents/skills`, the [[Agent Guard Hooks]], the
-[[Deploy Skill]], `README.md`, `docs/architecture.md`, `docs/requirements.md`,
-and `.dev-ready.json` (v6) (ADR-032, ADR-034, ADR-036).
+`.bob/skills -> ../.agents/skills`, the [[Agent Guard Hooks]], [[Project Guard Rules]],
+the [[Deploy Skill]], the [[Verify Skill]], `README.md`, `docs/architecture.md`,
+`docs/requirements.md`, and `.dev-ready.json` (v6) (ADR-032, ADR-034, ADR-036,
+ADR-037).
 _Avoid_: always-on item, implicit default, base overlay, core set
 
 **Canonical Content**:
@@ -243,9 +276,12 @@ directly and reaches `.agents/skills/` through the committed
 _Avoid_: master copy, source-of-truth copy, primary
 
 **Standards Source**:
-The generated `AGENTS.md`, which documents the project's stack, commands, and
-non-automated engineering rules for code review.
-_Avoid_: coding standards file, CONTRIBUTING.md, style guide, house style
+The generated `AGENTS.md`, which documents the project's stack, commands,
+concise non-automated engineering principles for code review, and the
+three-way routing rule separating project identity facts (`AGENTS.md`),
+multi-step custom procedures (project skills), and deterministic red-line
+rules ([[Project Guard Rules]] and tests) (ADR-037).
+_Avoid_: coding standards file, CONTRIBUTING.md, style guide, sticky-note wall
 
 **Bundle**:
 A [[Catalog Item]] that materializes multiple related skill or doc assets

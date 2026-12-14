@@ -57,11 +57,12 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-029](decisions/adr-029-a-flow-declares-its-own-shape.md) | An Engineering Flow declares its own chain and mount roles | Accepted |
 | [ADR-030](decisions/adr-030-executable-vendored-content.md) | Vendored skills carry executable file modes | Accepted |
 | [ADR-031](decisions/adr-031-occupied-target-directory.md) | `init` may generate into an Occupied Target | Accepted; amended by ADR-032 |
-| [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, Copier-free upstream | Accepted (2026-12-01); amended by ADR-034 and ADR-035 |
+| [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, Copier-free upstream | Accepted (2026-12-01); amended by ADR-034, ADR-035, ADR-036, and ADR-037 |
 | [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md) | Four-language READMEs and Flow Guides, kept in step by rule and structure test | Accepted (2026-12-02) |
-| [ADR-034](decisions/adr-034-built-in-deploy-skill.md) | Every generated project ships a user-invoked `deploy` skill | Accepted (2026-12-02) |
+| [ADR-034](decisions/adr-034-built-in-deploy-skill.md) | Every generated project ships a user-invoked `deploy` skill | Accepted (2026-12-02); amended by ADR-037 |
 | [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md) | Plain-language interview; catalog regains `caveman`, `i-have-adhd`, adds `graphify` | Accepted (2026-12-02); amended by ADR-036 |
-| [ADR-036](decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md) | Four-agent plugin distribution, `design-*` → `frontend-design` pairing, Scenario Bundle interview, and deterministic Agent Guard Hooks | Accepted (2026-12-05) |
+| [ADR-036](decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md) | Four-agent plugin distribution, `design-*` → `frontend-design` pairing, Scenario Bundle interview, and deterministic Agent Guard Hooks | Accepted (2026-12-05); amended by ADR-037 |
+| [ADR-037](decisions/adr-037-evidence-verification-docker-guards-and-guardrail-ratchet.md) | Built-in Verify Skill with Verification Evidence, Docker-aware and anti-slop Agent Guard Hooks, and the Guardrail Ratchet | Accepted (2026-12-14); targets v1.4.0 |
 
 ## Module Boundary
 

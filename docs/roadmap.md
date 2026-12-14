@@ -34,13 +34,15 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 
 ## Known candidates (unscheduled)
 
+- **v1.4 (planned next — ADR-037)** — built-in `/verify` skill with `Verification Evidence` aligned to Docker `localhost:8000` and Alembic migration checks, running-container backend lint fallback, four-agent destructive-Git and anti-slop hard blocks (`useEffect` in pages/components, suppression tape), and user-owned `Project Guard Rules` with the `Guardrail Ratchet` three-way routing rule.
+- **v1.5 candidates (framework & flow skill expansion)** — bundle official `fastapi`, `sqlmodel`, `shadcn/ui`, and `TanStack Router` skills, sync `mattpocock/skills` (`wizard`, `implement-spec`, `handoff`), and evaluate `supabase-postgres-best-practices` once v1.4's verification brakes are in place.
 - **Container platforms (Cloud Run, App Runner, Render, Railway, Fly.io) as supported Deployment Routes** — evaluate dedicated workflows and verification beyond FastAPI Cloud and Linux VMs.
 - **Issue #11 (`pc-init`)** — evaluate project-context initialization patterns against `## Project context`.
 
 ## Explicitly not planned
 
-- **A Next.js or second base template** — dev-ready targets `fastapi/full-stack-fastapi-template` only.
+- **A Next.js or second base template in v1.x** — v1.x targets `fastapi/full-stack-fastapi-template` only; multi-template support (such as Next.js) is deferred to v2.0.
 - **A Web UI** — the user's coding agent is the interface.
 - **Gating releases on external plugin storefronts** — the repository itself is the plugin marketplace for Claude, Codex, Antigravity, and IBM Bob (ADR-036); submissions to human-reviewed public directories are optional, out of band, and never hold a version back.
-- **`headroom`, `code-memory`, or a dev-ready-authored reply-style skill** — rejected in ADR-035: `headroom` needs machine-level setup a project file cannot configure, `code-memory` overlaps `graphify`, and `caveman` plus `i-have-adhd` already cover reply style.
+- **`headroom`, `code-memory`, `find-skills`, or a dev-ready-authored reply-style skill** — rejected in ADR-035 and Lauren Tan alignment: `headroom` needs machine-level setup a project file cannot configure, `code-memory` overlaps `graphify`, `find-skills` breaks manifest-pinned reproducibility via unpinned runtime installs, and `caveman` plus `i-have-adhd` already cover reply style.
 - **CLI `check` or `upgrade` commands** — generated files belong to the user from creation; skill refreshes run through the Generation Skill's person-in-the-loop update mode.
