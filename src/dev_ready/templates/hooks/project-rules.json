@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "description": "Project Guard Rules: project-specific red lines that .agents/hooks/guard.py enforces on every agent edit, at the end of every turn, and in /verify. Grow this list with the Guardrail Ratchet: when the user corrects a recurring mistake, add a rule here or a test. dev-ready Update Mode never overwrites this file.",
+  "rules": [
+    {
+      "id": "no-console-log",
+      "paths": ["frontend/src/**/*.ts", "frontend/src/**/*.tsx"],
+      "exclude_paths": ["frontend/src/client/**", "frontend/src/routeTree.gen.ts"],
+      "forbid_regex": "\\bconsole\\.log\\(",
+      "scope": "added_lines",
+      "message": "Remove debugging console.log calls before finishing; show user-facing errors in the UI instead."
+    },
+    {
+      "id": "no-print-in-backend",
+      "paths": ["backend/app/**/*.py"],
+      "exclude_paths": ["backend/app/tests/**"],
+      "forbid_regex": "^\\s*print\\(",
+      "scope": "added_lines",
+      "message": "Use the logging module instead of print() in backend code."
+    }
+  ]
+}

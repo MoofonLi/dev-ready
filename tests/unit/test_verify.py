@@ -216,6 +216,17 @@ def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
         verify_project(tmp_path, ans, CATALOG)
 
 
+@pytest.mark.parametrize("overlay_file", [".agents/hooks/project-rules.json"])
+def test_verify_requires_v1_4_overlay_files(tmp_path: Path, overlay_file: str) -> None:
+    ans = _answers(tmp_path)
+    _make_complete_project(tmp_path, ans)
+    verify_project(tmp_path, ans, CATALOG)
+    (tmp_path / overlay_file).unlink()
+
+    with pytest.raises(VerificationError, match=overlay_file):
+        verify_project(tmp_path, ans, CATALOG)
+
+
 def test_verify_requires_claude_md_unconditionally(tmp_path: Path) -> None:
     ans = _answers(tmp_path, skills_items=frozenset())
     _make_complete_project(tmp_path, ans)

@@ -15,6 +15,8 @@ _AGENT_GUARD_HOOK_PATHS = (
     (Path("hooks", "claude-settings.json"), Path(".claude", "settings.json")),
     (Path("hooks", "codex-hooks.json"), Path(".codex", "hooks.json")),
     (Path("hooks", "bob-settings.json"), Path(".bob", "settings.json")),
+    # Project Guard Rules (ADR-037): user-owned; Update Mode never overwrites it.
+    (Path("hooks", "project-rules.json"), Path(".agents", "hooks", "project-rules.json")),
 )
 
 _DOCUMENTATION_SCAFFOLD_PATHS = (
