@@ -2,6 +2,17 @@
 
 All notable changes to dev-ready are documented here.
 
+## [1.3.2] — 2026-12-14
+
+### Fixed
+
+- **dev-ready tells you up front when it cannot reach your computer.** In Claude Desktop's regular chat or Cowork, the agent runs in a sandbox that cannot use your terminal. The skill now notices this right after the language question and asks you to open Claude Desktop's **Code** tab (or Claude Code in a terminal or editor) instead of asking you to run checks for it.
+- **No more stray test files.** Checking whether your project folder is writable no longer leaves hidden test files on your Desktop.
+
+### Changed
+
+- **The README says where to use dev-ready in Claude Desktop:** the **Code** tab, which runs on your computer.
+
 ## [1.3.1] — 2026-12-14
 
 ### Fixed
