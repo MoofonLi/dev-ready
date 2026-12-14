@@ -25,7 +25,8 @@ These rules bind every Must-Ask:
 - One question per message.
 - Each question carries your recommended answer, so a plain "yes" moves on.
 - Explain each option by its consequence for the user's app, in everyday words. Example: "Will your site have logins or payments? If so, I recommend adding a security check."
-- Never name a skill id, item id, flag, or file during the interview. They appear only in the step 4 command summary. `references/items.md` maps each answer to its id.
+- Never name a skill id, item id, flag, or file during the interview, nor the company or tool behind an item. They appear only in the step 4 command summary. `references/items.md` maps each answer to its id and gives each item a plain label to use instead.
+- A choice picker or question form follows the same rules. Its question, option labels, and option descriptions use everyday words in the Conversation Language. Put one Must-Ask in each picker, and offer the Scenario Bundle as a single choice between accepting it and adjusting it, never as a list of items to tick. Ask open questions, such as what the user is building or where the project should live, in plain text instead of a picker. Never skip or merge a Must-Ask to fit a picker.
 - Never re-ask anything the user already stated.
 
 ## Must-Asks
@@ -33,14 +34,15 @@ These rules bind every Must-Ask:
 Ask these in order, skipping any the user already answered:
 
 1. **Conversation Language** — asked first, as above.
-2. **What, for whom, and sensitive data** — one question: what are you building, who is it for, and will it handle logins, payments, or personal data? Remember the answer: it shapes the Scenario Bundle.
+2. **What, for whom, and sensitive data** — one question: what are you building, who is it for, and will it handle logins, payments, or personal data? Remember the answer: it shapes the Scenario Bundle. Ask it in every new project: a request such as "create a new project" does not answer it, so skip it only when the user has already described the app in their own words.
 3. **Project Folder** — where the project should live and what its folder is called. Recommended: a new folder on the Desktop named in English letters, digits, and hyphens, because Docker, the tool that runs the app, cannot build it from a folder path with other characters. Follow the Project Folder rules below.
 4. **How much to steer** — compare the three flows as `references/flows.md` describes, in the user's words. Recommended: the Matt Pocock flow when the user is unsure.
-5. **Look and design language** — one question: how should the app look — plain and standard, distinctive and polished, or inspired by a product the user names? Offer a product look only when the user names a product listed in `references/items.md`; never guess a near-miss. Choosing a product's look automatically pairs its design guide with the polished design craft, so the user never has to ask for both. Recommended: distinctive and polished.
+5. **Look and design language** — one question: how should the app look — plain and standard, distinctive and polished, or inspired by a product the user names? Say that the app can follow the look of a well-known product, naming three examples such as Stripe, Notion, and Apple, and list more of the products in `references/items.md` when the user asks. Offer a product look only when the user names a product listed there; never guess a near-miss. Choosing a product's look automatically pairs its design guide with the polished design craft, so the user never has to ask for both. Recommended: distinctive and polished.
 6. **Scenario Bundle** — one consequence-first message tailored to what the user said in question 2: "To get X and Y for your app, I recommend attaching … — does that work, or would you like to add or drop anything?"
    - Recommend by default: automatic health checks for the app's screens and testing in a real browser, plus two on-demand reply helpers that do not conflict — one for brief answers while implementing, one for structured, skimmable answers while learning or thinking a problem through.
    - Add a security check on every code review whenever the app handles logins, payments, or personal data. dev-ready apps include user accounts out of the box, so this applies unless the site is purely public.
-   - Mention in one brief parenthetical that a code map for large codebases is available (it installs one small extra program) and stays off for a new project unless the user asks.
+   - Give every recommended helper one short line saying what it does for the user; never list names alone.
+   - In the same message, list every other helper in `references/items.md` that you did not recommend, one short line each, by its plain label and what it does for the user, so the user can add any of them. This always includes the code map for large codebases (it installs one small extra program), which stays off for a new project unless the user asks.
    - Accept additions and drops in the same reply. Never ask optional helpers one by one; any future optional helper joins this bundle instead of becoming a new question.
 7. **Deployment Route** — where the app will run when it goes live, with each option explained in everyday words: **FastAPI Cloud** (a hosting service from the makers of the app's framework, with the least setup), **Docker Compose on a Linux VM** (a rented server, for example on AWS, GCP, or DigitalOcean), **another platform** (container platforms and Vercel are unsupported), or **undecided**. Recommended: undecided, if the user has no plan yet; it can be set up when the app is ready to go live.
 

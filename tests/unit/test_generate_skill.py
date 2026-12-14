@@ -418,6 +418,48 @@ def test_interview_style_rules_bind_every_must_ask() -> None:
     assert "Never re-ask" in style
 
 
+def test_choice_pickers_follow_the_interview_style() -> None:
+    style = " ".join(_section(_skill_text(), "Interview style", 2).split())
+    assert "nor the company or tool behind an item" in style
+    assert "choice picker" in style
+    assert "everyday words in the Conversation Language" in style
+    assert "one Must-Ask in each picker" in style
+    assert "never as a list of items to tick" in style
+
+
+def test_pickers_never_replace_open_questions() -> None:
+    style = " ".join(_section(_skill_text(), "Interview style", 2).split())
+    assert "in plain text instead of a picker" in style
+    assert "Never skip or merge a Must-Ask to fit a picker" in style
+
+
+def test_product_question_is_asked_for_every_new_project() -> None:
+    scenario = _must_ask("What, for whom, and sensitive data", "Project Folder")
+    assert "Ask it in every new project" in scenario
+    assert "does not answer it" in scenario
+
+
+def test_look_question_names_example_products() -> None:
+    look = _must_ask("Look and design language", "Scenario Bundle")
+    assert "three examples" in look
+    assert "when the user asks" in look
+
+
+def test_scenario_bundle_describes_every_helper() -> None:
+    bundle = _must_ask("Scenario Bundle", "Deployment Route")
+    assert "never list names alone" in bundle
+    assert "list every other helper" in bundle
+    assert "so the user can add any of them" in bundle
+
+
+def test_every_skill_item_carries_a_plain_label() -> None:
+    skill_section = _section(ITEMS_REF_PATH.read_text(encoding="utf-8"), "skill items", 3)
+    entries = re.findall(r"^- `([^`]+)`: (.*)$", skill_section, flags=re.MULTILINE)
+    assert entries
+    for item_id, body in entries:
+        assert re.match(r"\*\*[^*`]+\.\*\* ", body), item_id
+
+
 def test_must_asks_follow_fr_72_order_and_name_no_ids() -> None:
     must_asks = _section(_skill_text(), "Must-Asks", 2)
     labels = re.findall(r"^\d+\. \*\*([^*]+)\*\*", must_asks, flags=re.MULTILINE)
