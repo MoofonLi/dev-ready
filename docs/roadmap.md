@@ -32,10 +32,15 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 - **A seven-question interview with a Scenario Bundle (FR-72)**: sensitive data folds into the product-scenario question, and optional helpers are proposed together in one consequence-first bundle that a single "yes" confirms; future optional items join the bundle instead of adding questions.
 - **Four-agent projects with Agent Guard Hooks (FR-73)**: generated projects add `.bob/skills -> ../.agents/skills` and one stdlib Python guard script wired into Antigravity, Claude, Codex, and IBM Bob that blocks hand-edits to the generated frontend client, gates `docker compose down -v`, and runs fast lint self-checks before the agent finishes; upstream's inert `.pre-commit-config.yaml` is pruned.
 
+## What v1.4 adds
+
+- **Built-in `/verify` and Verification Evidence (ADR-037 / FR-74)**: every project ships a `verify` skill that proves observable work in the running app at `http://localhost:8000` (real-browser screenshots in `.scratch/evidence/`, Mailpit, Alembic head and `alembic check`, backend lint and tests on a separate `app_test` database, frontend types and build) and reports every PASS, FAIL, and SKIP; `webapp-testing` leaves the Scenario Bundle's default recommendation.
+- **Docker-aware, anti-slop Agent Guard Hooks (FR-75, FR-76)**: turn-end `ruff` falls back to the running `backend` container; destructive Git commands are gated in all four agents; newly written `useEffect` in routes/components and checker-silencing comments are blocked without touching upstream lines.
+- **Project Guard Rules and the Guardrail Ratchet (FR-77)**: a user-owned `.agents/hooks/project-rules.json` that Update Mode never overwrites, and an `AGENTS.md` that routes identity facts, workflows, and red lines to the right mechanism.
+
 ## Known candidates (unscheduled)
 
-- **v1.4 (planned next — ADR-037)** — built-in `/verify` skill with `Verification Evidence` aligned to Docker `localhost:8000` and Alembic migration checks, running-container backend lint fallback, four-agent destructive-Git and anti-slop hard blocks (`useEffect` in pages/components, suppression tape), and user-owned `Project Guard Rules` with the `Guardrail Ratchet` three-way routing rule.
-- **v1.5 candidates (framework & flow skill expansion)** — bundle official `fastapi`, `sqlmodel`, `shadcn/ui`, and `TanStack Router` skills, sync `mattpocock/skills` (`wizard`, `implement-spec`, `handoff`), and evaluate `supabase-postgres-best-practices` once v1.4's verification brakes are in place.
+- **v1.5 (planned next — framework & flow skill expansion)** — bundle official `fastapi`, `sqlmodel`, `shadcn/ui`, and `TanStack Router` skills, sync `mattpocock/skills` (`wizard`, `implement-spec`, `handoff`), and evaluate `supabase-postgres-best-practices` once v1.4's verification brakes are in place.
 - **Container platforms (Cloud Run, App Runner, Render, Railway, Fly.io) as supported Deployment Routes** — evaluate dedicated workflows and verification beyond FastAPI Cloud and Linux VMs.
 - **Issue #11 (`pc-init`)** — evaluate project-context initialization patterns against `## Project context`.
 

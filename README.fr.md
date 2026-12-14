@@ -61,9 +61,10 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 - **Une application qui marche** : FastAPI, React, PostgreSQL et Docker Compose, à partir d'un commit figé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template). Elle tourne sur `http://localhost:8000`, et Mailpit intercepte ses e-mails pendant vos tests.
 - **Compatible avec tous les outils de code IA** : Claude, Codex, Antigravity et IBM Bob partagent les mêmes instructions (`AGENTS.md`) et les mêmes compétences (`.agents/skills/`, aussi liées en `.claude/skills` et `.bob/skills`).
-- **Des garde-fous** : `.agents/hooks/guard.py` bloque trois erreurs fréquentes de l'IA : modifier à la main du code généré, vider votre base avec `docker compose down -v` (Claude et Antigravity vous demandent d'abord ; Codex et IBM Bob refusent), et finir sans vérifier les fichiers modifiés.
+- **Des garde-fous** : `.agents/hooks/guard.py` bloque les erreurs fréquentes de l'IA : modifier à la main du code généré ; vider votre base avec `docker compose down -v` ou jeter du travail avec des commandes Git comme `git push --force` et `git reset --hard` (Claude et Antigravity vous demandent d'abord ; Codex et IBM Bob refusent) ; les rustines qui cachent un problème au lieu de le régler, comme `@ts-ignore` ou un nouveau `useEffect` dans une page ; et finir sans vérifier les fichiers modifiés, même si tout tourne dans Docker. Ajoutez vos propres règles dans `.agents/hooks/project-rules.json` dès que l'IA répète une erreur.
+- **Des preuves avant « terminé »** : avant d'annoncer qu'un changement est fini, l'IA lance `/verify` : elle teste l'application en marche, enregistre des captures des écrans modifiés, lance les tests et vous dit exactement ce qui a réussi, ce qui a échoué et ce qu'elle a dû sauter. Tapez `/verify` vous-même quand vous voulez.
 - **Une façon de travailler avec l'IA** : l'un des trois flux d'ingénierie (ci-dessous), des documents de départ sur ce que vous construisez (`docs/requirements.md`) et comment (`docs/architecture.md`), et un tableau dans le `README.md` du projet qui dit quelle compétence utiliser quand.
-- **Des extras au choix** : contrôles de sécurité, vérification automatique des écrans, tests dans un vrai navigateur, réponses plus courtes ou plus faciles à survoler, carte du code, et un look soigné ou inspiré d'un produit connu (compétences de design incluses). L'entretien propose ceux qui vous conviennent.
+- **Des extras au choix** : contrôles de sécurité, vérification automatique des écrans, réponses plus courtes ou plus faciles à survoler, carte du code, et un look soigné ou inspiré d'un produit connu (compétences de design incluses). L'entretien propose ceux qui vous conviennent.
 - **Mise en ligne en une commande** : tapez `/deploy`, et l'IA configure GitHub pour votre serveur, lance les vérifications, confirme que le site répond et date chaque version.
 
 ## Flux d'ingénierie
@@ -84,7 +85,7 @@ npx skills update dev-ready
 
 Installé en plugin ? Mettez plutôt le plugin à jour dans votre outil d'IA, par exemple avec `/plugin marketplace update dev-ready` dans Claude Code.
 
-Ensuite, dans votre projet, demandez à l'IA de mettre à jour les compétences du projet avec dev-ready. Celles que vous n'avez jamais touchées sont remplacées ; pour celles que vous avez modifiées, elle vous montre d'abord les différences. Elle ne touche jamais au code de votre application, à `.env` ni à `## Project context`.
+Ensuite, dans votre projet, demandez à l'IA de mettre à jour les compétences du projet avec dev-ready. Celles que vous n'avez jamais touchées sont remplacées ; pour celles que vous avez modifiées, elle vous montre d'abord les différences. Elle ne touche jamais au code de votre application, à `.env`, à `## Project context` ni à vos règles dans `.agents/hooks/project-rules.json`.
 
 ## Prérequis
 

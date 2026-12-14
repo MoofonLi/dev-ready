@@ -2,6 +2,23 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+### Added
+
+- **Proof before "done": the built-in `/verify` skill.** Every new project ships `.agents/skills/verify/`. Before the AI says user-visible, API, database, or bug-fix work is finished, it checks the running app at `http://localhost:8000`, looks at the changed screens in a real browser and saves screenshots to `.scratch/evidence/` (kept out of git), and runs `scripts/verify_app.py`, which reports each check as PASS, FAIL, or SKIP: the guard checks, the live app and Mailpit, the database migrations (one Alembic head and a clean `alembic check`), backend lint and tests, frontend type checks and build, and the screenshots themselves. Backend tests run in a separate `app_test` database, because the template's test suite deletes every user and item in the database it uses. You can type `/verify` yourself any time.
+- **Your own guard rules.** `.agents/hooks/project-rules.json` lets you add red lines of your own (which files, what is forbidden, and what to say). The AI checks them on every edit, at the end of every turn, and in `/verify`, and dev-ready updates never overwrite the file. When you correct the same mistake twice, ask the AI to turn it into a rule or a test (the Guardrail Ratchet).
+- **The guard asks before destructive Git commands.** `git push --force`, `git reset --hard`, `git clean -f`, and discarding every change with `git checkout -- .` or `git restore .` now need your explicit OK in Claude, Codex, Antigravity, and IBM Bob. Ordinary commands such as `git push`, `git checkout -b`, and `git restore --staged .` pass as before.
+- **The guard blocks quick fixes that hide problems.** New `useEffect` calls in React pages and components, and comments that silence the type or lint checkers (`@ts-ignore`, `@ts-nocheck`, `biome-ignore`, bare `# type: ignore` or `# ruff: noqa`, `# mypy: ignore-errors`), are blocked when the AI writes them. Only new lines are judged, so the template's own code is never flagged.
+
+### Changed
+
+- **Turn-end lint checks now work when you run everything in Docker.** If `ruff` is not installed on your computer, the guard checks the changed backend files inside the already-running `backend` container. It never starts a container or installs anything.
+- **Real-browser testing is built in, not an extra.** The interview no longer recommends `webapp-testing`, whose scripts expected a separate dev server on port `5173`. It stays available with `--with webapp-testing`, so existing projects keep updating cleanly.
+- **`AGENTS.md` stays short.** Instead of collecting more and more prose rules, it now tells the AI to turn repeated corrections into tests or guard rules, keep project facts in `## Project context`, and package repeatable workflows as skills.
+- **Updating a project brings in `/verify` and the new guard script,** and never touches `.agents/hooks/project-rules.json`.
+- **The `react-doctor` skill runs `bun run doctor`** to match the project's Bun toolchain.
+
 ## [1.3.2] — 2026-12-14
 
 ### Fixed
