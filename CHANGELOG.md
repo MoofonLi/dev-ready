@@ -2,6 +2,18 @@
 
 All notable changes to dev-ready are documented here.
 
+## [1.3.1] — 2026-12-14
+
+### Fixed
+
+- **The interview stays in plain language, even in choice pickers.** When your agent shows a pick-from-a-list question, its options now use everyday words in your language instead of skill ids or vendor names, each picker holds one question, and open questions such as "what are you building?" are asked in plain text instead of being skipped to fit a picker.
+- **"What are you building?" is always asked.** Saying "create a new project" no longer counts as answering it.
+- **Every optional helper is explained.** The helper recommendation now gives each recommended helper one line on what it does for you, and lists every other available helper the same way so you can add any of them. The look question names example products (such as Stripe, Notion, and Apple) and lists more on request.
+
+### Changed
+
+- **Clearer plugin install steps.** The README spells out where to click in Claude Desktop (Customize → Plugins → Add → Add marketplace → Add from a repository) and adds the terminal form `claude plugin marketplace add MoofonLi/dev-ready` for places where `/plugin` is unavailable, such as the VS Code extension.
+
 ## [1.3.0] — 2026-12-05
 
 ### Added
