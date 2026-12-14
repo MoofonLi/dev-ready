@@ -2,15 +2,15 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md) | **繁體中文**
 
-本流程由 Addy Osmani 撰寫。代理根據一份書面規格書推動每一步；只有 `/deploy` 永遠等你親自啟動。它適合要正式上線、給真實使用者使用的應用，因為安全、速度與監控檢查都內建在步驟裡。它的工作在一份上線檢查清單處結束。開始時，描述你想做什麼，代理會先寫一份簡短的規格書並請你確認。主要步驟是 `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`。
+本流程由 Addy Osmani 打造。AI 依照一份簡短的書面規格帶領每一步；只有 `/deploy` 一定會等你。適合會有真實使用者使用的應用程式：安全、速度和監控的檢查都包含在步驟裡。上線檢查清單完成時，它的工作就結束了。開始時，說出你想做什麼，AI 會先寫一份簡短規格請你確認。一般順序是 `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality → /shipping-and-launch`。
 
 | 情境 | 建議技能 | 原因 |
 |---|---|---|
-| 微小修改／單一行為（需求完全明確） | `/test-driven-development → /code-review-and-quality` | 當預期行為已經明確時無須先寫規格與拆解任務；直接以失敗測試驅動修改，並在提交前完成品質審查。 |
-| 單一工作階段即可完成的功能 | `/spec-driven-development → /incremental-implementation → /test-driven-development → /code-review-and-quality` | 修改程式碼前先寫下精簡規格，透過 TDD 以小而可運作的切片逐步實作，並在同一工作階段完成多面向品質審查。 |
-| 橫跨多個工作階段的功能 | `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality` | 將規格書連同 `tasks/plan.md` 與 `tasks/todo.md` 保存下來，讓每次工作階段都能乾淨交付並驗證一個切片。 |
-| 龐大或高度模糊的目標 | `/interview-me → /spec-driven-development → /planning-and-task-breakdown` | 先透過 `/interview-me` 一次一題挖掘隱含假設，再用 `/idea-refine` 發散並收斂想法（涉及架構取捨時搭配 `/documentation-and-adrs` 記錄），再鎖定規格書與任務拆解。 |
-| 錯誤或效能退化 | `/debugging-and-error-recovery → /test-driven-development → /code-review-and-quality` | 先找出根本原因（若為延遲或查詢退化可搭配 `/performance-optimization`），用回歸測試鎖住修補結果並進行審查。 |
-| 第一次部署 | `/shipping-and-launch → /deploy`（由使用者輸入 `/deploy`） | 先執行上線準備檢查（視需求搭配 `/security-and-hardening` 或 `/observability-and-instrumentation`），接著由你親自輸入 `/deploy` 設定 GitHub Secrets 與 Variables、確認線上健康檢查，並依日期建立標籤。 |
-| 之後每次部署 | `/shipping-and-launch → /deploy`（由使用者輸入 `/deploy`） | 代理絕不會自行啟動部署；待 `/shipping-and-launch` 完成後，請輸入 `/deploy` 執行部署前檢查、發布版本、輪詢健康檢查端點並標記 `vYYYY.MM.DD`。 |
-| 不確定該選哪條路徑 | 直接詢問代理 | 描述你想做的事並詢問代理適合哪條技能路徑；它會讀取你專案 `README.md` 中的這張表格。 |
+| 小而明確的修改 | `/test-driven-development → /code-review-and-quality` | 你已經知道要改什麼，就不用寫規格。AI 先寫一個會失敗的測試，再讓它通過，存檔前先檢查修改。 |
+| 一次對話就能完成的功能 | `/spec-driven-development → /incremental-implementation → /test-driven-development → /code-review-and-quality` | AI 動手寫程式前先寫一份簡短規格，把功能拆成一小塊一小塊、每塊都能單獨運作，並在同一次對話裡檢查品質。 |
+| 需要好幾次對話的功能 | `/spec-driven-development → /planning-and-task-breakdown → /incremental-implementation → /test-driven-development → /code-review-and-quality` | AI 把規格連同計畫（`tasks/plan.md`）和待辦清單（`tasks/todo.md`）一起存下來，每次對話完成並檢查其中一塊。 |
+| 很大或還不清楚的目標 | `/interview-me → /spec-driven-development → /planning-and-task-breakdown` | AI 一次問你一個問題，找出你還沒說出口的想法，用 `/idea-refine` 把想法磨清楚，並用 `/documentation-and-adrs` 記下重大的設計決定，之後才寫規格和任務。 |
+| 有東西壞了或變慢 | `/debugging-and-error-recovery → /test-driven-development → /code-review-and-quality` | AI 先找出真正的原因（變慢時會加上 `/performance-optimization`），加上測試讓這個 bug 不會再出現，並檢查修正結果。 |
+| 第一次上線 | `/shipping-and-launch → /deploy` （由你輸入 `/deploy`） | AI 先跑上線前檢查，需要時加上 `/security-and-hardening` 或 `/observability-and-instrumentation`。然後由你自己輸入 `/deploy`：它會填好你的 GitHub 設定，確認線上網站有回應，並用日期標記這個版本。 |
+| 之後每次上線 | `/shipping-and-launch → /deploy` （由你輸入 `/deploy`） | AI 絕不會自己上線。`/shipping-and-launch` 完成後，輸入 `/deploy`：它會跑檢查、發布、確認線上網站有回應，並標記為 `vYYYY.MM.DD`。 |
+| 不知道從哪裡開始 | 直接問 AI | 說出你想做的事，問它適合走哪條路；它會讀取你專案 `README.md` 裡的這張表。 |

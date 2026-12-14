@@ -43,60 +43,65 @@ agy plugin install https://github.com/MoofonLi/dev-ready
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-2. 打開你的代理，直接用你習慣的語言說出需求。在 Claude Desktop 中請使用 **Code** 分頁：一般對話和 Cowork 在連不到你電腦的沙盒裡執行。
+2. 打開你的 AI 工具，直接用你習慣的語言說出需求。在 Claude Desktop 中請使用 **Code** 分頁：一般對話和 Cowork 在連不到你電腦的沙盒裡執行。
 
 > 「用 dev-ready 幫小型工作室建立一個客戶請款入口網站。」
 
-3. 執行代理提供的兩行啟動指令（`prestart.sh` 與 `docker compose watch`），接著打開 `http://localhost:8000`。
+3. 執行 AI 給你的兩行啟動指令（`prestart.sh` 與 `docker compose watch`），然後在瀏覽器打開 `http://localhost:8000`。
 
 ## 這項技能會為你做什麼
 
-- 先詢問要用哪種語言，之後每則訊息都堅持使用它，並在進行任何變更前檢查 `uv`、Docker 與 `git`。
-- 用白話進行七個問題的簡短訪談，一次只問一個並附上建議答案——你要做什麼、是否涉及登入、付款或個人資料、專案資料夾放在哪裡、你想掌控多少、外觀風格、一組依你的應用程式量身搭配、只要一句「好」就能確認的可選輔助工具，以及預計部署的位置——再列出固定版本的 `uvx dev-ready` 指令請你確認。
-- 從通過 CI 驗證的固定提交版本建立專案，並將你的選擇寫入 `AGENTS.md` 的 `## Project context`，絕不存入任何密碼或金鑰。
-- 協助設定初始管理員帳號、執行所選開發流程的初始設定、在選用 FastAPI Cloud 時主動詢問是否對齊部署分支，並詢問是否建立第一個 Git commit。
-- 交付兩行啟動指令、說明如何開始使用所選開發流程並附上你所用語言的流程指南連結、提醒你在新專案資料夾開啟新的代理工作階段，並告知準備上線時可輸入 `/deploy`。
+- 先問你想用哪種語言交談，之後一直用它。動手修改任何東西之前，先確認你的電腦上有它需要的工具（`uv`、Docker 和 `git`）。
+- 一次問一個、共七個簡短問題，每題都附上建議答案：你要做什麼（以及會不會處理登入、付款或個人資料）、專案資料夾放哪裡、你想主導到什麼程度、應用程式要長什麼樣、要加哪些額外幫手，以及之後要在哪裡上線。接著給你看它要執行的那一行指令，等你同意。
+- 從一個測試過、固定版本的範本建立專案，並把你的選擇寫進 `AGENTS.md`，讓之後每次 AI 對話都知道。它絕不會在那裡存密碼或金鑰。
+- 協助你建立第一個管理員帳號，完成你所選工作方式的設定，並詢問是否要用 Git 存下第一個版本。
+- 最後給你啟動應用程式的兩行指令，說明怎麼開始和 AI 一起工作，附上你所用語言的工作方式指南連結，並告訴你準備上線時輸入 `/deploy`。
 
 ## 你會得到什麼
 
-- **全端基底**：每個產生的專案都基於 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定提交版本，整合 FastAPI、React、PostgreSQL 與 Docker Compose，React 由後端於 `:8000` 提供服務，本機信件由 Mailpit 接收。
-- **代理設定**：包含 `AGENTS.md`、`CLAUDE.md`（`@AGENTS.md`）、位於 `.agents/skills/` 的標準技能目錄，以及納入版控、指向它的 `.claude/skills` 與 `.bob/skills` 符號連結，讓 Claude、Codex、Antigravity 與 IBM Bob 讀取同一份檔案。
-- **Agent Guard Hooks**：一支只用標準函式庫的腳本 `.agents/hooks/guard.py` 接上全部四種代理，阻止手動修改自動產生的前端 API 用戶端，在 `docker compose down -v` 清空資料庫前要求你明確同意（Claude 與 Antigravity 會詢問，Codex 與 IBM Bob 會直接擋下），並在代理結束回合前對這個回合改動過的檔案執行快速 lint 檢查。
-- **開發流程**：一套結構化開發流程（`mattpocock`、`superpowers` 或 `addyosmani`）、`docs/architecture.md` 與 `docs/requirements.md` 文件骨架，以及寫入專案 `README.md` 的情境對應技能指南。
-- **可選 `--with` 強化項目**：依需求加裝 `security-audit`、`react-doctor`、`webapp-testing`、`caveman`（簡短回覆）、`i-have-adhd`（結構清楚、容易瀏覽的回覆）、`graphify`（本機程式碼地圖）、`frontend-design` 與 `design-*` 設計參考。每個 `design-*` 設計參考都會自動帶上 `frontend-design`，讓品牌風格與落實它的設計功力一起到位。
-- **內建 `deploy` 技能**：僅由使用者手動啟動的 `/deploy` 技能，負責設定 GitHub Secrets 與 Variables、執行部署前檢查、確認正式環境健康檢查，並依日期為每次上線加上標籤。
+- **一個能運作的應用程式**：每個產生的專案都使用 FastAPI、React、PostgreSQL 與 Docker Compose，來自 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的一個固定版本：Python 後端、React 網站和資料庫，全部用 Docker 啟動。打開 `http://localhost:8000` 就能看到，測試時應用程式寄出的信件會由 Mailpit 接收。
+- **各種 AI 寫程式工具都能用**：Claude、Codex、Antigravity 與 IBM Bob 讀的是同一份說明（`AGENTS.md`）和同一套技能（`.agents/skills/`，也連結為 `.claude/skills` 與 `.bob/skills`）。
+- **給 AI 的安全護欄**：一個小程式 `.agents/hooks/guard.py` 會擋下 AI 常犯的三種錯：手動修改應該自動產生的程式碼、沒經過你同意就用 `docker compose down -v` 清空資料庫（Claude 與 Antigravity 會先問你；Codex 與 IBM Bob 直接拒絕），以及沒檢查剛改過的檔案就結束這一輪。
+- **一套和 AI 合作的方式**：三種開發流程之一（見下方），記錄你要做什麼（`docs/requirements.md`）和怎麼做（`docs/architecture.md`）的起始文件，以及專案 `README.md` 裡一張告訴你什麼情況該用哪個技能的表。
+- **可選的幫手**：資安檢查、自動檢查畫面、在真的瀏覽器裡測試、簡短或好掃讀的回答模式、程式碼地圖，以及精緻的外觀或模仿知名產品的外觀。訪談會推薦適合你應用程式的項目，選了某個產品的外觀，就會一併帶上設計技巧。
+- **一行指令上線**：輸入 `/deploy`，AI 會依你選的伺服器設定好 GitHub，上線前檢查所有東西，確認線上網站有回應，並用日期標記每個版本。
 
 ## 開發流程
 
-- **`mattpocock`**（預設）—— 由你在同一個工作階段逐步手動啟動技能，從釐清想法、撰寫規格到 TDD 實作與程式碼審查（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-TW.md)）。
-- **`superpowers`** —— 由代理驅動的流程，模型會從腦力激盪與規劃推進到平行子代理實作與完成前驗證（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)）。
-- **`addyosmani`** —— 由代理驅動的流程，涵蓋前期規格撰寫、漸進式實作、安全與效能強化以及上線準備（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md)）。
+開發流程就是你和 AI 怎麼分工。你在訪談中選一種，每種都有一份簡短指南。
+
+- **`mattpocock`**（預設）— 每一步都由你啟動。AI 會一直問你問題，直到想法清楚，再做出來並檢查。適合想自己掌控、或想法還很模糊的時候（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-TW.md)）。
+- **`superpowers`** — 你們一起定好計畫，之後 AI 自己執行，並把工作分給全新的助手工作階段。適合有很多部分的大型工作（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)）。
+- **`addyosmani`** — AI 先寫一份簡短規格請你確認，再一小步一小步做出來，安全、速度和上線檢查都包含在內。適合會有真實使用者使用的應用程式（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md)）。
 
 ## 保持技能更新
 
-產生的每個檔案從第一天起就完全屬於你。當 dev-ready 發布新版本時，請先更新 `dev-ready` 技能本身，因為它固定了所執行的 dev-ready 版本：
+專案裡的每個檔案從第一天起就由你隨意修改。dev-ready 出新版本時，先更新 `dev-ready` 技能本身，因為執行哪個 dev-ready 版本是由它決定的：
 
 ```bash
 npx skills update dev-ready
 ```
 
-如果你是以外掛形式安裝的，請改用代理的外掛管理器更新 `dev-ready` 外掛——例如在 Claude Code 中執行 `/plugin marketplace update dev-ready`。
+如果你是用外掛安裝的，改在你的 AI 工具裡更新外掛，例如在 Claude Code 中執行 `/plugin marketplace update dev-ready`。
 
-接著請你的程式開發代理在專案中執行 `dev-ready` 技能的更新模式：它會更新 `.agents/skills/` 中未修改過的技能，在更動任何你編輯過的技能前先顯示差異比對，且絕不觸碰應用程式碼、`.env` 或 `## Project context`。
+然後在你的專案裡，請 AI 用 dev-ready 更新專案的技能。它會更新你沒改過的技能，改動你編輯過的技能前會先給你看差異，而且絕不會碰你應用程式的程式碼、`.env` 或 `## Project context`。
 
 ## 環境需求
 
-需要 [uv](https://docs.astral.sh/uv/)（需要時它會自動幫你準備 Python 3.12 以上的版本），以及產生專案時連往 `github.com` 的網路連線。啟動服務需要 Docker；建立提交、更新技能與執行 `/deploy` 需要 `git`（`/deploy` 另需安裝 `gh`）。支援 macOS、Linux，以及透過 WSL 使用的 Windows。
+- 用 [uv](https://docs.astral.sh/uv/) 建立專案。需要時它會自動幫你準備 Python 3.12 以上的版本。建立專案時還需要能連到 `github.com` 的網路。
+- 用 Docker 執行應用程式。
+- 用 `git` 儲存版本、更新技能以及使用 `/deploy`；`/deploy` 另外需要 GitHub 的 `gh` 工具。
+- 支援 macOS、Linux 和 Windows（在 WSL 裡）。
 
 ## 進階：直接使用命令列
 
-若你已經確定所需選項，也可以直接執行非互動式 CLI：
+如果你已經很清楚要什麼，可以跳過訪談，自己執行 dev-ready：
 
 ```bash
 uvx dev-ready init my-app
 ```
 
-關於 `--dir`、`--flow`、`--with` 與結束代碼的詳細說明，請見 [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md)。
+所有選項（`--dir`、`--flow`、`--with`）和每個結束代碼的意思，請見 [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md)。
 
 ## 參與貢獻與授權
 

@@ -43,60 +43,65 @@ agy plugin install https://github.com/MoofonLi/dev-ready
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-2. Ouvrez votre agent et décrivez votre projet dans votre propre langue. Dans Claude Desktop, utilisez l'onglet **Code** : les conversations ordinaires et Cowork s'exécutent dans un bac à sable qui n'a pas accès à votre ordinateur.
+2. Ouvrez votre outil d'IA et décrivez votre projet dans votre propre langue. Dans Claude Desktop, utilisez l'onglet **Code** : les conversations ordinaires et Cowork s'exécutent dans un bac à sable qui n'a pas accès à votre ordinateur.
 
 > « Utilise dev-ready pour créer un portail de facturation client destiné aux petits studios. »
 
-3. Lancez les deux commandes de démarrage fournies par l'agent (`prestart.sh` et `docker compose watch`), puis ouvrez `http://localhost:8000`.
+3. Lancez les deux commandes que l'IA vous donne pour démarrer l'application (`prestart.sh` et `docker compose watch`), puis ouvrez `http://localhost:8000` dans votre navigateur.
 
 ## Ce que la compétence fait pour vous
 
-- Demande d'abord dans quelle langue échanger, s'y tient pour chaque message et vérifie `uv`, Docker et `git` avant toute modification.
-- Mène un court entretien de sept questions en langage simple, une à la fois avec une réponse recommandée — ce que vous construisez et s'il gère des connexions, des paiements ou des données personnelles, l'emplacement du dossier du projet, degré de contrôle souhaité, apparence, un ensemble d'aides optionnelles adapté à votre application qu'un seul « oui » confirme, et cible de déploiement — puis affiche une commande `uvx dev-ready` épinglée pour validation.
-- Génère le projet à partir d'un commit épinglé et vérifié par la CI, puis consigne vos choix dans `AGENTS.md` sous `## Project context`, sans jamais enregistrer de secrets.
-- Propose de configurer le premier super-utilisateur, exécute la configuration du flux choisi, propose d'aligner la branche de déploiement FastAPI Cloud si pertinent et propose un premier commit Git.
-- Transmet les deux commandes de démarrage, explique comment démarrer avec le flux choisi et renvoie vers son guide dans votre langue, rappelle d'ouvrir une nouvelle session d'agent dans le dossier généré et mentionne `/deploy` pour le passage en production.
+- Vous demande dans quelle langue discuter, puis s'y tient. Avant de modifier quoi que ce soit, elle vérifie que les outils nécessaires (`uv`, Docker et `git`) sont présents sur votre ordinateur.
+- Pose sept courtes questions, une à la fois, chacune avec une réponse suggérée : ce que vous construisez (et si cela gère des connexions, des paiements ou des données personnelles), où placer le dossier du projet, à quel point vous voulez guider l'IA, l'apparence de l'application, les assistants supplémentaires à ajouter et l'endroit où l'application sera mise en ligne. Elle vous montre ensuite l'unique commande qu'elle va lancer et attend votre accord.
+- Crée le projet à partir d'une version testée et figée du modèle, et note vos choix dans `AGENTS.md` pour que chaque session d'IA suivante les connaisse. Elle n'y enregistre jamais de mot de passe ni de clé.
+- Vous aide à créer le premier compte administrateur, termine la configuration de votre façon de travailler et propose d'enregistrer une première version avec Git.
+- Termine par les deux commandes qui démarrent votre application, explique comment commencer à travailler avec l'IA, donne le lien vers le guide de votre façon de travailler dans votre langue et vous indique de taper `/deploy` quand vous serez prêt à mettre en ligne.
 
 ## Ce que vous obtenez
 
-- **Socle full-stack** : Chaque projet généré assemble FastAPI, React, PostgreSQL et Docker Compose sur un commit épinglé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template), avec React servi sur `:8000` et Mailpit pour les e-mails locaux.
-- **Configuration agent** : `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), les compétences canoniques dans `.agents/skills/` et des liens symboliques versionnés `.claude/skills` et `.bob/skills` qui y pointent, pour que Claude, Codex, Antigravity et IBM Bob lisent exactement les mêmes fichiers.
-- **Agent Guard Hooks** : Un seul script en bibliothèque standard, `.agents/hooks/guard.py`, branché sur les quatre agents, bloque les modifications manuelles du client d'API frontend généré, empêche `docker compose down -v` d'effacer votre base de données sans votre accord explicite (Claude et Antigravity demandent, Codex et IBM Bob bloquent) et lance des vérifications lint rapides sur les fichiers modifiés pendant le tour avant que l'agent ne le termine.
-- **Flux d'ingénierie** : Un flux de développement structuré (`mattpocock`, `superpowers` ou `addyosmani`), des squelettes `docs/architecture.md` et `docs/requirements.md`, ainsi qu'un guide associant chaque situation aux compétences dans le `README.md` du projet.
-- **Extensions `--with` optionnelles** : `security-audit`, `react-doctor`, `webapp-testing`, `caveman` (réponses brèves), `i-have-adhd` (réponses structurées et faciles à parcourir), `graphify` (une carte locale du code), `frontend-design` et les références design `design-*` lorsque vous les demandez. Chaque référence `design-*` ajoute automatiquement `frontend-design`, pour que le style d'une marque s'accompagne du savoir-faire nécessaire pour l'appliquer.
-- **Compétence `deploy` intégrée** : Une compétence `/deploy` invoquée uniquement par l'utilisateur qui configure les Secrets et Variables GitHub, exécute les vérifications préalables, contrôle la santé en production et étiquette chaque déploiement par date.
+- **Une application qui fonctionne** : chaque projet généré utilise FastAPI, React, PostgreSQL et Docker Compose, à partir d'un commit figé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) : un backend Python, un site React et une base de données, le tout démarré avec Docker. Il s'ouvre sur `http://localhost:8000`, et Mailpit récupère les e-mails de l'application pendant vos tests.
+- **Prête pour tous les outils de code IA** : Claude, Codex, Antigravity et IBM Bob lisent les mêmes instructions (`AGENTS.md`) et les mêmes compétences (`.agents/skills/`, aussi liées en `.claude/skills` et `.bob/skills`).
+- **Des garde-fous pour l'IA** : un petit script, `.agents/hooks/guard.py`, empêche trois erreurs courantes de l'IA : modifier à la main du code qui doit être généré, effacer votre base de données avec `docker compose down -v` sans votre accord (Claude et Antigravity vous demandent ; Codex et IBM Bob refusent), et terminer un tour sans vérifier les fichiers qu'elle vient de modifier.
+- **Une façon de travailler avec l'IA** : l'un des trois flux d'ingénierie (ci-dessous), des documents de départ pour ce que vous construisez (`docs/requirements.md`) et la façon dont c'est construit (`docs/architecture.md`), et un tableau dans le `README.md` du projet qui indique quelle compétence utiliser selon la situation.
+- **Des assistants optionnels** : vérifications de sécurité, vérification automatique des écrans, tests dans un vrai navigateur, modes de réponse brefs ou faciles à parcourir, carte du code, et une apparence soignée ou inspirée d'un produit connu. L'entretien propose ceux qui conviennent à votre application, et choisir l'apparence d'un produit apporte avec elle le savoir-faire de design.
+- **La mise en ligne en une commande** : tapez `/deploy`, et l'IA configure vos réglages GitHub pour le serveur choisi, vérifie tout avant la mise en ligne, confirme que le site en ligne répond et marque chaque version avec la date.
 
 ## Flux d'ingénierie
 
-- **`mattpocock`** (par défaut) — Des compétences étape par étape que vous lancez vous-même dans une même session, de la mise à l'épreuve d'une idée et la rédaction d'une spécification jusqu'à l'implémentation TDD et la revue de code ([Guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md)).
-- **`superpowers`** — Un flux piloté par l'agent où le modèle enchaîne réflexion, planification, exécution parallèle par sous-agents et vérification finale ([Guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md)).
-- **`addyosmani`** — Un flux piloté par l'agent couvrant spécification initiale, implémentation incrémentale, durcissement sécurité et performance, et préparation au lancement ([Guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md)).
+Un flux d'ingénierie, c'est la façon dont vous et l'IA vous répartissez le travail. Vous en choisissez un pendant l'entretien, et chacun a un court guide.
+
+- **`mattpocock`** (par défaut) — Vous lancez chaque étape vous-même. L'IA vous pose des questions jusqu'à ce que l'idée soit claire, puis la construit et la vérifie. Idéal si vous voulez garder la main ou si l'idée est encore floue ([Guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md)).
+- **`superpowers`** — Vous validez un plan ensemble, puis l'IA le réalise seule en confiant des morceaux à de nouvelles sessions d'assistance. Idéal pour un travail plus gros, en plusieurs parties ([Guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md)).
+- **`addyosmani`** — L'IA écrit une courte spécification que vous validez, puis construit par petites étapes avec des vérifications de sécurité, de rapidité et de lancement intégrées. Idéal pour une application sur laquelle de vrais utilisateurs vont compter ([Guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md)).
 
 ## Garder les compétences à jour
 
-Chaque fichier généré vous appartient dès le premier jour. Lorsqu'une nouvelle version de dev-ready sort, mettez d'abord à jour la compétence `dev-ready` elle-même, car elle fixe la version de dev-ready qu'elle exécute :
+Chaque fichier de votre projet vous appartient dès le premier jour. Quand une nouvelle version de dev-ready sort, mettez d'abord à jour la compétence `dev-ready` elle-même, car c'est elle qui décide quelle version de dev-ready est lancée :
 
 ```bash
 npx skills update dev-ready
 ```
 
-Si vous l'avez installée comme plugin, mettez plutôt à jour le plugin `dev-ready` via le gestionnaire de plugins de votre agent — par exemple `/plugin marketplace update dev-ready` dans Claude Code.
+Si vous l'avez installée comme plugin, mettez plutôt le plugin à jour dans votre outil d'IA, par exemple avec `/plugin marketplace update dev-ready` dans Claude Code.
 
-Demandez ensuite à votre agent de code d'exécuter le mode mise à jour de la compétence `dev-ready` dans votre projet : il actualise les compétences non modifiées dans `.agents/skills/`, présente un diff avant de toucher celles que vous avez éditées et ne modifie jamais votre code applicatif, `.env` ni `## Project context`.
+Ensuite, dans votre projet, demandez à l'IA de mettre à jour les compétences du projet avec dev-ready. Elle rafraîchit les compétences que vous n'avez jamais modifiées, vous montre les différences avant de toucher une compétence que vous avez modifiée, et ne touche jamais au code de votre application, à `.env` ni à `## Project context`.
 
 ## Prérequis
 
-[uv](https://docs.astral.sh/uv/) (qui installe Python 3.12+ pour vous si besoin) et un accès réseau vers `github.com` pendant la génération. Docker est requis pour lancer la pile, et `git` est nécessaire pour les commits, les mises à jour de compétences et `/deploy` (`gh` est également requis pour `/deploy`). Pris en charge sur macOS, Linux et Windows via WSL.
+- [uv](https://docs.astral.sh/uv/) pour créer le projet. Il installe Python 3.12+ pour vous si besoin. Il faut aussi une connexion internet vers `github.com` pendant la création du projet.
+- Docker pour lancer l'application.
+- `git` pour enregistrer des versions, mettre à jour les compétences et utiliser `/deploy` ; `/deploy` a aussi besoin de l'outil `gh` de GitHub.
+- Fonctionne sur macOS, Linux et Windows (dans WSL).
 
 ## Avancé : utiliser le CLI directement
 
-Si vous connaissez déjà les options souhaitées, exécutez directement le CLI non interactif :
+Si vous savez déjà exactement ce que vous voulez, vous pouvez sauter l'entretien et lancer dev-ready vous-même :
 
 ```bash
 uvx dev-ready init my-app
 ```
 
-Consultez [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md) pour `--dir`, `--flow`, `--with` et les codes de sortie.
+Consultez [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md) pour toutes les options (`--dir`, `--flow`, `--with`) et la signification de chaque code de sortie.
 
 ## Contribuer et licence
 

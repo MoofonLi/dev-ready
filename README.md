@@ -43,60 +43,65 @@ agy plugin install https://github.com/MoofonLi/dev-ready
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-2. Open your agent and say what you want in your own language. In Claude Desktop, use the **Code** tab: regular chats and Cowork run in a sandbox that cannot reach your computer.
+2. Open your AI tool and say what you want in your own language. In Claude Desktop, use the **Code** tab: regular chats and Cowork run in a sandbox that cannot reach your computer.
 
 > "Use dev-ready to build a client billing portal for small studios."
 
-3. Run the two startup commands the agent gives you (`prestart.sh` and `docker compose watch`) and open `http://localhost:8000`.
+3. Run the two commands the AI gives you to start the app (`prestart.sh` and `docker compose watch`), then open `http://localhost:8000` in your browser.
 
 ## What the skill does for you
 
-- Asks which language to use before anything else, keeps every message in it, and checks `uv`, Docker, and `git` before making changes.
-- Asks a short, plain interview of seven questions, one at a time with a recommended answer — what you are building and whether it handles logins, payments, or personal data, where the project folder goes, how much you want to steer, the look, one bundle of optional helpers tailored to your app that a single "yes" confirms, and where you plan to deploy — then shows one pinned `uvx dev-ready` command for your approval.
-- Scaffolds the project from a pinned, CI-verified commit and records your decisions in `AGENTS.md` under `## Project context` without ever storing secrets.
-- Offers first-superuser configuration, runs your flow's setup, offers to align FastAPI Cloud's deployment branch when relevant, and offers an initial Git commit.
-- Hands off the two startup commands, explains how to start with your chosen flow and links its guide in your language, reminds you to open a fresh agent session in the new folder, and points you to `/deploy` when you are ready to go live.
+- Asks which language you want to talk in, and sticks to it. Before it changes anything, it checks that the tools it needs (`uv`, Docker, and `git`) are on your computer.
+- Asks seven short questions, one at a time, each with a suggested answer: what you are building (and whether it handles logins, payments, or personal data), where the project folder goes, how much you want to steer the AI, how the app should look, which extra helpers to add, and where the app will go live. Then it shows you the one command it will run and waits for your OK.
+- Creates the project from a tested, fixed version of the template, and writes your choices into `AGENTS.md` so every later AI session knows them. It never saves passwords or keys there.
+- Helps you set up the first admin account, finishes the setup for your chosen way of working, and offers to save a first version with Git.
+- Ends with the two commands that start your app, explains how to begin working with the AI, links the guide for your way of working in your language, and tells you to type `/deploy` when you are ready to go live.
 
 ## What you get
 
-- **Full-stack base**: Every generated project is FastAPI, React, PostgreSQL, and Docker Compose at a pinned commit of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template), with React served on `:8000` and Mailpit for local email.
-- **Agent setup**: `AGENTS.md`, `CLAUDE.md` (`@AGENTS.md`), canonical skills in `.agents/skills/`, and committed `.claude/skills` and `.bob/skills` symlinks to it, so Claude, Codex, Antigravity, and IBM Bob all read the same files.
-- **Agent Guard Hooks**: One standard-library script, `.agents/hooks/guard.py`, wired into all four agents, blocks hand-edits to the generated frontend API client, stops `docker compose down -v` from wiping your database until you explicitly agree (Claude and Antigravity ask; Codex and IBM Bob block), and runs quick lint checks on the files changed during a turn before the agent finishes it.
-- **Engineering Flow**: One structured development flow (`mattpocock`, `superpowers`, or `addyosmani`), `docs/architecture.md` and `docs/requirements.md` skeletons, and a situation-to-skill guide in the project's `README.md`.
-- **Optional `--with` enhancements**: `security-audit`, `react-doctor`, `webapp-testing`, `caveman` (brief replies), `i-have-adhd` (structured, skimmable replies), `graphify` (a local code map), `frontend-design`, and `design-*` Design References when you ask for them. Every `design-*` reference automatically brings `frontend-design` with it, so a brand's look comes with the craft to apply it.
-- **Built-in `deploy` skill**: A user-invoked `/deploy` skill that configures GitHub Secrets and Variables, runs pre-flight checks, verifies the live health check, and tags each release by date.
+- **A working app**: Every generated project is FastAPI, React, PostgreSQL, and Docker Compose at a pinned commit of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template): a Python backend, a React website, and a database, all started with Docker. It opens at `http://localhost:8000`, and Mailpit catches the app's emails while you test.
+- **Ready for every AI coding tool**: Claude, Codex, Antigravity, and IBM Bob all read the same instructions (`AGENTS.md`) and the same skills (`.agents/skills/`, also linked as `.claude/skills` and `.bob/skills`).
+- **Safety rails for the AI**: One small script, `.agents/hooks/guard.py`, stops three common AI mistakes: hand-editing code that should be generated, wiping your database with `docker compose down -v` without your OK (Claude and Antigravity ask you; Codex and IBM Bob refuse), and finishing a turn without checking the files it just changed.
+- **A way of working with the AI**: one of three Engineering Flows (below), starter documents for what you are building (`docs/requirements.md`) and how it is built (`docs/architecture.md`), and a table in the project's `README.md` that tells you which skill to use when.
+- **Optional helpers**: security checks, automatic screen checks, testing in a real browser, brief or skimmable answer modes, a code map, and a polished look or the look of a well-known product. The interview suggests the ones that fit your app, and picking a product's look brings the design craft with it.
+- **Going live with one command**: type `/deploy`, and the AI sets up your GitHub settings for the server you chose, checks everything before the release, confirms the live site responds, and tags each release with the date.
 
 ## Engineering Flows
 
-- **`mattpocock`** (default) — Step-by-step skills you start yourself in one working session, from grilling an idea and writing a spec to TDD implementation and code review ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md)).
-- **`superpowers`** — An agent-driven flow where the model moves from brainstorming and planning to parallel subagent execution and completion verification ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md)).
-- **`addyosmani`** — An agent-driven flow covering upfront specification, incremental implementation, security and performance hardening, and launch readiness ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md)).
+An Engineering Flow is how you and the AI share the work. You pick one in the interview, and each has a short guide.
+
+- **`mattpocock`** (default) — You start each step yourself. The AI asks you questions until the idea is clear, then builds and checks it. Best when you want to stay in control or the idea is still fuzzy ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md)).
+- **`superpowers`** — You agree on a plan, then the AI carries it out on its own, handing pieces to fresh helper sessions. Best for bigger work with many parts ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md)).
+- **`addyosmani`** — The AI writes a short spec for you to confirm, then builds in small steps with security, speed, and launch checks built in. Best for apps that real users will rely on ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md)).
 
 ## Keeping skills up to date
 
-Every generated file is yours to edit from day one. When a new version of dev-ready ships, first update the `dev-ready` skill itself, because it pins the dev-ready version it runs:
+Every file in your project is yours to change from day one. When a new dev-ready version comes out, first update the `dev-ready` skill itself, because it decides which dev-ready version runs:
 
 ```bash
 npx skills update dev-ready
 ```
 
-If you installed it as a plugin, update the `dev-ready` plugin through your agent's plugin manager instead — for example `/plugin marketplace update dev-ready` in Claude Code.
+If you installed it as a plugin, update the plugin in your AI tool instead, for example with `/plugin marketplace update dev-ready` in Claude Code.
 
-Then ask your coding agent to run the `dev-ready` skill's update mode in your project: it refreshes untouched skills in `.agents/skills/`, shows a diff before changing any skill you edited, and never touches your application code, `.env`, or `## Project context`.
+Then, inside your project, ask the AI to update the project's skills with dev-ready. It refreshes the skills you never changed, shows you the differences before touching any skill you edited, and never touches your app's code, `.env`, or `## Project context`.
 
 ## Requirements
 
-[uv](https://docs.astral.sh/uv/) (it fetches Python 3.12+ for you when needed) and network access to `github.com` during generation. Docker is required to run the stack, and `git` is needed for commits, skill updates, and `/deploy` (`gh` is also needed for `/deploy`). Supported on macOS, Linux, and Windows via WSL.
+- [uv](https://docs.astral.sh/uv/) to create the project. It fetches Python 3.12+ for you when needed. You also need an internet connection to `github.com` while the project is created.
+- Docker to run the app.
+- `git` to save versions, update skills, and use `/deploy`; `/deploy` also needs GitHub's `gh` tool.
+- Works on macOS, Linux, and Windows (inside WSL).
 
 ## Advanced: use the CLI directly
 
-If you already know the exact options you want, run the non-interactive CLI directly:
+If you already know exactly what you want, you can skip the interview and run dev-ready yourself:
 
 ```bash
 uvx dev-ready init my-app
 ```
 
-See [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md) for `--dir`, `--flow`, `--with`, and exit codes.
+See [docs/cli-spec.md](https://github.com/MoofonLi/dev-ready/blob/main/docs/cli-spec.md) for every option (`--dir`, `--flow`, `--with`) and what each exit code means.
 
 ## Contributing and license
 

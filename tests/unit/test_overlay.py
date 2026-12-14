@@ -539,7 +539,7 @@ def test_selected_flow_folds_its_human_explainer_into_readme(
         assert step in readme
     assert "setup-project" not in readme
     assert "| Situation | Suggested skills | Why |" in readme
-    assert "Tiny change / single behaviour (requirements fully clear)" in readme
+    assert "Small, clear change" in readme
 
 
 def test_superpowers_flow_overlay_generation(tmp_path: Path) -> None:

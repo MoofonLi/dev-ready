@@ -15,14 +15,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 GITHUB_BLOB_BASE = "https://github.com/MoofonLi/dev-ready/blob/main"
 FLOW_IDS: tuple[str, ...] = ("mattpocock", "superpowers", "addyosmani")
 EXPECTED_SITUATIONS: tuple[str, ...] = (
-    "Tiny change / single behaviour (requirements fully clear)",
-    "Feature that fits in one session",
-    "Feature that spans several sessions",
-    "Huge or very ambiguous goal",
-    "Bug or performance regression",
-    "First deployment",
-    "Every later deployment",
-    "Not sure which path to take",
+    "Small, clear change",
+    "Feature you can finish in one conversation",
+    "Feature that needs several conversations",
+    "Huge or still-unclear goal",
+    "Something is broken or slow",
+    "Going live for the first time",
+    "Every later release",
+    "Not sure where to start",
 )
 _SLASH_SKILL_RE = re.compile(r"(?<![A-Za-z0-9_./:-])/([a-z0-9]+(?:-[a-z0-9]+)*)")
 

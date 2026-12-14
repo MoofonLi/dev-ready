@@ -2,15 +2,15 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md) | **繁體中文**
 
-本流程由 Jesse Vincent（Obra）撰寫。計畫和你確認後，代理會自己一步步往下推進；只有 `/deploy` 永遠等你親自啟動。它適合規模較大、分成多個部分的工作，會把工作拆給全新的輔助工作階段來做，讓代理保持清醒。結果檢查完畢、在它自己的分支上收尾時，它的工作就結束了。開始時，描述你想做什麼，代理會先和你一起腦力激盪。主要步驟是 `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development 或 /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`。
+本流程由 Jesse Vincent（Obra）打造。你們一起定好計畫後，AI 會自己一步步做下去；只有 `/deploy` 一定會等你。適合有很多部分的大型工作：AI 會把工作分給全新的助手工作階段，讓自己保持清醒。工作在它自己的分支（一份獨立的程式碼副本）上檢查完、收尾後就結束。開始時，說出你想做什麼，AI 會先和你一起發想。一般順序是 `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development or /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`。
 
 | 情境 | 建議技能 | 原因 |
 |---|---|---|
-| 微小修改／單一行為（需求完全明確） | `/test-driven-development → /verification-before-completion` | 先寫下失敗測試、完成讓測試通過的最小變更，並在宣告工作完成前實際執行最新一輪驗證指令。 |
-| 單一工作階段即可完成的功能 | `/brainstorming → /writing-plans → /subagent-driven-development → /requesting-code-review → /finishing-a-development-branch` | 確立設計並寫出具體實作計畫，在目前工作階段透過 TDD 將獨立任務分派給全新的子代理執行，完成審查並收尾分支。 |
-| 橫跨多個工作階段的功能 | `/brainstorming → /using-git-worktrees → /writing-plans → /executing-plans → /requesting-code-review → /finishing-a-development-branch` | 在隔離的 Git worktree 中將設計與計畫存放在 `docs/superpowers/`，讓後續工作階段可依審查檢查點接續執行 `/executing-plans`。 |
-| 龐大或高度模糊的目標 | `/brainstorming → /writing-plans` | Superpowers 沒有專為龐大目標設計的前期探索技能；最接近的步驟是 `/brainstorming`——先用它將範圍收斂成一次一份聚焦的設計文件，再開始規劃。 |
-| 錯誤或效能退化 | `/systematic-debugging → /test-driven-development → /verification-before-completion` | 在提出修補方案前先有系統地追查根本原因，用失敗測試重現問題，並確認完整測試套件通過。 |
-| 第一次部署 | `/finishing-a-development-branch → /deploy`（由使用者輸入 `/deploy`） | 待代理完成並整合開發分支後，由你親自輸入 `/deploy` 設定正式環境的 GitHub Secrets 與 Variables、執行部署前檢查、確認線上健康檢查，並依日期建立標籤。 |
-| 之後每次部署 | `/finishing-a-development-branch → /deploy`（由使用者輸入 `/deploy`） | 代理絕不會自行啟動部署；待 `/finishing-a-development-branch` 完成後，請輸入 `/deploy` 執行部署前檢查、發布版本、確認健康檢查端點並標記 `vYYYY.MM.DD`。 |
-| 不確定該選哪條路徑 | 直接詢問代理 | 描述你想做的事並詢問代理適用哪條路徑；它會讀取你專案 `README.md` 中的這張表格。 |
+| 小而明確的修改 | `/test-driven-development → /verification-before-completion` | AI 先寫一個會失敗的測試，做出能讓它通過的最小修改，並在說完成之前重新跑一遍檢查。 |
+| 一次對話就能完成的功能 | `/brainstorming → /writing-plans → /subagent-driven-development → /requesting-code-review → /finishing-a-development-branch` | 你們一起定好設計，AI 寫出一步步的計畫，把每一步交給一個全新的助手邊寫測試邊完成，最後審查並收尾。 |
+| 需要好幾次對話的功能 | `/brainstorming → /using-git-worktrees → /writing-plans → /executing-plans → /requesting-code-review → /finishing-a-development-branch` | AI 把設計和計畫存在一份獨立程式碼副本裡的 `docs/superpowers/`，下一次對話就能從上次停下的地方接著做。 |
+| 很大或還不清楚的目標 | `/brainstorming → /writing-plans` | 這個流程沒有專門處理超大目標的步驟，所以用 `/brainstorming` 把想法一次縮小成一個清楚的部分，再為那個部分做計畫。 |
+| 有東西壞了或變慢 | `/systematic-debugging → /test-driven-development → /verification-before-completion` | AI 先一步步追查出真正的原因再動手修，用一個會失敗的測試重現這個 bug，並確認所有測試都通過。 |
+| 第一次上線 | `/finishing-a-development-branch → /deploy` （由你輸入 `/deploy`） | AI 收尾完成後，由你自己輸入 `/deploy`。它會在 GitHub 上填好伺服器需要的設定值，上線前先跑檢查，確認線上網站有回應，並用日期標記這個版本。 |
+| 之後每次上線 | `/finishing-a-development-branch → /deploy` （由你輸入 `/deploy`） | AI 絕不會自己上線。`/finishing-a-development-branch` 完成後，輸入 `/deploy`：它會跑檢查、發布、確認線上網站有回應，並標記為 `vYYYY.MM.DD`。 |
+| 不知道從哪裡開始 | 直接問 AI | 說出你想做的事，問它適合走哪條路；它會讀取你專案 `README.md` 裡的這張表。 |
