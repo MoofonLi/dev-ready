@@ -10,31 +10,40 @@
 
 ## 快速开始
 
-1. 按你的工作环境，选择一种方式将 `dev-ready` 技能安装到你的编程智能体中。在终端中：
+1. 安装 `dev-ready` 技能。每个智能体只选一种方式：两种都装会让技能重复出现。
+
+**Claude Code**（也适用于 Claude Desktop 的 **Code** 标签页）
+
+```bash
+claude plugin marketplace add MoofonLi/dev-ready
+claude plugin install dev-ready@dev-ready
+```
+
+在 Claude Code 会话中，`/plugin marketplace add MoofonLi/dev-ready` 与 `/plugin install dev-ready@dev-ready` 效果相同。
+
+**Codex**
+
+```bash
+codex plugin marketplace add MoofonLi/dev-ready
+```
+
+然后从它添加的插件市场中安装 `dev-ready`。
+
+**Antigravity**
+
+```bash
+agy plugin install https://github.com/MoofonLi/dev-ready
+```
+
+**IBM Bob**：把 `MoofonLi/dev-ready` 仓库添加为插件来源，然后安装 `dev-ready`。
+
+**其他智能体**（在终端中；需要先安装 [Node.js](https://nodejs.org/)，`npx` 由它提供）
 
 ```bash
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-   或者直接从 GitHub（`MoofonLi/dev-ready`）以插件形式安装——适合 Claude Desktop 以及其他应用或 IDE 会话。在 Claude Desktop 中，打开 **Customize → Plugins**，选择 **Add → Add marketplace → Add from a repository**，输入 `MoofonLi/dev-ready`，然后在插件列表中安装 `dev-ready`。之后请在 Claude Desktop 的 **Code** 标签页中使用它，它直接在你的电脑上运行；一般对话和 Cowork 运行在连不到你终端的沙盒里，dev-ready 无法在那里创建项目。在 Claude Code、Codex 与 Antigravity 中，运行下方对应的命令；在 IBM Bob 中，把 `MoofonLi/dev-ready` 仓库添加为插件来源，然后安装 `dev-ready`。
-
-```text
-# Claude Code (inside a session)
-/plugin marketplace add MoofonLi/dev-ready
-/plugin install dev-ready@dev-ready
-
-# Claude Code (from a terminal, where /plugin is unavailable, such as the VS Code extension)
-claude plugin marketplace add MoofonLi/dev-ready
-claude plugin install dev-ready@dev-ready
-
-# Codex (then install dev-ready from the marketplace it adds)
-codex plugin marketplace add MoofonLi/dev-ready
-
-# Antigravity
-agy plugin install https://github.com/MoofonLi/dev-ready
-```
-
-2. 打开 Claude Code、Claude Desktop（Code 标签页）、Codex、Antigravity 或 IBM Bob，直接用你自己的语言说出需求：
+2. 打开你的智能体，直接用你自己的语言说出需求。在 Claude Desktop 中请使用 **Code** 标签页：一般对话和 Cowork 运行在连不到你电脑的沙盒里。
 
 > “用 dev-ready 帮小型工作室搭建一个客户账单门户网站。”
 
@@ -77,7 +86,7 @@ npx skills update dev-ready
 
 ## 环境要求
 
-需要 Python 3.12+（推荐使用 [uv](https://docs.astral.sh/uv/)）以及生成时访问 `github.com` 的网络连接。运行应用栈需要 Docker；提交记录、技能更新与 `/deploy` 需要 `git`（`/deploy` 还需安装 `gh`）。支持 macOS、Linux，以及通过 WSL 使用的 Windows。
+需要 [uv](https://docs.astral.sh/uv/)（需要时它会自动帮你准备 Python 3.12+），以及生成时访问 `github.com` 的网络连接。运行应用栈需要 Docker；提交记录、技能更新与 `/deploy` 需要 `git`（`/deploy` 还需安装 `gh`）。支持 macOS、Linux，以及通过 WSL 使用的 Windows。
 
 ## 进阶：直接使用命令行
 

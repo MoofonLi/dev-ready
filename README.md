@@ -10,31 +10,40 @@ Tell your coding agent what you want to build, and dev-ready gives you a running
 
 ## Quick start
 
-1. Install the `dev-ready` skill into your coding agent, whichever way fits where you work. From a terminal:
+1. Install the `dev-ready` skill. Pick one way per agent: installing both gives you the skill twice.
+
+**Claude Code** (also the **Code** tab in Claude Desktop)
+
+```bash
+claude plugin marketplace add MoofonLi/dev-ready
+claude plugin install dev-ready@dev-ready
+```
+
+Inside a Claude Code session, `/plugin marketplace add MoofonLi/dev-ready` and `/plugin install dev-ready@dev-ready` do the same.
+
+**Codex**
+
+```bash
+codex plugin marketplace add MoofonLi/dev-ready
+```
+
+Then install `dev-ready` from the marketplace it adds.
+
+**Antigravity**
+
+```bash
+agy plugin install https://github.com/MoofonLi/dev-ready
+```
+
+**IBM Bob**: add the `MoofonLi/dev-ready` repository as a plugin source and install `dev-ready`.
+
+**Any other agent** (from a terminal; needs [Node.js](https://nodejs.org/), which provides `npx`)
 
 ```bash
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-   Or install it as a plugin straight from GitHub (`MoofonLi/dev-ready`) — handy in Claude Desktop and other app or IDE sessions. In Claude Desktop, open **Customize → Plugins**, choose **Add → Add marketplace → Add from a repository**, enter `MoofonLi/dev-ready`, then install `dev-ready` from the plugin list. Then use it in Claude Desktop's **Code** tab, which runs on your computer: regular chats and Cowork run in a sandbox that cannot reach your terminal, so dev-ready cannot create your project there. In Claude Code, Codex, and Antigravity, run the matching lines below; in IBM Bob, add the `MoofonLi/dev-ready` repository as a plugin source and install `dev-ready`.
-
-```text
-# Claude Code (inside a session)
-/plugin marketplace add MoofonLi/dev-ready
-/plugin install dev-ready@dev-ready
-
-# Claude Code (from a terminal, where /plugin is unavailable, such as the VS Code extension)
-claude plugin marketplace add MoofonLi/dev-ready
-claude plugin install dev-ready@dev-ready
-
-# Codex (then install dev-ready from the marketplace it adds)
-codex plugin marketplace add MoofonLi/dev-ready
-
-# Antigravity
-agy plugin install https://github.com/MoofonLi/dev-ready
-```
-
-2. Open Claude Code, Claude Desktop (Code tab), Codex, Antigravity, or IBM Bob and say what you want in your own language:
+2. Open your agent and say what you want in your own language. In Claude Desktop, use the **Code** tab: regular chats and Cowork run in a sandbox that cannot reach your computer.
 
 > "Use dev-ready to build a client billing portal for small studios."
 
@@ -77,7 +86,7 @@ Then ask your coding agent to run the `dev-ready` skill's update mode in your pr
 
 ## Requirements
 
-Python 3.12+ (with [uv](https://docs.astral.sh/uv/) recommended) and network access to `github.com` during generation. Docker is required to run the stack, and `git` is needed for commits, skill updates, and `/deploy` (`gh` is also needed for `/deploy`). Supported on macOS, Linux, and Windows via WSL.
+[uv](https://docs.astral.sh/uv/) (it fetches Python 3.12+ for you when needed) and network access to `github.com` during generation. Docker is required to run the stack, and `git` is needed for commits, skill updates, and `/deploy` (`gh` is also needed for `/deploy`). Supported on macOS, Linux, and Windows via WSL.
 
 ## Advanced: use the CLI directly
 
