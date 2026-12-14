@@ -16,7 +16,7 @@ Dites à votre agent de code ce que vous voulez construire, et dev-ready vous li
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-   Ou installez-la comme plugin directement depuis GitHub (`MoofonLi/dev-ready`) — pratique dans Claude Desktop et les autres sessions d'application ou d'IDE. Dans Claude Desktop, ouvrez **Customize → Plugins**, choisissez **Add → Add marketplace → Add from a repository**, saisissez `MoofonLi/dev-ready`, puis installez `dev-ready` depuis la liste des plugins. Dans Claude Code, Codex et Antigravity, exécutez les lignes correspondantes ci-dessous ; dans IBM Bob, ajoutez le dépôt `MoofonLi/dev-ready` comme source de plugins, puis installez `dev-ready`.
+   Ou installez-la comme plugin directement depuis GitHub (`MoofonLi/dev-ready`) — pratique dans Claude Desktop et les autres sessions d'application ou d'IDE. Dans Claude Desktop, ouvrez **Customize → Plugins**, choisissez **Add → Add marketplace → Add from a repository**, saisissez `MoofonLi/dev-ready`, puis installez `dev-ready` depuis la liste des plugins. Utilisez-le ensuite dans l'onglet **Code** de Claude Desktop, qui s'exécute sur votre ordinateur : les conversations ordinaires et Cowork s'exécutent dans un bac à sable qui n'a pas accès à votre terminal, donc dev-ready ne peut pas y créer votre projet. Dans Claude Code, Codex et Antigravity, exécutez les lignes correspondantes ci-dessous ; dans IBM Bob, ajoutez le dépôt `MoofonLi/dev-ready` comme source de plugins, puis installez `dev-ready`.
 
 ```text
 # Claude Code (inside a session)
@@ -34,7 +34,7 @@ codex plugin marketplace add MoofonLi/dev-ready
 agy plugin install https://github.com/MoofonLi/dev-ready
 ```
 
-2. Ouvrez Claude Code, Claude Desktop, Codex, Antigravity ou IBM Bob et décrivez votre projet dans votre propre langue :
+2. Ouvrez Claude Code, Claude Desktop (onglet Code), Codex, Antigravity ou IBM Bob et décrivez votre projet dans votre propre langue :
 
 > « Utilise dev-ready pour créer un portail de facturation client destiné aux petits studios. »
 

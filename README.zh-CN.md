@@ -16,7 +16,7 @@
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-   或者直接从 GitHub（`MoofonLi/dev-ready`）以插件形式安装——适合 Claude Desktop 以及其他应用或 IDE 会话。在 Claude Desktop 中，打开 **Customize → Plugins**，选择 **Add → Add marketplace → Add from a repository**，输入 `MoofonLi/dev-ready`，然后在插件列表中安装 `dev-ready`。在 Claude Code、Codex 与 Antigravity 中，运行下方对应的命令；在 IBM Bob 中，把 `MoofonLi/dev-ready` 仓库添加为插件来源，然后安装 `dev-ready`。
+   或者直接从 GitHub（`MoofonLi/dev-ready`）以插件形式安装——适合 Claude Desktop 以及其他应用或 IDE 会话。在 Claude Desktop 中，打开 **Customize → Plugins**，选择 **Add → Add marketplace → Add from a repository**，输入 `MoofonLi/dev-ready`，然后在插件列表中安装 `dev-ready`。之后请在 Claude Desktop 的 **Code** 标签页中使用它，它直接在你的电脑上运行；一般对话和 Cowork 运行在连不到你终端的沙盒里，dev-ready 无法在那里创建项目。在 Claude Code、Codex 与 Antigravity 中，运行下方对应的命令；在 IBM Bob 中，把 `MoofonLi/dev-ready` 仓库添加为插件来源，然后安装 `dev-ready`。
 
 ```text
 # Claude Code (inside a session)
@@ -34,7 +34,7 @@ codex plugin marketplace add MoofonLi/dev-ready
 agy plugin install https://github.com/MoofonLi/dev-ready
 ```
 
-2. 打开 Claude Code、Claude Desktop、Codex、Antigravity 或 IBM Bob，直接用你自己的语言说出需求：
+2. 打开 Claude Code、Claude Desktop（Code 标签页）、Codex、Antigravity 或 IBM Bob，直接用你自己的语言说出需求：
 
 > “用 dev-ready 帮小型工作室搭建一个客户账单门户网站。”
 

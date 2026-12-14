@@ -559,6 +559,29 @@ def test_project_folder_rules_are_present() -> None:
     assert "Project Folder" in _procedure_step(4)
 
 
+def test_skill_stops_in_a_sandbox_and_points_to_the_code_tab() -> None:
+    where = " ".join(_section(_skill_text(), "Where dev-ready runs", 2).split())
+    assert "user's own computer" in where
+    assert "Right after the Conversation Language" in where
+    assert "Cowork" in where and "**Code** tab" in where
+    assert "Never ask the user to run checks for you" in where
+    assert "never create anything" in where
+
+
+def test_project_folder_check_leaves_nothing_behind() -> None:
+    folder = " ".join(_section(_skill_text(), "Project Folder", 2).split())
+    assert "Check without creating anything" in folder
+    assert "empty Project Folder itself" in folder
+    assert "Never create test files or links anywhere else" in folder
+
+
+@pytest.mark.parametrize("suffix", ["", ".fr", ".zh-CN", ".zh-TW"])
+def test_readmes_send_claude_desktop_users_to_the_code_tab(suffix: str) -> None:
+    quick_start = (REPO_ROOT / f"README{suffix}.md").read_text(encoding="utf-8").split("## ")[1]
+    assert "**Code**" in quick_start
+    assert "Cowork" in quick_start
+
+
 def test_project_folder_recommends_ascii_because_docker_cannot_build_elsewhere() -> None:
     folder = " ".join(_section(_skill_text(), "Project Folder", 2).split())
     assert "Recommend a folder name in ASCII" in folder

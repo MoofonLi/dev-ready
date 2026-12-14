@@ -9,6 +9,10 @@ description: Interview a developer, scaffold and set up a FastAPI + React + Post
 
 Before anything else, ask which language to talk in, writing the question in the language of the user's first message. Offer English, 繁體中文, 简体中文, Français, or another language the user names, and recommend the language of their first message. Write every later message in that language, including explanations, errors, summaries, technical details, and the hand-off, until the user changes it. Generated files stay English.
 
+## Where dev-ready runs
+
+dev-ready must run on the user's own computer, where it can use their terminal, their folders, and Docker. Right after the Conversation Language, before anything else in either mode, check whether your shell runs on that computer. Signs that it does not: your shell is Linux while the user is on a Mac, your home directory is not the user's, or the user's folders appear only as paths mounted into your session. If your shell is a sandbox like that, such as a regular chat or Cowork in Claude Desktop, stop. Say in one or two sentences that dev-ready cannot reach their computer from here, and ask them to open the **Code** tab in Claude Desktop, or Claude Code in a terminal or editor, choose their Desktop or projects folder, and start again there. Never ask the user to run checks for you, never create anything, and never continue the interview from a sandbox.
+
 Use this skill in two modes:
 
 - **Create mode** (below) when scaffolding and setting up a new project.
@@ -51,8 +55,8 @@ Ask these in order, skipping any the user already answered:
 - Recommend a folder name in ASCII letters, digits, and hyphens, and say why in one sentence: Docker cannot build the app when any part of the absolute path contains other characters, such as Chinese. If the user still wants a name in another script, or the path already contains one, honour it, but warn once before generating that the app will not start from that path until it is moved to or opened through an ASCII path.
 - Pass the Project Folder to `--dir` as an absolute path whose last segment is the name the user chose, for example `/Users/<user>/Desktop/billing-portal`.
 - Derive the Project Name from the user's name for the project. It must match `[A-Za-z0-9][A-Za-z0-9_-]*`: transliterate or translate it, lowercase it, and use hyphens. Always pass it explicitly as `PROJECT_NAME`. Mention it in one sentence without asking; the user may override it.
-- Before the step 4 proposal, check with your own tools in this session that the folder's parent directory exists, that you can write to it, and that the folder is absent, empty, or an Occupied Target without collisions.
-- If the location cannot be reached or written, stop. Name the likely cause, for example a desktop or cloud session working in a sandboxed folder. Explain how to grant access, for example by choosing that folder as the session's working folder, and wait. Never generate elsewhere, and never move or copy a generated project afterwards.
+- Before the step 4 proposal, check with your own tools in this session that the folder's parent directory exists, that you can write to it, and that the folder is absent, empty, or an Occupied Target without collisions. Check without creating anything, for example with `test -w`; at most, create the empty Project Folder itself, which the CLI accepts. Never create test files or links anywhere else.
+- If the location cannot be reached or written, stop. Name the likely cause, for example a desktop or cloud session working in a sandboxed folder. Explain how to grant access, for example by opening the **Code** tab in Claude Desktop with that folder as the session's working folder, and wait. Never generate elsewhere, and never move or copy a generated project afterwards.
 
 ## Create mode procedure
 

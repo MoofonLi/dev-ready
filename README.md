@@ -16,7 +16,7 @@ Tell your coding agent what you want to build, and dev-ready gives you a running
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-   Or install it as a plugin straight from GitHub (`MoofonLi/dev-ready`) — handy in Claude Desktop and other app or IDE sessions. In Claude Desktop, open **Customize → Plugins**, choose **Add → Add marketplace → Add from a repository**, enter `MoofonLi/dev-ready`, then install `dev-ready` from the plugin list. In Claude Code, Codex, and Antigravity, run the matching lines below; in IBM Bob, add the `MoofonLi/dev-ready` repository as a plugin source and install `dev-ready`.
+   Or install it as a plugin straight from GitHub (`MoofonLi/dev-ready`) — handy in Claude Desktop and other app or IDE sessions. In Claude Desktop, open **Customize → Plugins**, choose **Add → Add marketplace → Add from a repository**, enter `MoofonLi/dev-ready`, then install `dev-ready` from the plugin list. Then use it in Claude Desktop's **Code** tab, which runs on your computer: regular chats and Cowork run in a sandbox that cannot reach your terminal, so dev-ready cannot create your project there. In Claude Code, Codex, and Antigravity, run the matching lines below; in IBM Bob, add the `MoofonLi/dev-ready` repository as a plugin source and install `dev-ready`.
 
 ```text
 # Claude Code (inside a session)
@@ -34,7 +34,7 @@ codex plugin marketplace add MoofonLi/dev-ready
 agy plugin install https://github.com/MoofonLi/dev-ready
 ```
 
-2. Open Claude Code, Claude Desktop, Codex, Antigravity, or IBM Bob and say what you want in your own language:
+2. Open Claude Code, Claude Desktop (Code tab), Codex, Antigravity, or IBM Bob and say what you want in your own language:
 
 > "Use dev-ready to build a client billing portal for small studios."
 
