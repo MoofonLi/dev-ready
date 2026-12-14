@@ -16,12 +16,16 @@ Tell your coding agent what you want to build, and dev-ready gives you a running
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-   Or install it as a plugin straight from GitHub (`MoofonLi/dev-ready`) — handy in Claude Desktop and other app or IDE sessions. In Claude Desktop, add `MoofonLi/dev-ready` as a plugin marketplace in the plugin settings and install `dev-ready`; in Claude Code, Codex, and Antigravity, run the matching lines below; in IBM Bob, add the `MoofonLi/dev-ready` repository as a plugin source and install `dev-ready`.
+   Or install it as a plugin straight from GitHub (`MoofonLi/dev-ready`) — handy in Claude Desktop and other app or IDE sessions. In Claude Desktop, open **Customize → Plugins**, choose **Add → Add marketplace → Add from a repository**, enter `MoofonLi/dev-ready`, then install `dev-ready` from the plugin list. In Claude Code, Codex, and Antigravity, run the matching lines below; in IBM Bob, add the `MoofonLi/dev-ready` repository as a plugin source and install `dev-ready`.
 
 ```text
-# Claude Code
+# Claude Code (inside a session)
 /plugin marketplace add MoofonLi/dev-ready
 /plugin install dev-ready@dev-ready
+
+# Claude Code (from a terminal, where /plugin is unavailable, such as the VS Code extension)
+claude plugin marketplace add MoofonLi/dev-ready
+claude plugin install dev-ready@dev-ready
 
 # Codex (then install dev-ready from the marketplace it adds)
 codex plugin marketplace add MoofonLi/dev-ready

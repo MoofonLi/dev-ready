@@ -16,12 +16,16 @@
 npx skills add MoofonLi/dev-ready --skill dev-ready
 ```
 
-   或者直接從 GitHub（`MoofonLi/dev-ready`）以外掛形式安裝——適合 Claude Desktop 以及其他應用程式或 IDE 工作階段。在 Claude Desktop 中，於外掛設定裡把 `MoofonLi/dev-ready` 加入為外掛市集，然後安裝 `dev-ready`；在 Claude Code、Codex 與 Antigravity 中，執行下方對應的指令；在 IBM Bob 中，把 `MoofonLi/dev-ready` 儲存庫加入為外掛來源，然後安裝 `dev-ready`。
+   或者直接從 GitHub（`MoofonLi/dev-ready`）以外掛形式安裝——適合 Claude Desktop 以及其他應用程式或 IDE 工作階段。在 Claude Desktop 中，開啟 **Customize → Plugins**，選擇 **Add → Add marketplace → Add from a repository**，輸入 `MoofonLi/dev-ready`，然後在外掛清單中安裝 `dev-ready`。在 Claude Code、Codex 與 Antigravity 中，執行下方對應的指令；在 IBM Bob 中，把 `MoofonLi/dev-ready` 儲存庫加入為外掛來源，然後安裝 `dev-ready`。
 
 ```text
-# Claude Code
+# Claude Code (inside a session)
 /plugin marketplace add MoofonLi/dev-ready
 /plugin install dev-ready@dev-ready
+
+# Claude Code (from a terminal, where /plugin is unavailable, such as the VS Code extension)
+claude plugin marketplace add MoofonLi/dev-ready
+claude plugin install dev-ready@dev-ready
 
 # Codex (then install dev-ready from the marketplace it adds)
 codex plugin marketplace add MoofonLi/dev-ready
