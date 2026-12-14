@@ -249,12 +249,14 @@ strict = true
         "      SMTP_PASSWORD: ${SMTP_PASSWORD:-}\n"
         "      EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL}\n"
         "      SENTRY_DSN: ${SENTRY_DSN:-}\n"
+        "      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/app\n"
         "    labels:\n"
         "      - traefik.http.routers.backend-http.rule=Host(`${DOMAIN:-localhost}`)\n",
         encoding="utf-8",
     )
     (project / "compose.override.yml").write_text(
         "services:\n  db:\n  mailpit:\n  watch:\n"
+        '  mailpit:\n    ports:\n      - "8025:8025"\n'
         '  backend:\n    ports:\n      - "8000:8000"\n'
         '    environment:\n      SMTP_HOST: "mailpit"\n'
         '      SMTP_PORT: "1025"\n      SMTP_TLS: "false"\n',
@@ -342,7 +344,54 @@ strict = true
         "Poll `/api/v1/utils/health-check/`.\n",
         encoding="utf-8",
     )
+    _write_verify_sources(project)
     return project
+
+
+_VERIFY_SKILL_TEXT = (
+    "---\nname: verify\n---\n"
+    "FastAPI serves the built frontend at `http://localhost:8000`; Mailpit at "
+    "`http://localhost:8025`. Start with `docker compose watch`. Log in with "
+    "`FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` from `.env`.\n"
+    "Run `PLAYWRIGHT_BASE_URL=http://localhost:8000 bunx playwright test`; add tests in "
+    "`frontend/tests/`.\n"
+    "Checks `/api/v1/utils/health-check/`, `scripts/lint.sh` (mypy, ty, ruff), "
+    "`scripts/tests-start.sh` (pytest with coverage), and `tsc -p tsconfig.build.json` + "
+    "`vite build` via `docker compose build backend`.\n"
+    "Tests use `app_test`: upstream's suite deletes every user and item in its database.\n"
+    "Run `uv run alembic revision --autogenerate` and `uv run alembic upgrade head`.\n"
+)
+_VERIFY_RUNNER_TEXT = (
+    'HEALTH = "/api/v1/utils/health-check/"\n'
+    'URL = "${DATABASE_URL%/*}/app_test"  # createdb, backend:/app/backend/tests\n'
+)
+
+
+def _write_verify_sources(project: Path) -> None:
+    skill = project / ".agents" / "skills" / "verify" / "SKILL.md"
+    (skill.parent / "scripts").mkdir(parents=True)
+    skill.write_text(_VERIFY_SKILL_TEXT, encoding="utf-8")
+    (skill.parent / "scripts" / "verify_app.py").write_text(_VERIFY_RUNNER_TEXT, encoding="utf-8")
+    (project / "frontend" / "playwright.config.ts").write_text(
+        "const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'\n",
+        encoding="utf-8",
+    )
+    (project / "frontend" / "tests").mkdir(exist_ok=True)
+    (project / "backend" / "Dockerfile").write_text(
+        "FROM oven/bun:1 AS frontend-build\nRUN bun run build\nFROM python:3.14\n"
+        "COPY --from=frontend-build /app/backend/app/frontend /app/backend/app/frontend\n"
+        "WORKDIR /app/backend/\n",
+        encoding="utf-8",
+    )
+    (project / "backend" / "README.md").write_text(
+        "docker compose exec backend bash scripts/tests-start.sh\n"
+        '$ uv run alembic revision --autogenerate -m "Add column"\n'
+        "$ uv run alembic upgrade head\n",
+        encoding="utf-8",
+    )
+    (project / "backend" / "tests" / "conftest.py").write_text(
+        "statement = delete(Item)\nstatement = delete(User)\n", encoding="utf-8"
+    )
 
 
 def test_project_with_all_mapped_facts_is_clean(tmp_path: Path) -> None:
@@ -957,3 +1006,42 @@ def test_deploy_skill_health_check_path_drift_fails_guard(tmp_path: Path) -> Non
     failures = check_stack_facts.check_stack_facts(project)
     assert any("health-check" in f or "utils.py" in f for f in failures)
 
+
+
+def test_verify_skill_mailpit_port_drift_fails_guard(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    override = project / "compose.override.yml"
+    override.write_text(
+        override.read_text(encoding="utf-8").replace('"8025:8025"', '"8026:8025"'),
+        encoding="utf-8",
+    )
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any(f.startswith("verify skill local URLs") for f in failures)
+
+
+def test_verify_playwright_base_url_drift_fails_guard(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    (project / "frontend" / "playwright.config.ts").write_text(
+        "const baseURL = 'http://localhost:5173'\n", encoding="utf-8"
+    )
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("verify skill Playwright" in f for f in failures)
+
+
+def test_verify_test_database_claim_tracks_upstream_conftest(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    (project / "backend" / "tests" / "conftest.py").write_text("# no cleanup\n", encoding="utf-8")
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("verify skill isolated test database" in f for f in failures)
+    assert any("verify runner isolated test database" in f for f in failures)
+
+
+def test_verify_skill_missing_fails_guard(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    (project / ".agents" / "skills" / "verify" / "SKILL.md").unlink()
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("authored claim file missing: .agents/skills/verify/SKILL.md" in f for f in failures)

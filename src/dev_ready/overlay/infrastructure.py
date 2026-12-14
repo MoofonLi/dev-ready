@@ -6,6 +6,8 @@ CANONICAL_SKILLS_ROOT: tuple[str, ...] = (".agents", "skills")
 
 _INFRASTRUCTURE_SKILL_PATHS = (
     (Path("skills", "deploy"), Path(".agents", "skills", "deploy")),
+    # Verify Skill (ADR-037): live-stack checks and Verification Evidence.
+    (Path("skills", "verify"), Path(".agents", "skills", "verify")),
 )
 
 # Agent Guard Hooks (ADR-036): one shared script, one thin config per agent.

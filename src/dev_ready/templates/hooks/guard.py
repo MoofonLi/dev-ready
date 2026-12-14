@@ -18,7 +18,7 @@ event as JSON on stdin.
   back to the agent before it finishes.
 - ``--check``: run the anti-slop and Project Guard Rules checks on every
   modified or untracked file in the working tree (used by ``/verify``); exit 1
-  when anything is found.
+  when anything is found, 3 when the repository has no commit to compare with.
 
 Anything unexpected (bad JSON, missing tools, timeouts) lets the agent carry on:
 a broken hook must never lock the user out of their own project.
@@ -85,9 +85,7 @@ HOOK_EFFECT_REASON = (
     "such API, derive the value during render or use TanStack Query instead."
 )
 EXTERNAL_SYNC_MARKER = "// external-sync:"
-TAPE_REASON = (
-    "Fix the underlying type or lint error instead of silencing the checker."
-)
+TAPE_REASON = "Fix the underlying type or lint error instead of silencing the checker."
 
 PATH_KEYS = ("file_path", "path", "Path", "TargetFile", "notebook_path")
 NEW_TEXT_KEYS = (
@@ -110,9 +108,7 @@ PATCH_HEADER = re.compile(
 )
 # `>`, `>>`, `>|`, `&>`, `&>>`, `2>`; not `->`/`=>` arrows or `>&2` duplications.
 REDIRECT = re.compile(r"(?<![<>=\-])(?:&>>?|>>?\|?)\s*([^\s;&|<>()]+)")
-HEREDOC = re.compile(
-    r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE
-)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
 COMMAND_SEPARATOR = re.compile(r"&&|\|\||[;|\n]")
 
 
@@ -629,6 +625,12 @@ def end_turn() -> dict | None:
     return baseline if isinstance(baseline, dict) else {}
 
 
+def has_commit() -> bool:
+    """Without a first commit, upstream lines cannot be told apart from new ones."""
+    result = run(["git", "rev-parse", "--verify", "-q", "HEAD"], PROJECT_ROOT)
+    return result is not None and result.returncode == 0
+
+
 def added_lines_by_file(paths: list[str]) -> dict[str, str]:
     """Lines each tracked file adds against HEAD (absent: untracked or no HEAD)."""
     if not paths:
@@ -713,7 +715,9 @@ def docker_backend_failures(targets: list[str]) -> list[str]:
             if result is None:
                 return failures  # out of time: report what was found, skip the rest
             if result.returncode != 0:
-                output = (result.stdout + result.stderr).strip()
+                output = (result.stdout + result.stderr).strip() or (
+                    "would be reformatted: run `ruff format` on this file"
+                )
                 failures.append(f"{target} (ruff {subcommand[0]} in Docker):\n{output}")
     return failures
 
@@ -745,11 +749,11 @@ def turn_reason() -> str | None:
         return None  # no edit or command ran this turn
     entries = changed_entries()
     turn = {
-        path: status
-        for path, status in entries.items()
-        if fingerprint(path) != baseline.get(path)
+        path: status for path, status in entries.items() if fingerprint(path) != baseline.get(path)
     }
-    findings = findings_for(changed_writes(turn))
+    # Before the first commit every upstream file looks new; PreToolUse still
+    # judges each write, so only the lint checks run here.
+    findings = findings_for(changed_writes(turn)) if turn and has_commit() else []
     files = list(turn)
     failures = backend_failures(files) + frontend_failures(files)
     sections: list[str] = []
@@ -769,8 +773,17 @@ def turn_reason() -> str | None:
 
 
 def check_working_tree() -> int:
-    """`--check`: scan every modified or untracked file; exit 1 on any finding."""
+    """`--check`: scan every modified or untracked file.
+
+    Exit 0 when clean, 1 on any finding, 3 when there is no commit to compare with.
+    """
     entries = changed_entries()
+    if entries and not has_commit():
+        print(
+            "Agent Guard Hooks check skipped: the repository has no commit yet, so new "
+            "lines cannot be told apart from upstream ones. Make an initial commit."
+        )
+        return 3
     writes = changed_writes(entries)
     findings = findings_for(writes)
     try:

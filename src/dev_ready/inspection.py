@@ -45,6 +45,8 @@ _CORE_OVERLAY_FILES = (
     "CLAUDE.md",
     "README.md",
     ".agents/skills/deploy/SKILL.md",
+    ".agents/skills/verify/SKILL.md",
+    ".agents/skills/verify/scripts/verify_app.py",
     ".agents/hooks/guard.py",
     ".agents/hooks/project-rules.json",
     ".agents/hooks.json",

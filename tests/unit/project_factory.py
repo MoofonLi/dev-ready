@@ -53,6 +53,10 @@ def materialize_project_structure(
         "---\nname: deploy\ndisable-model-invocation: true\n---\n",
         encoding="utf-8",
     )
+    verify_scripts = root / ".agents" / "skills" / "verify" / "scripts"
+    verify_scripts.mkdir(parents=True, exist_ok=True)
+    (verify_scripts.parent / "SKILL.md").write_text("---\nname: verify\n---\n", encoding="utf-8")
+    (verify_scripts / "verify_app.py").write_text("", encoding="utf-8")
 
     for name in CATALOG_COMPONENTS:
         selected = selection.items(name)

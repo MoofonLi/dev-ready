@@ -612,6 +612,7 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
         "spec-driven-development",
         "test-driven-development",
         "deploy",
+        "verify",
     }
     generated_skills = {
         Path(path).parent.name
@@ -837,7 +838,8 @@ def test_react_doctor_skill_copy(tmp_path: Path) -> None:
     assert skill_path.exists()
     content = skill_path.read_text(encoding="utf-8")
     assert "react-doctor" in content
-    assert "npm run doctor" in content
+    assert "bun run doctor" in content
+    assert "npm" not in content
 
 
 def test_selected_mount_appends_derived_guidance_to_the_loop_skill(

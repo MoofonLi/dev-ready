@@ -216,7 +216,14 @@ def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
         verify_project(tmp_path, ans, CATALOG)
 
 
-@pytest.mark.parametrize("overlay_file", [".agents/hooks/project-rules.json"])
+@pytest.mark.parametrize(
+    "overlay_file",
+    [
+        ".agents/hooks/project-rules.json",
+        ".agents/skills/verify/SKILL.md",
+        ".agents/skills/verify/scripts/verify_app.py",
+    ],
+)
 def test_verify_requires_v1_4_overlay_files(tmp_path: Path, overlay_file: str) -> None:
     ans = _answers(tmp_path)
     _make_complete_project(tmp_path, ans)

@@ -1,0 +1,513 @@
+"""Black-box seam for the generated Verify Skill runner (FR-74, ADR-037).
+
+Renders the overlay into ``tmp_path`` and runs
+``.agents/skills/verify/scripts/verify_app.py`` as a subprocess against
+ephemeral ``127.0.0.1`` HTTP stubs and stub ``docker`` / ``bunx`` binaries on
+``PATH``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import pytest
+
+from dev_ready.intent import Answers, ProjectSelection
+from dev_ready.manifest import load_default_manifest
+from dev_ready.overlay import build_overlay_content
+
+CATALOG = load_default_manifest().components
+RUNNER = Path(".agents", "skills", "verify", "scripts", "verify_app.py")
+SKILL = Path(".agents", "skills", "verify", "SKILL.md")
+POSIX_ONLY = pytest.mark.skipif(sys.platform == "win32", reason="stub tools need POSIX shebangs")
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
+CLOSED_URL = "http://127.0.0.1:9"  # discard port: nothing listens
+
+
+@pytest.fixture
+def project(tmp_path: Path) -> Path:
+    root = tmp_path / "app"
+    answers = Answers("app", root, ProjectSelection.default_set(CATALOG))
+    for relative, data in build_overlay_content(answers, CATALOG).items():
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    _commit_all(root)
+    return root
+
+
+def _commit_all(root: Path) -> None:
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "base"],
+        cwd=root,
+        check=True,
+    )
+
+
+@pytest.fixture
+def server() -> Iterator[dict[str, object]]:
+    """A local app stub; tests set the health body and status codes."""
+    state: dict[str, object] = {"health": (200, b"true"), "root": 200}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802 - http.server naming
+            if self.path.startswith("/api/v1/utils/health-check/"):
+                code, body = state["health"]  # type: ignore[misc]
+            else:
+                code, body = state["root"], b"<html></html>"
+            self.send_response(code)  # type: ignore[arg-type]
+            self.end_headers()
+            self.wfile.write(body)  # type: ignore[arg-type]
+
+        def log_message(self, *args: object) -> None:
+            return
+
+    httpd = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    state["url"] = f"http://127.0.0.1:{httpd.server_address[1]}"
+    yield state
+    httpd.shutdown()
+
+
+def _stub(bin_dir: Path, name: str, log: Path, responses: list[tuple[str, str, int]]) -> None:
+    """A Python stub: the first response whose needle is in argv wins."""
+    script = (
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        "args = ' '.join(sys.argv[1:])\n"
+        f"open({str(log)!r}, 'a').write({name!r} + ' ' + args + '\\n')\n"
+        f"for needle, out, code in {responses!r}:\n"
+        "    if needle in args:\n"
+        "        print(out)\n"
+        "        sys.exit(code)\n"
+        "sys.exit(1)\n"
+    )
+    path = bin_dir / name
+    path.write_text(script, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def _env(tmp_path: Path, **stubs: list[tuple[str, str, int]]) -> dict[str, str]:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for real in ("git", "bash"):
+        found = shutil.which(real)
+        assert found is not None
+        link = bin_dir / real
+        if not link.exists():
+            link.symlink_to(found)
+    for name, responses in stubs.items():
+        _stub(bin_dir, name, tmp_path / "calls.log", responses)
+    env = {key: value for key, value in os.environ.items() if key != "PATH"}
+    env["PATH"] = str(bin_dir)
+    return env
+
+
+def _verify(
+    project: Path, env: dict[str, str], *args: str, base_url: str = CLOSED_URL
+) -> tuple[subprocess.CompletedProcess[str], dict[str, dict[str, str]]]:
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(project / RUNNER),
+            "--json",
+            "--base-url",
+            base_url,
+            "--mailpit-url",
+            CLOSED_URL,
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        cwd=project,
+        env=env,
+        timeout=120,
+        check=False,
+    )
+    report = json.loads(result.stdout)
+    return result, {layer["name"]: layer for layer in report["layers"]}
+
+
+def _calls(tmp_path: Path) -> str:
+    log = tmp_path / "calls.log"
+    return log.read_text(encoding="utf-8") if log.exists() else ""
+
+
+HEALTHY_DOCKER = [
+    ("info", "27.0", 0),
+    ("compose ps --status running -q backend", "3f2a", 0),
+    ("compose ps --status running -q db", "9c1d", 0),
+    ("alembic heads", "1a2b3c (head)", 0),
+    ("alembic check", "No new upgrade operations detected.", 0),
+    ("test -d tests", "", 0),
+    ("scripts/lint.sh", "Success: no issues found", 0),
+    ("createdb", "", 0),
+    ("scripts/tests-start.sh", "======= 128 passed, 3 warnings in 9.1s =======", 0),
+    ("compose build backend", "built", 0),
+]
+
+
+def _docker(*overrides: tuple[str, str, int]) -> list[tuple[str, str, int]]:
+    return [*overrides, *HEALTHY_DOCKER]
+
+
+# --- Skill document -------------------------------------------------------------
+
+
+def test_verify_skill_ships_model_and_user_invocable(project: Path) -> None:
+    text = (project / SKILL).read_text(encoding="utf-8")
+    frontmatter = text.split("---")[1]
+    assert "name: verify" in frontmatter
+    assert "description:" in frontmatter
+    assert "disable-model-invocation" not in frontmatter
+    for needle in (
+        "http://localhost:8000",
+        "http://localhost:8025",
+        "5173",
+        "docker compose watch",
+        "PLAYWRIGHT_BASE_URL=http://localhost:8000 bunx playwright test",
+        ".scratch/evidence/",
+        "Verification Evidence",
+        "ask the user before downloading",
+        "mid-task clarifying question",
+        "project-rules.json",
+        "app_test",
+        "verify_app.py",
+    ):
+        assert needle in text, needle
+
+
+# --- Evidence directory and offline runs -----------------------------------------
+
+
+@POSIX_ONLY
+def test_offline_run_skips_honestly_and_ignores_evidence(project: Path, tmp_path: Path) -> None:
+    result, layers = _verify(project, _env(tmp_path))
+
+    assert result.returncode == 0, result
+    assert (project / ".scratch" / "evidence" / ".gitignore").read_text(encoding="utf-8") == "*\n"
+    assert layers["guard_rules"]["status"] == "PASS"
+    for name in ("live_health", "alembic_migrations", "backend_checks", "frontend_checks"):
+        assert layers[name]["status"] == "SKIP", layers[name]
+    assert "docker compose watch" in layers["live_health"]["detail"]
+    assert "no --screenshot" in layers["screenshots"]["detail"]
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all", ".scratch"],
+        cwd=project,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert status.stdout == ""
+
+
+@POSIX_ONLY
+def test_text_report_lists_every_layer_and_the_summary(project: Path, tmp_path: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, str(project / RUNNER), "--base-url", CLOSED_URL],
+        capture_output=True,
+        text=True,
+        cwd=project,
+        env=_env(tmp_path),
+        timeout=120,
+        check=False,
+    )
+
+    assert result.returncode == 0
+    for name in ("guard_rules", "live_health", "alembic_migrations", "backend_checks",
+                 "frontend_checks", "screenshots"):
+        assert name in result.stdout
+    assert "SKIP" in result.stdout
+    assert "Never present a SKIP as a pass" in result.stdout
+
+
+@POSIX_ONLY
+def test_guard_findings_fail_the_run(project: Path, tmp_path: Path) -> None:
+    route = project / "frontend" / "src" / "routes" / "items.tsx"
+    route.parent.mkdir(parents=True)
+    route.write_text("useEffect(() => {}, [])\n", encoding="utf-8")
+
+    result, layers = _verify(project, _env(tmp_path))
+
+    assert result.returncode == 1
+    assert layers["guard_rules"]["status"] == "FAIL"
+    assert "useEffect" in layers["guard_rules"]["detail"]
+
+
+@POSIX_ONLY
+def test_guard_rules_skip_before_the_first_commit(tmp_path: Path) -> None:
+    root = tmp_path / "fresh"
+    answers = Answers("fresh", root, ProjectSelection.default_set(CATALOG))
+    for relative, data in build_overlay_content(answers, CATALOG).items():
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_bytes(data)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    upstream = root / "frontend" / "src" / "components" / "theme-provider.tsx"
+    upstream.parent.mkdir(parents=True)
+    upstream.write_text("useEffect(() => {}, [])\n", encoding="utf-8")
+
+    result, layers = _verify(root, _env(tmp_path))
+
+    assert result.returncode == 0
+    assert layers["guard_rules"]["status"] == "SKIP"
+    assert "initial commit" in layers["guard_rules"]["detail"]
+
+
+@POSIX_ONLY
+def test_uncommitted_table_changes_are_called_out_when_migrations_cannot_run(
+    project: Path, tmp_path: Path
+) -> None:
+    models = project / "backend" / "app" / "models.py"
+    models.parent.mkdir(parents=True)
+    models.write_text("x = 1\n", encoding="utf-8")
+    _commit_all(project)
+    models.write_text("x = 1\nclass Invoice(SQLModel, table=True):\n    id: int\n", encoding="utf-8")
+
+    _, layers = _verify(project, _env(tmp_path))
+
+    assert layers["alembic_migrations"]["status"] == "SKIP"
+    assert "table=True" in layers["alembic_migrations"]["detail"]
+    assert "NOT verified" in layers["alembic_migrations"]["detail"]
+
+
+# --- Live app ---------------------------------------------------------------------
+
+
+@POSIX_ONLY
+def test_live_health_passes_against_a_healthy_app(
+    project: Path, tmp_path: Path, server: dict[str, object]
+) -> None:
+    _, layers = _verify(project, _env(tmp_path), base_url=str(server["url"]))
+
+    assert layers["live_health"]["status"] == "PASS"
+    assert "Mailpit not reachable" in layers["live_health"]["detail"]
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(
+    ("health", "root"),
+    [((200, b"false"), 200), ((500, b"error"), 200), ((200, b"true"), 404)],
+)
+def test_live_health_fails_on_errors_or_unexpected_payloads(
+    project: Path,
+    tmp_path: Path,
+    server: dict[str, object],
+    health: tuple[int, bytes],
+    root: int,
+) -> None:
+    server["health"], server["root"] = health, root
+
+    result, layers = _verify(project, _env(tmp_path), base_url=str(server["url"]))
+
+    assert result.returncode == 1
+    assert layers["live_health"]["status"] == "FAIL"
+
+
+# --- Docker-backed checks ---------------------------------------------------------
+
+
+@POSIX_ONLY
+def test_running_stack_passes_every_docker_layer(project: Path, tmp_path: Path) -> None:
+    result, layers = _verify(project, _env(tmp_path, docker=_docker()))
+
+    assert result.returncode == 0, result.stdout
+    assert layers["alembic_migrations"]["status"] == "PASS"
+    assert layers["backend_checks"]["status"] == "PASS"
+    assert "128 passed" in layers["backend_checks"]["detail"]
+    assert layers["frontend_checks"]["status"] == "PASS"
+    calls = _calls(tmp_path)
+    assert "docker compose exec -T backend alembic heads" in calls
+    assert "docker compose exec -T backend alembic check" in calls
+    assert "docker compose exec -T backend bash scripts/lint.sh" in calls
+    assert "docker compose build backend" in calls
+    for forbidden in ("compose up", "compose run", "compose down", "install"):
+        assert forbidden not in calls
+
+
+@POSIX_ONLY
+def test_backend_tests_never_touch_the_development_database(
+    project: Path, tmp_path: Path
+) -> None:
+    _verify(project, _env(tmp_path, docker=_docker()))
+
+    calls = _calls(tmp_path)
+    assert "docker compose exec -T db createdb -U postgres app_test" in calls
+    (tests_call,) = [line for line in calls.splitlines() if "tests-start.sh" in line]
+    assert '"${DATABASE_URL%/*}/app_test"' in tests_call
+    assert tests_call.index("app_test") < tests_call.index("alembic upgrade head")
+
+
+@POSIX_ONLY
+def test_backend_tests_missing_from_the_container_are_copied_in(
+    project: Path, tmp_path: Path
+) -> None:
+    env = _env(tmp_path, docker=_docker(("test -d tests", "", 1), ("compose cp", "", 0)))
+
+    _, layers = _verify(project, env)
+
+    assert "docker compose cp backend/tests/. backend:/app/backend/tests" in _calls(tmp_path)
+    assert layers["backend_checks"]["status"] == "PASS"
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(
+    ("override", "expected"),
+    [
+        (("alembic heads", "1a2b (head)\n3c4d (head)", 0), "found 2"),
+        (("alembic check", "New upgrade operations detected: add_column", 1), "alembic revision"),
+        (("alembic check", "ERROR Target database is not up to date.", 1), "scripts/prestart.sh"),
+    ],
+)
+def test_alembic_drift_fails(
+    project: Path, tmp_path: Path, override: tuple[str, str, int], expected: str
+) -> None:
+    result, layers = _verify(project, _env(tmp_path, docker=_docker(override)))
+
+    assert result.returncode == 1
+    assert layers["alembic_migrations"]["status"] == "FAIL"
+    assert expected in layers["alembic_migrations"]["detail"]
+
+
+@POSIX_ONLY
+def test_failing_backend_tests_fail_with_counts(project: Path, tmp_path: Path) -> None:
+    failing = ("scripts/tests-start.sh", "==== 2 failed, 126 passed in 9.0s ====", 1)
+
+    result, layers = _verify(project, _env(tmp_path, docker=_docker(failing)))
+
+    assert result.returncode == 1
+    assert layers["backend_checks"]["status"] == "FAIL"
+    assert "2 failed, 126 passed" in layers["backend_checks"]["detail"]
+
+
+@POSIX_ONLY
+def test_stopped_backend_container_skips_docker_layers(project: Path, tmp_path: Path) -> None:
+    stopped = _docker(
+        ("compose ps --status running -q backend", "", 0),
+        ("compose ps --status running -q db", "", 0),
+    )
+
+    result, layers = _verify(project, _env(tmp_path, docker=stopped))
+
+    assert result.returncode == 0
+    assert layers["alembic_migrations"]["status"] == "SKIP"
+    assert layers["backend_checks"]["status"] == "SKIP"
+    assert "alembic" not in _calls(tmp_path)
+
+
+@POSIX_ONLY
+def test_frontend_build_failure_in_docker_fails(project: Path, tmp_path: Path) -> None:
+    broken = ("compose build backend", "error TS2322: Type 'string' is not assignable", 1)
+
+    result, layers = _verify(project, _env(tmp_path, docker=_docker(broken)))
+
+    assert result.returncode == 1
+    assert layers["frontend_checks"]["status"] == "FAIL"
+    assert "TS2322" in layers["frontend_checks"]["detail"]
+
+
+@POSIX_ONLY
+def test_skip_docker_build_is_reported_as_skip(project: Path, tmp_path: Path) -> None:
+    _, layers = _verify(project, _env(tmp_path, docker=_docker()), "--skip-docker-build")
+
+    assert layers["frontend_checks"]["status"] == "SKIP"
+    assert "compose build" not in _calls(tmp_path)
+
+
+@POSIX_ONLY
+def test_stopped_docker_daemon_skips_the_frontend_build(project: Path, tmp_path: Path) -> None:
+    _, layers = _verify(project, _env(tmp_path, docker=_docker(("info", "", 1))))
+
+    assert layers["frontend_checks"]["status"] == "SKIP"
+    assert "daemon" in layers["frontend_checks"]["detail"]
+
+
+# --- Local Bun ----------------------------------------------------------------------
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(("code", "status"), [(0, "PASS"), (1, "FAIL")])
+def test_local_bun_runs_biome_and_strict_tsc(
+    project: Path, tmp_path: Path, code: int, status: str
+) -> None:
+    (project / "frontend" / "node_modules").mkdir(parents=True)
+    env = _env(tmp_path, bunx=[("tsc -p tsconfig.build.json", "tsc output", code), ("biome", "", 0)])
+
+    _, layers = _verify(project, env)
+
+    assert layers["frontend_checks"]["status"] == status
+    calls = _calls(tmp_path)
+    assert "bunx biome check ./" in calls
+    assert "bunx tsc -p tsconfig.build.json" in calls
+
+
+# --- Screenshot evidence ------------------------------------------------------------
+
+
+@POSIX_ONLY
+def test_valid_screenshots_pass(project: Path, tmp_path: Path) -> None:
+    evidence = project / ".scratch" / "evidence"
+    evidence.mkdir(parents=True)
+    (evidence / "login.png").write_bytes(PNG)
+    (evidence / "items.jpg").write_bytes(b"\xff\xd8\xff\xe0" + b"\0" * 16)
+    (evidence / "mail.webp").write_bytes(b"RIFF\0\0\0\0WEBPVP8 ")
+
+    result, layers = _verify(
+        project,
+        _env(tmp_path),
+        "--screenshot", ".scratch/evidence/login.png",
+        "--screenshot", ".scratch/evidence/items.jpg",
+        "--screenshot", str(evidence / "mail.webp"),
+    )
+
+    assert result.returncode == 0
+    assert layers["screenshots"]["status"] == "PASS"
+    assert "3 screenshot(s)" in layers["screenshots"]["detail"]
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(
+    ("relative", "data", "problem"),
+    [
+        (".scratch/evidence/missing.png", None, "missing"),
+        (".scratch/evidence/empty.png", b"", "empty"),
+        (".scratch/evidence/notes.png", b"not an image", "not a PNG"),
+        ("frontend/shot.png", PNG, "not inside .scratch/evidence/"),
+        (".scratch/evidence/../escape.png", PNG, "not inside .scratch/evidence/"),
+    ],
+)
+def test_invalid_screenshots_fail(
+    project: Path, tmp_path: Path, relative: str, data: bytes | None, problem: str
+) -> None:
+    (project / ".scratch" / "evidence").mkdir(parents=True)
+    if data is not None:
+        target = project / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+    result, layers = _verify(project, _env(tmp_path), "--screenshot", relative)
+
+    assert result.returncode == 1
+    assert layers["screenshots"]["status"] == "FAIL"
+    assert problem in layers["screenshots"]["detail"]
+
+
+@POSIX_ONLY
+def test_an_existing_evidence_gitignore_gains_the_wildcard(project: Path, tmp_path: Path) -> None:
+    evidence = project / ".scratch" / "evidence"
+    evidence.mkdir(parents=True)
+    (evidence / ".gitignore").write_text("*.tmp\n", encoding="utf-8")
+
+    _verify(project, _env(tmp_path))
+
+    assert (evidence / ".gitignore").read_text(encoding="utf-8") == "*.tmp\n*\n"

@@ -104,6 +104,7 @@ def test_every_shipped_skill_hands_off_only_to_shipped_skills(
     }
     flow_skills = {name for name in skills if name not in owner}
     assert "deploy" in flow_skills
+    assert "verify" in flow_skills
 
     unresolved: list[str] = []
     for name, text in sorted(skills.items()):

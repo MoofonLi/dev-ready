@@ -1017,6 +1017,7 @@ def test_stop_blocks_use_effect_written_during_the_turn(
     project: Path, tmp_path: Path, agent: str
 ) -> None:
     _git_project(project)
+    _commit_all(project)
     env = _tool_path_env(tmp_path)
     _start_turn(project, agent, env)
     route = project / "frontend" / "src" / "routes" / "items.tsx"
@@ -1103,6 +1104,22 @@ def test_check_reports_findings_across_the_working_tree(project: Path, tmp_path:
 
 
 @POSIX_ONLY
+def test_anti_slop_waits_for_the_first_commit(project: Path, tmp_path: Path) -> None:
+    # Before any commit, upstream files look new: Stop and --check must not flag them.
+    _git_project(project)
+    upstream = project / "frontend" / "src" / "components" / "theme-provider.tsx"
+    upstream.parent.mkdir(parents=True)
+    env = _tool_path_env(tmp_path)
+    _start_turn(project, "claude", env)
+    upstream.write_text("useEffect(() => {}, [])\n", encoding="utf-8")
+
+    assert _stop_allowed(_run(project, "claude", "Stop", _stop_payload("claude", project), env=env))
+    result = _check(project, env)
+    assert result.returncode == 3
+    assert "initial commit" in result.stdout
+
+
+@POSIX_ONLY
 def test_check_passes_a_clean_working_tree(project: Path, tmp_path: Path) -> None:
     _git_project(project)
     (project / "backend" / "app" / "models.py").write_text(
@@ -1124,6 +1141,7 @@ def test_check_warns_and_fails_open_on_malformed_project_rules(
     project: Path, tmp_path: Path
 ) -> None:
     _git_project(project)
+    _commit_all(project)
     _write_rules(project, "{not json")
 
     result = _check(project, _tool_path_env(tmp_path))
@@ -1142,8 +1160,8 @@ def _docker_stub(log: Path, *, running: bool) -> str:
         f'echo "$@" >> "{log}"\n'
         'case "$1 $2" in\n'
         f'  "compose ps") {container}; exit 0 ;;\n'
-        '  "compose exec") if grep -q BAD; then echo "stdin:1:1: F821 docker stub lint error"; '
-        "exit 1; fi; exit 0 ;;\n"
+        '  "compose exec") if grep -q BAD; then case "$*" in *format*) exit 1 ;; esac; '
+        'echo "stdin:1:1: F821 docker stub lint error"; exit 1; fi; exit 0 ;;\n'
         "esac\n"
         "exit 1\n"
     )
@@ -1165,6 +1183,7 @@ def test_stop_lints_backend_files_inside_the_running_container(
     )
 
     assert "F821 docker stub lint error" in reason
+    assert "would be reformatted" in reason
     assert "app/bad.py" in reason
     calls = log.read_text(encoding="utf-8")
     assert "compose exec -T backend ruff check --stdin-filename app/bad.py -" in calls

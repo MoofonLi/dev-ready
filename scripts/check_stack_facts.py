@@ -124,6 +124,22 @@ STACK_FACTS: dict[str, SourceFact] = {
 }
 
 
+_HEALTH_CHECK_SOURCES = (
+    _file("backend/app/core/config.py", 'API_V1_STR: str = "/api/v1"'),
+    _file(
+        "backend/app/main.py",
+        "app.include_router(api_router, prefix=settings.API_V1_STR)",
+    ),
+    _file("backend/app/api/main.py", "api_router.include_router(utils.router)"),
+    _file(
+        "backend/app/api/routes/utils.py",
+        'APIRouter(prefix="/utils"',
+        '@router.get("/health-check/")',
+    ),
+)
+_VERIFY_SKILL = ".agents/skills/verify/SKILL.md"
+_VERIFY_RUNNER = ".agents/skills/verify/scripts/verify_app.py"
+
 GENERATED_CONFIG_FACTS = (
     ClaimFact(
         "AGENTS.md superuser lifecycle",
@@ -351,19 +367,102 @@ GENERATED_CONFIG_FACTS = (
         "deploy skill health-check path",
         ".agents/skills/deploy/SKILL.md",
         ("/api/v1/utils/health-check/",),
-        (
-            _file("backend/app/core/config.py", 'API_V1_STR: str = "/api/v1"'),
-            _file(
-                "backend/app/main.py",
-                "app.include_router(api_router, prefix=settings.API_V1_STR)",
+        _HEALTH_CHECK_SOURCES,
+    ),
+    *(
+        ClaimFact(
+            f"verify {label}",
+            path,
+            claims,
+            sources,
+        )
+        for label, path, claims, sources in (
+            (
+                "skill local URLs",
+                _VERIFY_SKILL,
+                ("http://localhost:8000", "http://localhost:8025", "docker compose watch"),
+                (_file("compose.override.yml", '"8000:8000"', '"8025:8025"', "watch:"),),
             ),
-            _file("backend/app/api/main.py", "api_router.include_router(utils.router)"),
-            _file(
-                "backend/app/api/routes/utils.py",
-                'APIRouter(prefix="/utils"',
-                '@router.get("/health-check/")',
+            (
+                "skill health-check path",
+                _VERIFY_SKILL,
+                ("/api/v1/utils/health-check/",),
+                _HEALTH_CHECK_SOURCES,
             ),
-        ),
+            (
+                "runner health-check path",
+                _VERIFY_RUNNER,
+                ("/api/v1/utils/health-check/",),
+                _HEALTH_CHECK_SOURCES,
+            ),
+            (
+                "skill Playwright against the running stack",
+                _VERIFY_SKILL,
+                ("PLAYWRIGHT_BASE_URL=http://localhost:8000 bunx playwright test", "frontend/tests/"),
+                (
+                    _file("frontend/playwright.config.ts", "process.env.PLAYWRIGHT_BASE_URL"),
+                    _directory("frontend/tests"),
+                ),
+            ),
+            (
+                "skill frontend served and built by the backend image",
+                _VERIFY_SKILL,
+                (
+                    "FastAPI serves the built frontend",
+                    "docker compose build backend",
+                    "tsc -p tsconfig.build.json",
+                    "vite build",
+                ),
+                (
+                    _file(
+                        "backend/Dockerfile",
+                        "AS frontend-build",
+                        "RUN bun run build",
+                        "COPY --from=frontend-build /app/backend/app/frontend",
+                    ),
+                    _file("frontend/package.json", '"build": "tsc -p tsconfig.build.json && vite build"'),
+                ),
+            ),
+            (
+                "skill backend checks",
+                _VERIFY_SKILL,
+                # The scripts themselves are STACK_FACTS; this pins running them in the container.
+                ("scripts/lint.sh", "scripts/tests-start.sh"),
+                (
+                    _file(
+                        "backend/README.md", "docker compose exec backend bash scripts/tests-start.sh"
+                    ),
+                ),
+            ),
+            (
+                "skill isolated test database",
+                _VERIFY_SKILL,
+                ("app_test", "deletes every user and item"),
+                (_file("backend/tests/conftest.py", "delete(Item)", "delete(User)"),),
+            ),
+            (
+                "runner isolated test database",
+                _VERIFY_RUNNER,
+                ('${DATABASE_URL%/*}/', "app_test", "createdb", "backend:/app/backend/tests"),
+                (
+                    _file("compose.yml", "DATABASE_URL: postgresql://", "@db:5432/app"),
+                    _file("backend/Dockerfile", "WORKDIR /app/backend/"),
+                    _file("backend/tests/conftest.py", "delete(Item)", "delete(User)"),
+                ),
+            ),
+            (
+                "skill Alembic migration commands",
+                _VERIFY_SKILL,
+                ("uv run alembic revision --autogenerate", "uv run alembic upgrade head"),
+                (
+                    _file(
+                        "backend/README.md",
+                        "uv run alembic revision --autogenerate",
+                        "uv run alembic upgrade head",
+                    ),
+                ),
+            ),
+        )
     ),
 )
 
