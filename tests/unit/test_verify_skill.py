@@ -265,6 +265,21 @@ def test_guard_rules_skip_before_the_first_commit(tmp_path: Path) -> None:
 
 
 @POSIX_ONLY
+def test_an_old_guard_without_check_mode_is_a_skip_not_a_pass(
+    project: Path, tmp_path: Path
+) -> None:
+    # A v1.3 guard.py ignores unknown arguments and exits 0 without checking anything.
+    (project / ".agents" / "hooks" / "guard.py").write_text(
+        "import sys\nsys.exit(0)\n", encoding="utf-8"
+    )
+
+    _, layers = _verify(project, _env(tmp_path))
+
+    assert layers["guard_rules"]["status"] == "SKIP"
+    assert "Update Mode" in layers["guard_rules"]["detail"]
+
+
+@POSIX_ONLY
 def test_uncommitted_table_changes_are_called_out_when_migrations_cannot_run(
     project: Path, tmp_path: Path
 ) -> None:

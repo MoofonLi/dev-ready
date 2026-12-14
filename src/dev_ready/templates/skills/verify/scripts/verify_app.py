@@ -144,8 +144,14 @@ def guard_rules() -> Layer:
     if not GUARD.is_file():
         return Layer("guard_rules", "SKIP", ".agents/hooks/guard.py is missing")
     outcome = run([sys.executable, str(GUARD), "--check"], timeout=180)
+    if outcome.returncode == 0 and "Agent Guard Hooks check" not in outcome.output:
+        return Layer(
+            "guard_rules",
+            "SKIP",
+            ".agents/hooks/guard.py predates `--check`; refresh it with dev-ready Update Mode",
+        )
     status = {0: "PASS", 3: "SKIP"}.get(outcome.returncode, "FAIL")
-    return Layer("guard_rules", status, outcome.output or "no output")
+    return Layer("guard_rules", status, outcome.output)
 
 
 # --- Layer 2: the running app -------------------------------------------------
