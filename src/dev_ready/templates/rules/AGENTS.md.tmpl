@@ -40,7 +40,7 @@
 
 ## Standards Source
 
-This `AGENTS.md` is the project's Standards Source; keep it short. Follow the **Guardrail Ratchet**: when the user corrects a recurring mistake or a bug is fixed, propose a test or a `.agents/hooks/project-rules.json` rule that stops it recurring, instead of adding prose here. Route every new rule: project identity facts and configuration decisions go in `## Project context` below; a repeatable multi-step workflow becomes a skill in `.agents/skills/<name>/` (with scripts); a red-line prohibition becomes a `.agents/hooks/project-rules.json` rule or a test.
+This `AGENTS.md` is the project's Standards Source; keep it short. Follow the **Guardrail Ratchet**: when the user corrects a recurring mistake or a bug is fixed, propose a test or a `.agents/hooks/project-rules.json` rule that stops it recurring, instead of adding prose here. Route every new rule: project identity facts and configuration decisions go in `## Project context` below; a repeatable multi-step procedure becomes a skill in `.agents/skills/<name>/` (with scripts); a red-line prohibition becomes a `.agents/hooks/project-rules.json` rule or a test.
 
 - Never hand-edit the generated frontend API client or the generated route tree; regenerate them with `bash scripts/generate-client.sh` (the upstream client-generation script).
 - A model change requires an Alembic migration.

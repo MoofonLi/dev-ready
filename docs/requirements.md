@@ -50,5 +50,5 @@ Status: v1.4 product contract (governed by [ADR-032](decisions/adr-032-v1-simpli
 - First-class tested workflows for container platforms or Vercel (recorded as a roadmap candidate).
 - Secondary application templates (e.g. Next.js).
 - Submitting plugins to external human-reviewed storefronts, or gating a release on their review queues (repository-hosted plugins ship with every version, ADR-036).
-- Retrofitting `.bob/skills` , Agent Guard Hooks, or `.agents/hooks/project-rules.json` into pre-v1.3 projects during update mode.
+- Retrofitting `.bob/skills`, Agent Guard Hooks, or `.agents/hooks/project-rules.json` into pre-v1.3 projects during update mode.
 - Blocking every conversational `Stop` turn on live browser screenshots; Verification Evidence is required at completion through `/verify` (ADR-037).

@@ -36,7 +36,7 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 
 - **Built-in `/verify` and Verification Evidence (ADR-037 / FR-74)**: every project ships a `verify` skill that proves observable work in the running app at `http://localhost:8000` (real-browser screenshots in `.scratch/evidence/`, Mailpit, Alembic head and `alembic check`, backend lint and tests on a separate `app_test` database, frontend types and build) and reports every PASS, FAIL, and SKIP; `webapp-testing` leaves the Scenario Bundle's default recommendation.
 - **Docker-aware, anti-slop Agent Guard Hooks (FR-75, FR-76)**: turn-end `ruff` falls back to the running `backend` container; destructive Git commands are gated in all four agents; newly written `useEffect` in routes/components and checker-silencing comments are blocked without touching upstream lines.
-- **Project Guard Rules and the Guardrail Ratchet (FR-77)**: a user-owned `.agents/hooks/project-rules.json` that Update Mode never overwrites, and an `AGENTS.md` that routes identity facts, workflows, and red lines to the right mechanism.
+- **Project Guard Rules and the Guardrail Ratchet (FR-77)**: a user-owned `.agents/hooks/project-rules.json` that Update Mode never overwrites, and an `AGENTS.md` that routes identity facts, procedures, and red lines to the right mechanism.
 
 ## Known candidates (unscheduled)
 

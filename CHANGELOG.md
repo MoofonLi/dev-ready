@@ -15,7 +15,7 @@ All notable changes to dev-ready are documented here.
 
 - **Turn-end lint checks now work when you run everything in Docker.** If `ruff` is not installed on your computer, the guard checks the changed backend files inside the already-running `backend` container. It never starts a container or installs anything.
 - **Real-browser testing is built in, not an extra.** The interview no longer recommends `webapp-testing`, whose scripts expected a separate dev server on port `5173`. It stays available with `--with webapp-testing`, so existing projects keep updating cleanly.
-- **`AGENTS.md` stays short.** Instead of collecting more and more prose rules, it now tells the AI to turn repeated corrections into tests or guard rules, keep project facts in `## Project context`, and package repeatable workflows as skills.
+- **`AGENTS.md` stays short.** Instead of collecting more and more prose rules, it now tells the AI to turn repeated corrections into tests or guard rules, keep project facts in `## Project context`, and package repeatable procedures as skills.
 - **Updating a project brings in `/verify` and the new guard script,** and never touches `.agents/hooks/project-rules.json`.
 - **The `react-doctor` skill runs `bun run doctor`** to match the project's Bun toolchain.
 
