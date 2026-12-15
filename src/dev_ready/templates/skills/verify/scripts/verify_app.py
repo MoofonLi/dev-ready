@@ -32,6 +32,7 @@ import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Literal
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 BACKEND = PROJECT_ROOT / "backend"
@@ -52,7 +53,7 @@ CONTAINER_TESTS = (
 @dataclass
 class Layer:
     name: str
-    status: str  # PASS, FAIL, or SKIP
+    status: Literal["PASS", "FAIL", "SKIP"]
     detail: str
 
 
@@ -288,9 +289,20 @@ def ensure_test_database() -> Outcome:
     return outcome
 
 
+def run_with_test_db(
+    command: list[str], cwd: Path = PROJECT_ROOT, env: dict[str, str] | None = None
+) -> Outcome:
+    database = ensure_test_database()
+    if database.returncode != 0:
+        return Outcome(
+            database.returncode, f"could not create `{TEST_DATABASE}`: {database.output}"
+        )
+    return run(command, cwd=cwd, timeout=1200, env=env)
+
+
 def backend_checks() -> Layer:
     if service_running("backend"):
-        if run(backend_exec("test", "-d", "tests"), timeout=30).returncode != 0:
+        if (BACKEND / "tests").is_dir():
             copy = run(
                 [
                     docker() or "docker",
@@ -306,21 +318,14 @@ def backend_checks() -> Layer:
                     "backend_checks", "FAIL", f"could not copy backend/tests:\n{tail(copy.output)}"
                 )
         lint = run(backend_exec("bash", "scripts/lint.sh"), timeout=600)
-        database = ensure_test_database()
-        tests = (
-            run(backend_exec("bash", "-c", CONTAINER_TESTS), timeout=1200)
-            if database.returncode == 0
-            else Outcome(
-                database.returncode, f"could not create `{TEST_DATABASE}`: {database.output}"
-            )
-        )
+        tests = run_with_test_db(backend_exec("bash", "-c", CONTAINER_TESTS))
         where = f"in the running backend container, tests on the `{TEST_DATABASE}` database"
     elif (BACKEND / ".venv" / "bin").is_dir():
         env = local_backend_env()
         lint = run(["bash", "scripts/lint.sh"], cwd=BACKEND, timeout=600, env=env)
         password = dotenv("POSTGRES_PASSWORD")
         if not (service_running("db") and port_open(5432) and password):
-            status = "FAIL" if lint.returncode != 0 else "SKIP"
+            status: Literal["FAIL", "SKIP"] = "FAIL" if lint.returncode != 0 else "SKIP"
             return Layer(
                 "backend_checks",
                 status,
@@ -328,19 +333,11 @@ def backend_checks() -> Layer:
                 f"tests NOT run: the `db` container is not running; {START_HINT}"
                 + (f"\n{tail(lint.output)}" if lint.returncode else ""),
             )
-        database = ensure_test_database()
         env["DATABASE_URL"] = f"postgresql://postgres:{password}@localhost:5432/{TEST_DATABASE}"
-        tests = (
-            run(
-                ["bash", "-c", "alembic upgrade head && bash scripts/tests-start.sh"],
-                cwd=BACKEND,
-                timeout=1200,
-                env=env,
-            )
-            if database.returncode == 0
-            else Outcome(
-                database.returncode, f"could not create `{TEST_DATABASE}`: {database.output}"
-            )
+        tests = run_with_test_db(
+            ["bash", "-c", "alembic upgrade head && bash scripts/tests-start.sh"],
+            cwd=BACKEND,
+            env=env,
         )
         where = f"with backend/.venv, tests on the `{TEST_DATABASE}` database"
     else:

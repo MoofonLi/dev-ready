@@ -37,6 +37,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TURN_STATE = PROJECT_ROOT / ".git" / "dev-ready-guard-turn.json"
@@ -84,7 +85,7 @@ HOOK_EFFECT_REASON = (
     "comment naming the external browser API it synchronises with. If there is no "
     "such API, derive the value during render or use TanStack Query instead."
 )
-EXTERNAL_SYNC_MARKER = "// external-sync:"
+EXTERNAL_SYNC_MARKER = re.compile(r"//\s*external-sync:[ \t]*\S")
 TAPE_REASON = "Fix the underlying type or lint error instead of silencing the checker."
 
 PATH_KEYS = ("file_path", "path", "Path", "TargetFile", "notebook_path")
@@ -333,7 +334,11 @@ PY_TAPE = (
 
 @dataclass(frozen=True)
 class Written:
-    """Text written to one project file: its new lines and its full new text."""
+    """Text written to one project file: new lines and the resulting file text.
+
+    For `apply_patch` payloads only `+` lines are available in `text`, while
+    `marker_context` holds the pre-edit on-disk text.
+    """
 
     path: str
     added: str
@@ -347,7 +352,7 @@ class Rule:
     include: tuple[re.Pattern[str], ...]
     exclude: tuple[re.Pattern[str], ...]
     forbid: re.Pattern[str]
-    scope: str
+    scope: Literal["added_lines", "file"]
     message: str
 
     def applies_to(self, path: str) -> bool:
@@ -371,7 +376,7 @@ def slop_findings(item: Written) -> list[str]:
             if path.startswith(("frontend/src/routes/", "frontend/src/components/")):
                 findings.append(f"{path}: {USE_EFFECT_REASON}")
             elif path.startswith("frontend/src/hooks/") and not any(
-                EXTERNAL_SYNC_MARKER in text for text in (item.text, item.marker_context)
+                EXTERNAL_SYNC_MARKER.search(text) for text in (item.text, item.marker_context)
             ):
                 findings.append(f"{path}: {HOOK_EFFECT_REASON}")
         findings += [
@@ -418,12 +423,17 @@ def string_list(value: object) -> list[str] | None:
     return None
 
 
-def load_project_rules() -> list[Rule]:
-    """Read the user's Project Guard Rules; skip anything malformed (fail open)."""
+def load_project_rules() -> tuple[list[Rule], bool]:
+    """Read the user's Project Guard Rules; skip anything malformed (fail open).
+
+    Returns ``(rules, invalid_json)`` so ``--check`` can warn without re-reading.
+    """
     try:
         data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return [], False
     except (OSError, ValueError):
-        return []
+        return [], True
     entries = data.get("rules") if isinstance(data, dict) else None
     rules: list[Rule] = []
     for entry in entries if isinstance(entries, list) else []:
@@ -452,7 +462,7 @@ def load_project_rules() -> list[Rule]:
                 message=message if isinstance(message, str) else "Forbidden pattern.",
             )
         )
-    return rules
+    return rules, False
 
 
 def rule_findings(item: Written, rules: list[Rule]) -> list[str]:
@@ -464,8 +474,9 @@ def rule_findings(item: Written, rules: list[Rule]) -> list[str]:
     ]
 
 
-def findings_for(items: list[Written]) -> list[str]:
-    rules = load_project_rules()
+def findings_for(items: list[Written], rules: list[Rule] | None = None) -> list[str]:
+    if rules is None:
+        rules, _ = load_project_rules()
     findings: list[str] = []
     for item in items:
         findings += slop_findings(item) + rule_findings(item, rules)
@@ -530,7 +541,8 @@ def tool_writes(event: dict, name: str, args: dict) -> list[Written]:
                 continue
             on_disk = read_text(relative)
             for new, old in pairs:
-                writes.append(Written(relative, new_lines(new, old or on_disk), new, on_disk))
+                full_text = on_disk.replace(old, new, 1) if old and old in on_disk else new
+                writes.append(Written(relative, new_lines(new, old or on_disk), full_text, on_disk))
     patches = strings(args, ("patch", "input")) + [
         command for command in strings(args, COMMAND_KEYS) if "*** Begin Patch" in command
     ]
@@ -641,13 +653,17 @@ def added_lines_by_file(paths: list[str]) -> dict[str, str]:
         return {}
     added: dict[str, list[str]] = {}
     current: list[str] | None = None
+    in_hunk = False
     for line in result.stdout.splitlines():
-        if line.startswith("+++ "):
+        if line.startswith("diff --git "):
+            current = None
+            in_hunk = False
+        elif not in_hunk and line.startswith("+++ "):
             target = line[4:].rstrip("\t")
             current = added.setdefault(target[2:], []) if target.startswith("b/") else None
-        elif line.startswith("diff --git "):
-            current = None
-        elif current is not None and line.startswith("+"):
+        elif line.startswith("@@ "):
+            in_hunk = True
+        elif in_hunk and current is not None and line.startswith("+"):
             current.append(line[1:])
     return {path: "\n".join(lines) for path, lines in added.items()}
 
@@ -660,7 +676,7 @@ def changed_writes(entries: dict[str, str]) -> list[Written]:
     writes: list[Written] = []
     for path in paths:
         text = read_text(path)
-        added = diffs.get(path, text) if entries[path] != "??" else text
+        added = diffs.get(path, "") if entries[path] != "??" else text
         writes.append(Written(path, added, text))
     return writes
 
@@ -785,11 +801,9 @@ def check_working_tree() -> int:
         )
         return 3
     writes = changed_writes(entries)
-    findings = findings_for(writes)
-    try:
-        if PROJECT_RULES.is_file():
-            json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    rules, invalid_rules = load_project_rules()
+    findings = findings_for(writes, rules)
+    if invalid_rules:
         print("warning: .agents/hooks/project-rules.json is not valid JSON; its rules were skipped")
     print(
         f"Agent Guard Hooks check: {len(writes)} changed file(s) scanned, "

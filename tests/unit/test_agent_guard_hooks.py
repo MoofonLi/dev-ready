@@ -815,9 +815,14 @@ def test_use_effect_in_a_hook_needs_an_external_sync_marker(project: Path, agent
 
     blocked = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, EFFECT))
     marked = "// external-sync: navigator.onLine events\n" + EFFECT
+    empty_marker = "// external-sync:   \n" + EFFECT
     allowed = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, marked))
+    rejected_empty = _run(
+        project, agent, "PreToolUse", _write_payload(agent, project, relative, empty_marker)
+    )
 
     assert "external-sync" in _blocked_reason(agent, blocked)
+    assert "external-sync" in _blocked_reason(agent, rejected_empty)
     assert _is_pass_through(allowed), allowed
 
 
@@ -987,6 +992,37 @@ def test_an_invalid_rule_does_not_disable_the_others(project: Path) -> None:
     )
 
 
+def test_file_scoped_project_rule_evaluates_full_file_on_pre_tool_edit(project: Path) -> None:
+    _write_rules(
+        project,
+        {
+            "schema_version": 1,
+            "rules": [
+                {
+                    "id": "no-todo",
+                    "paths": ["backend/**/*.py"],
+                    "forbid_regex": "TODO",
+                    "scope": "file",
+                    "message": "Resolve TODOs before finishing.",
+                }
+            ],
+        },
+    )
+    target = project / "backend" / "app" / "a.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("# TODO: later\nx = 1\n", encoding="utf-8")
+
+    # Editing an unrelated line keeps the existing TODO in the file -> blocked.
+    keep_todo = _replace_payload("claude", project, str(target), "x = 1", "x = 2")
+    assert "[project-rule:no-todo]" in _blocked_reason(
+        "claude", _run(project, "claude", "PreToolUse", keep_todo)
+    )
+
+    # Removing the TODO clears the file-scoped rule -> allowed.
+    fix_todo = _replace_payload("claude", project, str(target), "# TODO: later\n", "")
+    assert _is_pass_through(_run(project, "claude", "PreToolUse", fix_todo))
+
+
 # --- Stop and --check: anti-slop and Project Guard Rules on changed files ------
 
 
@@ -1048,6 +1084,23 @@ def test_stop_judges_only_the_lines_a_turn_adds_to_upstream_files(
     models.write_text("x = 1  # type: ignore\ny = 2\n", encoding="utf-8")
 
     assert _stop_allowed(_run(project, "claude", "Stop", _stop_payload("claude", project), env=env))
+
+
+@POSIX_ONLY
+def test_mode_only_change_on_upstream_file_is_not_flagged(project: Path, tmp_path: Path) -> None:
+    _git_project(project)
+    hook = project / "frontend" / "src" / "hooks" / "useMobile.ts"
+    hook.parent.mkdir(parents=True)
+    hook.write_text("React.useEffect(() => {}, [])\n", encoding="utf-8")
+    _commit_all(project)
+    env = _tool_path_env(tmp_path)
+    _start_turn(project, "claude", env)
+    hook.chmod(0o755)
+
+    assert _stop_allowed(_run(project, "claude", "Stop", _stop_payload("claude", project), env=env))
+    result = _check(project, env)
+    assert result.returncode == 0, result
+    assert "0 finding(s)" in result.stdout
 
 
 @POSIX_ONLY

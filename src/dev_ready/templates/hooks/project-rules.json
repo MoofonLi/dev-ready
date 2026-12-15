@@ -12,8 +12,8 @@
     },
     {
       "id": "no-print-in-backend",
-      "paths": ["backend/app/**/*.py"],
-      "exclude_paths": ["backend/app/tests/**"],
+      "paths": ["backend/**/*.py"],
+      "exclude_paths": ["backend/tests/**"],
       "forbid_regex": "^\\s*print\\(",
       "scope": "added_lines",
       "message": "Use the logging module instead of print() in backend code."

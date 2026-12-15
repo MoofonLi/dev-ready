@@ -150,7 +150,7 @@ HEALTHY_DOCKER = [
     ("compose ps --status running -q db", "9c1d", 0),
     ("alembic heads", "1a2b3c (head)", 0),
     ("alembic check", "No new upgrade operations detected.", 0),
-    ("test -d tests", "", 0),
+    ("compose cp", "", 0),
     ("scripts/lint.sh", "Success: no issues found", 0),
     ("createdb", "", 0),
     ("scripts/tests-start.sh", "======= 128 passed, 3 warnings in 9.1s =======", 0),
@@ -364,10 +364,11 @@ def test_backend_tests_never_touch_the_development_database(
 
 
 @POSIX_ONLY
-def test_backend_tests_missing_from_the_container_are_copied_in(
+def test_backend_tests_are_synced_into_the_container_when_present(
     project: Path, tmp_path: Path
 ) -> None:
-    env = _env(tmp_path, docker=_docker(("test -d tests", "", 1), ("compose cp", "", 0)))
+    (project / "backend" / "tests").mkdir(parents=True)
+    env = _env(tmp_path, docker=_docker())
 
     _, layers = _verify(project, env)
 
