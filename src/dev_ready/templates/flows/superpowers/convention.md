@@ -1,1 +1,1 @@
-Plans live under `docs/superpowers/plans/` and design documents live under `docs/superpowers/specs/`.
+Plans live under `docs/superpowers/plans/` and design documents live under `docs/superpowers/specs/`. `verification-before-completion` includes running `/verify` and handing over its Verification Evidence whenever the change is observable.

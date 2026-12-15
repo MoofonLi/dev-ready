@@ -6,6 +6,8 @@ CANONICAL_SKILLS_ROOT: tuple[str, ...] = (".agents", "skills")
 
 _INFRASTRUCTURE_SKILL_PATHS = (
     (Path("skills", "deploy"), Path(".agents", "skills", "deploy")),
+    # Verify Skill (ADR-037): live-stack checks and Verification Evidence.
+    (Path("skills", "verify"), Path(".agents", "skills", "verify")),
 )
 
 # Agent Guard Hooks (ADR-036): one shared script, one thin config per agent.
@@ -15,6 +17,8 @@ _AGENT_GUARD_HOOK_PATHS = (
     (Path("hooks", "claude-settings.json"), Path(".claude", "settings.json")),
     (Path("hooks", "codex-hooks.json"), Path(".codex", "hooks.json")),
     (Path("hooks", "bob-settings.json"), Path(".bob", "settings.json")),
+    # Project Guard Rules (ADR-037): user-owned; Update Mode never overwrites it.
+    (Path("hooks", "project-rules.json"), Path(".agents", "hooks", "project-rules.json")),
 )
 
 _DOCUMENTATION_SCAFFOLD_PATHS = (

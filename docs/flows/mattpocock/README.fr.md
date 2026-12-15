@@ -14,3 +14,5 @@ Basé sur les compétences d'ingénierie de Matt Pocock. C'est vous qui lancez c
 | Première mise en ligne | `/deploy` | Vous le tapez vous-même. L'IA vérifie votre configuration GitHub, remplit les réglages de votre serveur, lance les vérifications, confirme que le site en ligne répond et marque la version avec la date. |
 | Chaque mise en ligne suivante | `/deploy` | L'IA relance tests et vérifications, met en ligne, confirme que le site répond et marque la version `vYYYY.MM.DD`. En cas d'échec, elle vous dit comment revenir en arrière. |
 | Je ne sais pas par où commencer | Demandez à votre agent | Dites ce que vous voulez faire et demandez par où commencer. Il lit ce tableau dans le `README.md` de votre projet. |
+
+Quelle que soit la situation, avant d'annoncer qu'un changement visible est terminé, l'IA lance `/verify` : elle teste l'application en marche sur `http://localhost:8000`, enregistre des captures des écrans modifiés dans `.scratch/evidence/`, puis vous dit quels contrôles ont réussi, lesquels ont échoué, et lesquels elle a dû sauter et pourquoi. Vous pouvez aussi taper `/verify` vous-même à tout moment.

@@ -14,3 +14,5 @@
 | 第一次上線 | `/finishing-a-development-branch → /deploy` （由你輸入 `/deploy`） | AI 收好尾之後，由你自己打 `/deploy`。它會在 GitHub 上填好伺服器要的設定、上線前跑一輪檢查、確認網站有回應，再用日期標記這個版本。 |
 | 之後每次上線 | `/finishing-a-development-branch → /deploy` （由你輸入 `/deploy`） | AI 絕不會自己上線。`/finishing-a-development-branch` 做完後，打 `/deploy`：它會跑檢查、發布、確認網站有回應，並標上 `vYYYY.MM.DD`。 |
 | 不知道從哪裡開始 | 直接問 AI | 說出你想做的事，問它哪條路適合。它會去看你專案 `README.md` 裡的這張表。 |
+
+不管是哪種情境，AI 在說一個看得到的改動完成之前，都會先跑 `/verify`：它會檢查在 `http://localhost:8000` 執行中的應用程式，把改過的畫面截圖存到 `.scratch/evidence/`，再告訴你哪些檢查通過、哪些失敗，以及哪些不得不跳過、為什麼。你也可以隨時自己打 `/verify`。

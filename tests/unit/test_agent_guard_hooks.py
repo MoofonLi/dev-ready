@@ -618,6 +618,673 @@ def test_stop_blocks_on_frontend_biome_errors(project: Path, tmp_path: Path, age
     assert "sdk.gen.ts" not in log.read_text(encoding="utf-8")
 
 
+# --- Guard 3: destructive Git commands ----------------------------------------
+
+
+DESTRUCTIVE_GIT = (
+    "git push --force",
+    "git push -f origin main",
+    "git push --force-with-lease",
+    "git push --force-with-lease=main origin main",
+    "git push -uf origin main",
+    "git push origin +main",
+    "git reset --hard",
+    "git reset --hard HEAD~1",
+    "git clean -f",
+    "git clean -fd",
+    "git clean -fdx",
+    "git clean --force -d",
+    "git checkout .",
+    "git checkout -- .",
+    "git checkout HEAD -- .",
+    "git restore .",
+    "git restore --worktree .",
+    "git restore -SW .",
+    "git -C backend reset --hard",
+    "git -c core.pager=cat push --force",
+    "cd frontend && git clean -fx",
+    "bash -c 'git push --force'",
+)
+SAFE_GIT = (
+    "git push",
+    "git push -u origin main",
+    "git push --force-if-includes",
+    "git checkout main",
+    "git checkout -b feat",
+    "git checkout -- README.md",
+    "git restore --staged .",
+    "git restore backend/app/main.py",
+    "git clean -n",
+    "git clean -fn",
+    "git clean --dry-run",
+    "git reset HEAD~1",
+    "git reset --soft HEAD~1",
+    "git status",
+    "echo git push --force",
+)
+
+
+@pytest.mark.parametrize("command", DESTRUCTIVE_GIT)
+def test_destructive_git_asks_the_user_in_antigravity(project: Path, command: str) -> None:
+    result = _run(
+        project, "antigravity", "PreToolUse", _command_payload("antigravity", project, command)
+    )
+
+    assert result.returncode == 0
+    decision = json.loads(result.stdout)
+    assert decision["decision"] == "ask"
+    assert "discard uncommitted work" in decision["reason"]
+
+
+@pytest.mark.parametrize("command", DESTRUCTIVE_GIT)
+def test_destructive_git_asks_the_user_in_claude(project: Path, command: str) -> None:
+    result = _run(project, "claude", "PreToolUse", _command_payload("claude", project, command))
+
+    assert result.returncode == 0
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "ask"
+    assert "discard uncommitted work" in output["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("agent", ["codex", "bob"])
+@pytest.mark.parametrize("command", DESTRUCTIVE_GIT)
+def test_destructive_git_is_blocked_where_ask_is_unsupported(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert result.returncode == 2
+    assert "explicit confirmation" in result.stderr
+    assert "git stash" in result.stderr
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SAFE_GIT)
+def test_safe_git_commands_pass_through(project: Path, agent: str, command: str) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert _is_pass_through(result), result
+
+
+# --- Guard 4: anti-slop patterns on written content ---------------------------
+
+
+def _write_payload(agent: str, project: Path, relative: str, content: str) -> dict[str, object]:
+    if agent == "antigravity":
+        return {
+            "hookEventName": "PreToolUse",
+            "cwd": str(project),
+            "toolCall": {
+                "id": "1",
+                "name": "write_file",
+                "args": {"Path": str(project / relative), "Content": content},
+            },
+        }
+    if agent == "claude":
+        return {
+            "hook_event_name": "PreToolUse",
+            "cwd": str(project),
+            "tool_name": "Write",
+            "tool_input": {"file_path": str(project / relative), "content": content},
+        }
+    if agent == "codex":
+        added = "".join(f"+{line}\n" for line in content.splitlines())
+        patch = f"*** Begin Patch\n*** Add File: {relative}\n{added}*** End Patch\n"
+        return {
+            "hook_event_name": "PreToolUse",
+            "cwd": str(project),
+            "tool_name": "apply_patch",
+            "tool_input": {"command": patch},
+        }
+    return {
+        "hook_event_name": "PreToolUse",
+        "cwd": str(project),
+        "tool_name": "write_file",
+        "tool_input": {"path": relative, "content": content},
+    }
+
+
+def _replace_payload(
+    agent: str, project: Path, relative: str, old: str, new: str
+) -> dict[str, object]:
+    if agent == "antigravity":
+        return {
+            "hookEventName": "PreToolUse",
+            "cwd": str(project),
+            "toolCall": {
+                "id": "1",
+                "name": "edit_file",
+                "args": {
+                    "Path": str(project / relative),
+                    "Edits": [{"Target": old, "Replacement": new}],
+                },
+            },
+        }
+    if agent == "codex":
+        removed = "".join(f"-{line}\n" for line in old.splitlines())
+        added = "".join(f"+{line}\n" for line in new.splitlines())
+        patch = f"*** Begin Patch\n*** Update File: {relative}\n@@\n{removed}{added}*** End Patch\n"
+        return {
+            "hook_event_name": "PreToolUse",
+            "cwd": str(project),
+            "tool_name": "apply_patch",
+            "tool_input": {"command": patch},
+        }
+    return {
+        "hook_event_name": "PreToolUse",
+        "cwd": str(project),
+        "tool_name": "Edit" if agent == "claude" else "replace_in_file",
+        "tool_input": {
+            "file_path": str(project / relative),
+            "old_string": old,
+            "new_string": new,
+        },
+    }
+
+
+EFFECT = "import { useEffect } from 'react'\nuseEffect(() => {}, [])\n"
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(
+    "relative", ["frontend/src/routes/_layout/items.tsx", "frontend/src/components/Card.tsx"]
+)
+def test_use_effect_in_routes_and_components_is_blocked(
+    project: Path, agent: str, relative: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, EFFECT))
+
+    reason = _blocked_reason(agent, result)
+    assert "useEffect" in reason
+    assert "TanStack Query" in reason
+    assert relative in reason
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_use_effect_in_an_edit_is_blocked(project: Path, agent: str) -> None:
+    payload = _replace_payload(
+        agent, project, "frontend/src/components/Card.tsx", "const a = 1", "useEffect(load, [])"
+    )
+
+    assert "useEffect" in _blocked_reason(agent, _run(project, agent, "PreToolUse", payload))
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_use_effect_in_a_hook_needs_an_external_sync_marker(project: Path, agent: str) -> None:
+    relative = "frontend/src/hooks/useOnline.ts"
+
+    blocked = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, EFFECT))
+    marked = "// external-sync: navigator.onLine events\n" + EFFECT
+    empty_marker = "// external-sync:   \n" + EFFECT
+    allowed = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, marked))
+    rejected_empty = _run(
+        project, agent, "PreToolUse", _write_payload(agent, project, relative, empty_marker)
+    )
+
+    assert "external-sync" in _blocked_reason(agent, blocked)
+    assert "external-sync" in _blocked_reason(agent, rejected_empty)
+    assert _is_pass_through(allowed), allowed
+
+
+def test_a_hook_edit_may_rely_on_the_marker_already_in_the_file(project: Path) -> None:
+    hook = project / "frontend" / "src" / "hooks" / "useOnline.ts"
+    hook.parent.mkdir(parents=True)
+    hook.write_text("// external-sync: navigator.onLine events\nexport {}\n", encoding="utf-8")
+    payload = _replace_payload("claude", project, str(hook), "export {}", "useEffect(sub, [])")
+
+    assert _is_pass_through(_run(project, "claude", "PreToolUse", payload))
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_use_effect_mentioned_only_in_comments_passes(project: Path, agent: str) -> None:
+    content = (
+        "// No useEffect here: data comes from TanStack Query.\n"
+        "/* useEffect would refetch on every render */\n"
+        "export const note = 'useEffect is banned'\n"
+    )
+    payload = _write_payload(agent, project, "frontend/src/components/Note.tsx", content)
+
+    assert _is_pass_through(_run(project, agent, "PreToolUse", payload))
+
+
+def test_existing_upstream_use_effect_is_not_judged_on_rewrite(project: Path) -> None:
+    # ADR-022: untouched upstream lines (e.g. useMobile.ts) are never flagged.
+    hook = project / "frontend" / "src" / "hooks" / "useMobile.ts"
+    hook.parent.mkdir(parents=True)
+    original = "import * as React from 'react'\nReact.useEffect(() => {}, [])\n"
+    hook.write_text(original, encoding="utf-8")
+    payload = _write_payload("claude", project, "frontend/src/hooks/useMobile.ts",
+                             original + "export const BREAKPOINT = 768\n")
+
+    assert _is_pass_through(_run(project, "claude", "PreToolUse", payload))
+
+
+def test_context_lines_an_edit_carries_along_are_not_judged(project: Path) -> None:
+    old = "    sa_type=DateTime(timezone=True),  # type: ignore\n"
+    new = old + "    nullable=False,\n"
+    payload = _replace_payload("claude", project, "backend/app/models.py", old, new)
+
+    assert _is_pass_through(_run(project, "claude", "PreToolUse", payload))
+
+
+TAPE = (
+    ("frontend/src/routes/index.tsx", "// @ts-ignore\nconst x: number = 'a'\n"),
+    ("frontend/src/components/A.tsx", "// @ts-nocheck\nexport {}\n"),
+    ("frontend/src/lib/a.ts", "// biome-ignore lint/style: stub\nexport {}\n"),
+    ("backend/app/a.py", "# mypy: ignore-errors\nx = 1\n"),
+    ("backend/app/a.py", "x: int = 'a'  # type: ignore\n"),
+    ("backend/app/a.py", "# ruff: noqa\nimport os\n"),
+)
+ALLOWED_SUPPRESSIONS = (
+    ("backend/app/a.py", "x: int = 'a'  # type: ignore[assignment]\n"),
+    ("backend/app/a.py", "# ruff: noqa: E501\nx = 1\n"),
+    ("frontend/src/lib/a.ts", "// @ts-expect-error -- upstream typing gap\nexport {}\n"),
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(("relative", "content"), TAPE)
+def test_diagnostic_suppression_tape_is_blocked(
+    project: Path, agent: str, relative: str, content: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, content))
+
+    reason = _blocked_reason(agent, result)
+    assert "Fix the underlying type or lint error" in reason
+    assert relative in reason
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(("relative", "content"), ALLOWED_SUPPRESSIONS)
+def test_targeted_suppressions_pass(
+    project: Path, agent: str, relative: str, content: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, content))
+
+    assert _is_pass_through(result), result
+
+
+# --- Project Guard Rules -----------------------------------------------------
+
+
+MONEY_RULES = {
+    "schema_version": 1,
+    "rules": [
+        {
+            "id": "no-float-money",
+            "paths": ["backend/app/**/*.py"],
+            "exclude_paths": ["backend/app/tests/**"],
+            "forbid_regex": "\\bfloat\\b",
+            "scope": "added_lines",
+            "message": "Use Decimal for currency values instead of float.",
+        }
+    ],
+}
+
+
+def _write_rules(project: Path, rules: object) -> None:
+    text = rules if isinstance(rules, str) else json.dumps(rules)
+    (project / ".agents" / "hooks" / "project-rules.json").write_text(text, encoding="utf-8")
+
+
+def test_project_rules_file_ships_valid_and_user_owned(project: Path) -> None:
+    data = json.loads(
+        (project / ".agents" / "hooks" / "project-rules.json").read_text(encoding="utf-8")
+    )
+    assert data["schema_version"] == 1
+    assert "Guardrail Ratchet" in data["description"]
+    assert "never overwrites" in data["description"]
+    for rule in data["rules"]:
+        assert {"id", "paths", "forbid_regex", "scope", "message"} <= set(rule)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_starter_project_rules_block_console_log(project: Path, agent: str) -> None:
+    payload = _write_payload(
+        agent, project, "frontend/src/components/A.tsx", "console.log('debug')\n"
+    )
+
+    reason = _blocked_reason(agent, _run(project, agent, "PreToolUse", payload))
+    assert "[project-rule:no-console-log]" in reason
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+def test_project_rules_apply_to_written_content(project: Path, agent: str) -> None:
+    _write_rules(project, MONEY_RULES)
+    payload = _write_payload(agent, project, "backend/app/billing.py", "price: float = 0.0\n")
+
+    reason = _blocked_reason(agent, _run(project, agent, "PreToolUse", payload))
+    assert "[project-rule:no-float-money]" in reason
+    assert "Use Decimal" in reason
+
+
+def test_project_rules_honour_exclude_paths(project: Path) -> None:
+    _write_rules(project, MONEY_RULES)
+    payload = _write_payload("claude", project, "backend/app/tests/test_x.py", "x: float = 1\n")
+
+    assert _is_pass_through(_run(project, "claude", "PreToolUse", payload))
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [
+        "{not json",
+        "[]",
+        {"schema_version": 1, "rules": "nope"},
+        {"schema_version": 1, "rules": [{"id": "x", "paths": ["**"], "forbid_regex": "("}]},
+    ],
+)
+def test_malformed_project_rules_fail_open(project: Path, rules: object) -> None:
+    _write_rules(project, rules)
+    payload = _write_payload("claude", project, "backend/app/a.py", "x = 1\n")
+
+    assert _is_pass_through(_run(project, "claude", "PreToolUse", payload))
+
+
+def test_an_invalid_rule_does_not_disable_the_others(project: Path) -> None:
+    rules = json.loads(json.dumps(MONEY_RULES))
+    rules["rules"].insert(0, {"id": "broken", "paths": ["**"], "forbid_regex": "("})
+    _write_rules(project, rules)
+    payload = _write_payload("claude", project, "backend/app/billing.py", "x: float = 1\n")
+
+    assert "no-float-money" in _blocked_reason(
+        "claude", _run(project, "claude", "PreToolUse", payload)
+    )
+
+
+def test_file_scoped_project_rule_evaluates_full_file_on_pre_tool_edit(project: Path) -> None:
+    _write_rules(
+        project,
+        {
+            "schema_version": 1,
+            "rules": [
+                {
+                    "id": "no-todo",
+                    "paths": ["backend/**/*.py"],
+                    "forbid_regex": "TODO",
+                    "scope": "file",
+                    "message": "Resolve TODOs before finishing.",
+                }
+            ],
+        },
+    )
+    target = project / "backend" / "app" / "a.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("# TODO: later\nx = 1\n", encoding="utf-8")
+
+    # Editing an unrelated line keeps the existing TODO in the file -> blocked.
+    keep_todo = _replace_payload("claude", project, str(target), "x = 1", "x = 2")
+    assert "[project-rule:no-todo]" in _blocked_reason(
+        "claude", _run(project, "claude", "PreToolUse", keep_todo)
+    )
+
+    # Removing the TODO clears the file-scoped rule -> allowed.
+    fix_todo = _replace_payload("claude", project, str(target), "# TODO: later\n", "")
+    assert _is_pass_through(_run(project, "claude", "PreToolUse", fix_todo))
+
+
+# --- Stop and --check: anti-slop and Project Guard Rules on changed files ------
+
+
+def _commit_all(project: Path) -> None:
+    subprocess.run(["git", "add", "-A"], cwd=project, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "base"],
+        cwd=project,
+        check=True,
+    )
+
+
+def _check(project: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(project / GUARD), "--check"],
+        capture_output=True,
+        text=True,
+        cwd=project,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("agent", STOP_AGENTS)
+def test_stop_blocks_use_effect_written_during_the_turn(
+    project: Path, tmp_path: Path, agent: str
+) -> None:
+    _git_project(project)
+    _commit_all(project)
+    env = _tool_path_env(tmp_path)
+    _start_turn(project, agent, env)
+    route = project / "frontend" / "src" / "routes" / "items.tsx"
+    route.parent.mkdir(parents=True)
+    route.write_text(EFFECT, encoding="utf-8")
+
+    reason = _stop_blocked_reason(
+        agent, _run(project, agent, "Stop", _stop_payload(agent, project), env=env)
+    )
+    assert "useEffect" in reason
+    assert "frontend/src/routes/items.tsx" in reason
+
+
+@POSIX_ONLY
+def test_stop_judges_only_the_lines_a_turn_adds_to_upstream_files(
+    project: Path, tmp_path: Path
+) -> None:
+    _git_project(project)
+    hook = project / "frontend" / "src" / "hooks" / "useMobile.ts"
+    hook.parent.mkdir(parents=True)
+    hook.write_text("React.useEffect(() => {}, [])\n", encoding="utf-8")
+    models = project / "backend" / "app" / "models.py"
+    models.write_text("x = 1  # type: ignore\n", encoding="utf-8")
+    _commit_all(project)
+    env = _tool_path_env(tmp_path)
+    _start_turn(project, "claude", env)
+    hook.write_text("React.useEffect(() => {}, [])\nexport const B = 768\n", encoding="utf-8")
+    models.write_text("x = 1  # type: ignore\ny = 2\n", encoding="utf-8")
+
+    assert _stop_allowed(_run(project, "claude", "Stop", _stop_payload("claude", project), env=env))
+
+
+@POSIX_ONLY
+def test_mode_only_change_on_upstream_file_is_not_flagged(project: Path, tmp_path: Path) -> None:
+    _git_project(project)
+    hook = project / "frontend" / "src" / "hooks" / "useMobile.ts"
+    hook.parent.mkdir(parents=True)
+    hook.write_text("React.useEffect(() => {}, [])\n", encoding="utf-8")
+    _commit_all(project)
+    env = _tool_path_env(tmp_path)
+    _start_turn(project, "claude", env)
+    hook.chmod(0o755)
+
+    assert _stop_allowed(_run(project, "claude", "Stop", _stop_payload("claude", project), env=env))
+    result = _check(project, env)
+    assert result.returncode == 0, result
+    assert "0 finding(s)" in result.stdout
+
+
+@POSIX_ONLY
+def test_stop_enforces_file_scoped_project_rules(project: Path, tmp_path: Path) -> None:
+    _git_project(project)
+    _write_rules(
+        project,
+        {
+            "schema_version": 1,
+            "rules": [
+                {
+                    "id": "no-todo",
+                    "paths": ["backend/**/*.py"],
+                    "forbid_regex": "TODO",
+                    "scope": "file",
+                    "message": "Resolve TODOs before finishing.",
+                }
+            ],
+        },
+    )
+    target = project / "backend" / "app" / "a.py"
+    target.write_text("# TODO: later\n", encoding="utf-8")
+    _commit_all(project)
+    env = _tool_path_env(tmp_path)
+    _start_turn(project, "claude", env)
+    target.write_text("# TODO: later\nx = 1\n", encoding="utf-8")
+
+    reason = _stop_blocked_reason(
+        "claude", _run(project, "claude", "Stop", _stop_payload("claude", project), env=env)
+    )
+    assert "[project-rule:no-todo]" in reason
+
+
+@POSIX_ONLY
+def test_check_reports_findings_across_the_working_tree(project: Path, tmp_path: Path) -> None:
+    _git_project(project)
+    _write_rules(project, MONEY_RULES)
+    _commit_all(project)
+    (project / "frontend" / "src" / "lib").mkdir(parents=True)
+    (project / "frontend" / "src" / "lib" / "a.ts").write_text(
+        "// @ts-ignore\nexport {}\n", encoding="utf-8"
+    )
+    (project / "backend" / "app" / "billing.py").write_text("p: float = 1\n", encoding="utf-8")
+    generated = project / "frontend" / "src" / "client" / "sdk.gen.ts"
+    generated.parent.mkdir(parents=True)
+    generated.write_text("// @ts-nocheck\n", encoding="utf-8")
+
+    result = _check(project, _tool_path_env(tmp_path))
+
+    assert result.returncode == 1, result
+    assert "frontend/src/lib/a.ts" in result.stdout
+    assert "[project-rule:no-float-money]" in result.stdout
+    assert "sdk.gen.ts" not in result.stdout
+
+
+@POSIX_ONLY
+def test_anti_slop_waits_for_the_first_commit(project: Path, tmp_path: Path) -> None:
+    # Before any commit, upstream files look new: Stop and --check must not flag them.
+    _git_project(project)
+    upstream = project / "frontend" / "src" / "components" / "theme-provider.tsx"
+    upstream.parent.mkdir(parents=True)
+    env = _tool_path_env(tmp_path)
+    _start_turn(project, "claude", env)
+    upstream.write_text("useEffect(() => {}, [])\n", encoding="utf-8")
+
+    assert _stop_allowed(_run(project, "claude", "Stop", _stop_payload("claude", project), env=env))
+    result = _check(project, env)
+    assert result.returncode == 3
+    assert "initial commit" in result.stdout
+
+
+@POSIX_ONLY
+def test_check_passes_a_clean_working_tree(project: Path, tmp_path: Path) -> None:
+    _git_project(project)
+    (project / "backend" / "app" / "models.py").write_text(
+        "x = 1  # type: ignore\n", encoding="utf-8"
+    )
+    _commit_all(project)
+    (project / "backend" / "app" / "models.py").write_text(
+        "x = 1  # type: ignore\ny = 2\n", encoding="utf-8"
+    )
+
+    result = _check(project, _tool_path_env(tmp_path))
+
+    assert result.returncode == 0, result
+    assert "0 finding(s)" in result.stdout
+
+
+@POSIX_ONLY
+def test_check_warns_and_fails_open_on_malformed_project_rules(
+    project: Path, tmp_path: Path
+) -> None:
+    _git_project(project)
+    _commit_all(project)
+    _write_rules(project, "{not json")
+
+    result = _check(project, _tool_path_env(tmp_path))
+
+    assert result.returncode == 0, result
+    assert "not valid JSON" in result.stdout
+
+
+# --- Docker-aware backend lint fallback ---------------------------------------
+
+
+def _docker_stub(log: Path, *, running: bool) -> str:
+    container = "echo 3f2a1b" if running else "true"
+    return (
+        "#!/bin/sh\n"
+        f'echo "$@" >> "{log}"\n'
+        'case "$1 $2" in\n'
+        f'  "compose ps") {container}; exit 0 ;;\n'
+        '  "compose exec") if grep -q BAD; then case "$*" in *format*) exit 1 ;; esac; '
+        'echo "stdin:1:1: F821 docker stub lint error"; exit 1; fi; exit 0 ;;\n'
+        "esac\n"
+        "exit 1\n"
+    )
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("agent", STOP_AGENTS)
+def test_stop_lints_backend_files_inside_the_running_container(
+    project: Path, tmp_path: Path, agent: str
+) -> None:
+    _git_project(project)
+    log = tmp_path / "docker.log"
+    env = _tool_path_env(tmp_path, docker=_docker_stub(log, running=True))
+    _start_turn(project, agent, env)
+    (project / "backend" / "app" / "bad.py").write_text("BAD\n", encoding="utf-8")
+
+    reason = _stop_blocked_reason(
+        agent, _run(project, agent, "Stop", _stop_payload(agent, project), env=env)
+    )
+
+    assert "F821 docker stub lint error" in reason
+    assert "would be reformatted" in reason
+    assert "app/bad.py" in reason
+    calls = log.read_text(encoding="utf-8")
+    assert "compose exec -T backend ruff check --stdin-filename app/bad.py -" in calls
+    assert "compose exec -T backend ruff format --check --stdin-filename app/bad.py -" in calls
+
+
+@POSIX_ONLY
+def test_stop_passes_clean_backend_files_checked_in_the_container(
+    project: Path, tmp_path: Path
+) -> None:
+    _git_project(project)
+    env = _tool_path_env(tmp_path, docker=_docker_stub(tmp_path / "docker.log", running=True))
+    _start_turn(project, "claude", env)
+    (project / "backend" / "app" / "ok.py").write_text("x = 1\n", encoding="utf-8")
+
+    assert _stop_allowed(_run(project, "claude", "Stop", _stop_payload("claude", project), env=env))
+
+
+@POSIX_ONLY
+def test_stop_fails_open_when_the_backend_container_is_not_running(
+    project: Path, tmp_path: Path
+) -> None:
+    _git_project(project)
+    log = tmp_path / "docker.log"
+    env = _tool_path_env(tmp_path, docker=_docker_stub(log, running=False))
+    _start_turn(project, "claude", env)
+    (project / "backend" / "app" / "bad.py").write_text("BAD\n", encoding="utf-8")
+
+    assert _stop_allowed(_run(project, "claude", "Stop", _stop_payload("claude", project), env=env))
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert calls == ["compose ps --status running -q backend"]
+
+
+@POSIX_ONLY
+def test_stop_prefers_host_ruff_over_docker(project: Path, tmp_path: Path) -> None:
+    _git_project(project)
+    log = tmp_path / "docker.log"
+    env = _tool_path_env(tmp_path, ruff=RUFF_STUB, docker=_docker_stub(log, running=True))
+    _start_turn(project, "claude", env)
+    (project / "backend" / "app" / "bad.py").write_text("BAD\n", encoding="utf-8")
+
+    reason = _stop_blocked_reason(
+        "claude", _run(project, "claude", "Stop", _stop_payload("claude", project), env=env)
+    )
+    assert "F821 stub lint error" in reason
+    assert not log.exists()
+
+
 # --- Generated documentation -------------------------------------------------
 
 
@@ -638,6 +1305,15 @@ def test_generated_agents_md_documents_four_agents_and_the_guard_hooks(project: 
         "bash scripts/generate-client.sh",
         "docker compose down -v",
         "/hooks",
+        "git push --force",
+        "git reset --hard",
+        "git clean -f",
+        "useEffect",
+        "// external-sync: <reason>",
+        "@ts-ignore",
+        "# mypy: ignore-errors",
+        ".agents/hooks/project-rules.json",
+        "running `backend` container",
     ):
         assert path in section, path
     assert text.index("## Development guardrails") < text.index("**Agent Guard Hooks.**")
@@ -649,3 +1325,12 @@ def test_generated_readme_mentions_four_agents_and_the_guard_hooks(project: Path
         assert agent in text
     assert "Agent Guard Hooks" in text
     assert ".agents/hooks/guard.py" in text
+    assert "git push --force" in text
+    assert "useEffect" in text
+    assert "running `backend` container" in text
+    assert "Project Guard Rules" in text
+    assert ".agents/hooks/project-rules.json" in text
+    assert "never overwrite" in text
+    assert "`/verify`" in text
+    assert "Verification Evidence" in text
+    assert ".scratch/evidence/" in text

@@ -18,7 +18,7 @@ Use `react-doctor` to analyze the React frontend application for common performa
 From the `frontend/` directory:
 
 ```bash
-cd frontend && npm run doctor
+cd frontend && bun run doctor
 ```
 
 ## Interpreting results and acting on findings
@@ -26,4 +26,4 @@ cd frontend && npm run doctor
 1. **Re-render warnings**: Check component memoization (`useMemo`, `useCallback`) and object/array reference stability in props.
 2. **Hook usage rules**: Verify hook dependency arrays and ensure hooks are called unconditionally at the top level.
 3. **State management**: Avoid redundant state that can be derived during rendering.
-4. **Action**: Apply targeted code fixes to address reported issues, re-run `npm run doctor`, and confirm warnings are resolved.
+4. **Action**: Apply targeted code fixes to address reported issues, re-run `bun run doctor`, and confirm warnings are resolved.

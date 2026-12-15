@@ -14,3 +14,5 @@
 | 第一次上线 | `/finishing-a-development-branch → /deploy` （由你输入 `/deploy`） | AI 收好尾之后，由你自己输入 `/deploy`。它会在 GitHub 上填好服务器要的设置、上线前跑一轮检查、确认网站有响应，再用日期标记这个版本。 |
 | 之后每次上线 | `/finishing-a-development-branch → /deploy` （由你输入 `/deploy`） | AI 绝不会自己上线。`/finishing-a-development-branch` 做完后，输入 `/deploy`：它会跑检查、发布、确认网站有响应，并标上 `vYYYY.MM.DD`。 |
 | 不知道从哪里开始 | 直接询问 AI | 说出你想做的事，问它哪条路合适。它会去看你项目 `README.md` 里的这张表。 |
+
+不管是哪种情况，AI 在说一个看得见的改动完成之前，都会先运行 `/verify`：它会检查在 `http://localhost:8000` 运行中的应用，把改动过的页面截图存到 `.scratch/evidence/`，再告诉你哪些检查通过了、哪些失败了，以及哪些不得不跳过、为什么。你也可以随时自己输入 `/verify`。

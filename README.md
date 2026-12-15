@@ -61,9 +61,10 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 - **A working app**: Every generated project is FastAPI, React, PostgreSQL, and Docker Compose at a pinned commit of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template). It runs at `http://localhost:8000`, and Mailpit catches the app's emails while you test.
 - **Works with any AI coding tool**: Claude, Codex, Antigravity, and IBM Bob share the same instructions (`AGENTS.md`) and skills (`.agents/skills/`, also linked as `.claude/skills` and `.bob/skills`).
-- **Guard rails**: `.agents/hooks/guard.py` stops three common AI mistakes: hand-editing generated code, wiping your database with `docker compose down -v` (Claude and Antigravity ask you first; Codex and IBM Bob refuse), and finishing without checking the files it changed.
+- **Guard rails**: `.agents/hooks/guard.py` stops common AI mistakes: hand-editing generated code; wiping your database with `docker compose down -v` or throwing work away with Git commands like `git push --force` and `git reset --hard` (Claude and Antigravity ask you first; Codex and IBM Bob refuse); quick fixes that hide a problem instead of solving it, such as `@ts-ignore` or a new `useEffect` in a page; and finishing without checking the files it changed, even when you run everything in Docker. Add your own rules to `.agents/hooks/project-rules.json` whenever you catch the AI repeating a mistake.
+- **Proof before "done"**: before the AI says a change is finished, it runs `/verify`: it checks the running app, saves screenshots of the changed screens, runs the tests, and tells you exactly what passed, what failed, and what it had to skip. Type `/verify` yourself any time.
 - **A way to work with the AI**: one of three Engineering Flows (below), starter docs for what you're building (`docs/requirements.md`) and how (`docs/architecture.md`), and a table in your project's `README.md` showing which skill to use when.
-- **Optional extras**: security checks, automatic screen checks, real-browser testing, shorter or easier-to-skim answers, a code map, and a polished look or one modelled on a well-known product (design skills included). The interview suggests the ones that fit.
+- **Optional extras**: security checks, automatic screen checks, shorter or easier-to-skim answers, a code map, and a polished look or one modelled on a well-known product (design skills included). The interview suggests the ones that fit.
 - **One-command launch**: type `/deploy`, and the AI sets up GitHub for your server, runs checks, confirms the live site responds, and tags each release with the date.
 
 ## Engineering Flows
@@ -84,7 +85,7 @@ npx skills update dev-ready
 
 Installed it as a plugin? Update the plugin in your AI tool instead, e.g. `/plugin marketplace update dev-ready` in Claude Code.
 
-Then, in your project, ask the AI to update the project's skills with dev-ready. Skills you never touched get replaced; for ones you edited, it shows you the changes first. It never touches your app's code, `.env`, or `## Project context`.
+Then, in your project, ask the AI to update the project's skills with dev-ready. Skills you never touched get replaced; for ones you edited, it shows you the changes first. It never touches your app's code, `.env`, `## Project context`, or your own rules in `.agents/hooks/project-rules.json`.
 
 ## Requirements
 

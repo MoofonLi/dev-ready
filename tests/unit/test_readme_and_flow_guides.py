@@ -244,6 +244,10 @@ def test_english_flow_guides_share_eight_situations_and_name_only_shipped_skills
                     suggested,
                 )
 
+        # Verification Evidence (ADR-037): every guide names /verify and its evidence.
+        assert "/verify" in guide_text, flow_id
+        assert ".scratch/evidence/" in guide_text, flow_id
+
         # Row 8 tells user to ask their agent, referencing project README
         row8_combined = f"{rows[7][1]} {rows[7][2]}".casefold()
         assert "agent" in row8_combined and "readme" in row8_combined, (flow_id, rows[7])

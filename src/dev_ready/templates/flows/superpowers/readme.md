@@ -12,3 +12,5 @@ Built by Jesse Vincent (Obra). Once you agree on a plan, the AI works through it
 | Going live for the first time | `/finishing-a-development-branch → /deploy` (user types `/deploy`) | After the AI wraps up, you type `/deploy`. It fills in your server's settings on GitHub, runs pre-release checks, confirms the live site responds, and tags the release with the date. |
 | Every later release | `/finishing-a-development-branch → /deploy` (user types `/deploy`) | The AI never releases on its own. After `/finishing-a-development-branch`, type `/deploy`: it runs the checks, releases, confirms the live site responds, and tags it `vYYYY.MM.DD`. |
 | Not sure where to start | Ask your agent | Say what you want to do and ask which path fits. It reads this table in your project's `README.md`. |
+
+Whatever the situation, before the AI calls a visible change done it runs `/verify`: it checks the running app at `http://localhost:8000`, saves screenshots of the changed screens to `.scratch/evidence/`, and tells you which checks passed, which failed, and which it had to skip and why. You can also type `/verify` yourself at any time.

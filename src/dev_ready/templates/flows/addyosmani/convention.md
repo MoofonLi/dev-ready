@@ -1,1 +1,1 @@
-Plans live at `tasks/plan.md`, and the task list lives at `tasks/todo.md`.
+Plans live at `tasks/plan.md`, and the task list lives at `tasks/todo.md`. Before marking an observable task done in `incremental-implementation`, and before `shipping-and-launch`, run `/verify` and hand over its Verification Evidence.

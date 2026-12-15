@@ -6,11 +6,19 @@ Each agent's hook config runs it with ``--agent`` and ``--event`` and passes the
 event as JSON on stdin.
 
 - PreToolUse: block hand-edits to the generated frontend API client and route
-  tree, and stop ``docker compose down -v`` from wiping the database without
-  the user's explicit consent. The first edit or command of a turn also notes
-  which files were already changed, so the Stop check judges only this turn.
-- Stop: run fast local lint checks on files changed during this turn and send
-  any errors back to the agent before it finishes.
+  tree; stop ``docker compose down -v`` and destructive Git commands (force
+  push, ``reset --hard``, ``clean -f``, discarding the whole worktree) without
+  the user's explicit consent; and block newly written anti-slop patterns and
+  Project Guard Rules (``.agents/hooks/project-rules.json``) violations. The
+  first edit or command of a turn also notes which files were already changed,
+  so the Stop check judges only this turn.
+- Stop: on files changed during this turn, run the anti-slop and Project Guard
+  Rules checks plus fast lint checks (host ``ruff``, or ``ruff`` inside an
+  already-running ``backend`` container; host ``biome``) and send any errors
+  back to the agent before it finishes.
+- ``--check``: run the anti-slop and Project Guard Rules checks on every
+  modified or untracked file in the working tree (used by ``/verify``); exit 1
+  when anything is found, 3 when the repository has no commit to compare with.
 
 Anything unexpected (bad JSON, missing tools, timeouts) lets the agent carry on:
 a broken hook must never lock the user out of their own project.
@@ -27,14 +35,18 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TURN_STATE = PROJECT_ROOT / ".git" / "dev-ready-guard-turn.json"
+PROJECT_RULES = PROJECT_ROOT / ".agents" / "hooks" / "project-rules.json"
 TIMEOUT_SECONDS = 10
 # Every hook config allows 15 seconds; finish all checks well inside that.
 DEADLINE = time.monotonic() + 12
 MAX_REASON_CHARS = 4000
+MAX_SCAN_BYTES = 1_000_000
 
 GENERATED_DIR = "frontend/src/client/"
 GENERATED_FILE = "frontend/src/routeTree.gen.ts"
@@ -52,8 +64,43 @@ WIPE_BLOCK_REASON = (
     "can run the command themselves; otherwise use `docker compose down` without "
     "`-v`, which keeps the database."
 )
+GIT_REASON = (
+    "This Git command can permanently discard uncommitted work or rewrite remote "
+    "history: `{command}`."
+)
+GIT_BLOCK_REASON = (
+    GIT_REASON + " Blocked: ask the user for explicit confirmation first. If they agree, "
+    "they can run the command themselves; otherwise use a safe alternative such as "
+    "`git stash`, a plain `git push`, or `git clean -n` to preview."
+)
+USE_EFFECT_REASON = (
+    "`useEffect` is not allowed in routes or components. Use TanStack Query for "
+    "server data, TanStack Router loaders or search params, `react-hook-form`, "
+    "values derived during render, or event handlers. Wrap a genuine external "
+    "browser subscription in a hook under `frontend/src/hooks/` marked "
+    "`// external-sync: <reason>`."
+)
+HOOK_EFFECT_REASON = (
+    "`useEffect` in `frontend/src/hooks/` needs an `// external-sync: <reason>` "
+    "comment naming the external browser API it synchronises with. If there is no "
+    "such API, derive the value during render or use TanStack Query instead."
+)
+EXTERNAL_SYNC_MARKER = re.compile(r"//\s*external-sync:[ \t]*\S")
+TAPE_REASON = "Fix the underlying type or lint error instead of silencing the checker."
 
 PATH_KEYS = ("file_path", "path", "Path", "TargetFile", "notebook_path")
+NEW_TEXT_KEYS = (
+    "content",
+    "Content",
+    "CodeContent",
+    "file_text",
+    "new_string",
+    "new_str",
+    "Replacement",
+    "ReplacementContent",
+)
+OLD_TEXT_KEYS = ("old_string", "old_str", "TargetContent", "Target")
+EDIT_LIST_KEYS = ("edits", "Edits", "ReplacementChunks")
 COMMAND_KEYS = ("command", "CommandLine", "cmd")
 WRITE_TOOL_HINTS = ("write", "edit", "apply_diff", "replace", "insert", "patch", "create")
 SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
@@ -62,9 +109,7 @@ PATCH_HEADER = re.compile(
 )
 # `>`, `>>`, `>|`, `&>`, `&>>`, `2>`; not `->`/`=>` arrows or `>&2` duplications.
 REDIRECT = re.compile(r"(?<![<>=\-])(?:&>>?|>>?\|?)\s*([^\s;&|<>()]+)")
-HEREDOC = re.compile(
-    r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE
-)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
 COMMAND_SEPARATOR = re.compile(r"&&|\|\||[;|\n]")
 
 
@@ -191,29 +236,353 @@ def wipes_volumes(args: dict) -> bool:
     return False
 
 
-# --- Guard 3: fast turn-end lint self-check ----------------------------------
+# --- Guard 3: destructive Git commands ----------------------------------------
 
 
-def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str] | None:
+GIT_WRAPPERS = frozenset({"sudo", "command", "env", "nohup", "time", "exec"})
+GIT_VALUE_OPTIONS = frozenset(
+    {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}
+)
+WORKTREE_ROOTS = frozenset({".", "./", ":/", ":/."})
+
+
+def git_invocation(words: list[str]) -> tuple[str, list[str]] | None:
+    """Return (subcommand, arguments) when the words run `git`, else None."""
+    index = 0
+    while index < len(words) and (
+        words[index] in GIT_WRAPPERS or re.fullmatch(r"\w+=.*", words[index])
+    ):
+        index += 1
+    if index >= len(words) or Path(words[index]).name != "git":
+        return None
+    index += 1
+    while index < len(words) and words[index].startswith("-"):
+        index += 2 if words[index] in GIT_VALUE_OPTIONS else 1
+    if index >= len(words):
+        return None
+    return words[index], words[index + 1 :]
+
+
+def short_flags(word: str) -> str:
+    """The letters of a combined short-flag word such as `-fdx`, else ''."""
+    return word[1:] if re.fullmatch(r"-[A-Za-z]+", word) else ""
+
+
+def destroys_work(subcommand: str, args: list[str]) -> bool:
+    if subcommand == "push":
+        return any(
+            arg in {"--force", "--force-with-lease"}
+            or arg.startswith("--force-with-lease=")
+            or "f" in short_flags(arg)
+            or (arg.startswith("+") and len(arg) > 1)
+            for arg in args
+        )
+    if subcommand == "reset":
+        return "--hard" in args
+    if subcommand == "clean":
+        if any(arg in {"--dry-run"} or "n" in short_flags(arg) for arg in args):
+            return False
+        return any(arg == "--force" or "f" in short_flags(arg) for arg in args)
+    if subcommand == "checkout":
+        return any(arg in WORKTREE_ROOTS for arg in args)
+    if subcommand == "restore":
+        if not any(arg in WORKTREE_ROOTS for arg in args):
+            return False
+        staged = any(arg == "--staged" or "S" in short_flags(arg) for arg in args)
+        worktree = any(arg == "--worktree" or "W" in short_flags(arg) for arg in args)
+        return worktree or not staged
+    return False
+
+
+def destructive_git(args: dict) -> str | None:
+    """Return the first destructive Git command in the tool call, if any."""
+    for command in strings(args, COMMAND_KEYS):
+        if "*** Begin Patch" in command:
+            continue
+        for words in command_words(command):
+            invocation = git_invocation(words)
+            if invocation and destroys_work(*invocation):
+                return shlex.join(words)
+    return None
+
+
+# --- Guard 4: anti-slop patterns and Project Guard Rules ---------------------
+
+
+USE_EFFECT = re.compile(r"\buseEffect\b")
+JS_COMMENT_OR_STRING = re.compile(
+    r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|//[^\n]*|/\*.*?\*/",
+    re.DOTALL,
+)
+TS_TAPE = (
+    (re.compile(r"@ts-ignore\b"), "`@ts-ignore`"),
+    (re.compile(r"@ts-nocheck\b"), "`@ts-nocheck`"),
+    (re.compile(r"\bbiome-ignore"), "`biome-ignore`"),
+)
+PY_TAPE = (
+    (re.compile(r"#\s*mypy:\s*ignore-errors"), "file-wide `# mypy: ignore-errors`"),
+    (
+        re.compile(r"#\s*type:\s*ignore\b(?!\[)"),
+        "bare `# type: ignore` (name the error code, e.g. `# type: ignore[assignment]`)",
+    ),
+    (
+        re.compile(r"#\s*ruff:\s*noqa\b(?!:)"),
+        "bare `# ruff: noqa` (name the rule, e.g. `# ruff: noqa: E501`)",
+    ),
+)
+
+
+@dataclass(frozen=True)
+class Written:
+    """Text written to one project file: new lines and the resulting file text.
+
+    For `apply_patch` payloads only `+` lines are available in `text`, while
+    `marker_context` holds the pre-edit on-disk text.
+    """
+
+    path: str
+    added: str
+    text: str
+    marker_context: str = ""
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    include: tuple[re.Pattern[str], ...]
+    exclude: tuple[re.Pattern[str], ...]
+    forbid: re.Pattern[str]
+    scope: Literal["added_lines", "file"]
+    message: str
+
+    def applies_to(self, path: str) -> bool:
+        return any(glob.fullmatch(path) for glob in self.include) and not any(
+            glob.fullmatch(path) for glob in self.exclude
+        )
+
+
+def strip_js_comments(text: str) -> str:
+    """Blank out comments (and string literals, so `//` in a URL is not a comment)."""
+    return JS_COMMENT_OR_STRING.sub(" ", text)
+
+
+def slop_findings(item: Written) -> list[str]:
+    path, added = item.path, item.added
+    findings: list[str] = []
+    if is_generated(path):
+        return findings
+    if path.startswith("frontend/src/") and path.endswith((".ts", ".tsx")):
+        if USE_EFFECT.search(strip_js_comments(added)):
+            if path.startswith(("frontend/src/routes/", "frontend/src/components/")):
+                findings.append(f"{path}: {USE_EFFECT_REASON}")
+            elif path.startswith("frontend/src/hooks/") and not any(
+                EXTERNAL_SYNC_MARKER.search(text) for text in (item.text, item.marker_context)
+            ):
+                findings.append(f"{path}: {HOOK_EFFECT_REASON}")
+        findings += [
+            f"{path}: {label} is not allowed. {TAPE_REASON}"
+            for pattern, label in TS_TAPE
+            if pattern.search(added)
+        ]
+    elif path.startswith("backend/") and path.endswith(".py"):
+        findings += [
+            f"{path}: {label} is not allowed. {TAPE_REASON}"
+            for pattern, label in PY_TAPE
+            if pattern.search(added)
+        ]
+    return findings
+
+
+def glob_pattern(glob: str) -> re.Pattern[str]:
+    """Translate a POSIX path glob with `**` support into a regex."""
+    glob = glob.removeprefix("./")
+    parts: list[str] = []
+    index = 0
+    while index < len(glob):
+        if glob.startswith("**/", index):
+            parts.append("(?:.*/)?")
+            index += 3
+        elif glob.startswith("**", index):
+            parts.append(".*")
+            index += 2
+        elif glob[index] == "*":
+            parts.append("[^/]*")
+            index += 1
+        elif glob[index] == "?":
+            parts.append("[^/]")
+            index += 1
+        else:
+            parts.append(re.escape(glob[index]))
+            index += 1
+    return re.compile("".join(parts))
+
+
+def string_list(value: object) -> list[str] | None:
+    if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        return value
+    return None
+
+
+def load_project_rules() -> tuple[list[Rule], bool]:
+    """Read the user's Project Guard Rules; skip anything malformed (fail open).
+
+    Returns ``(rules, invalid_json)`` so ``--check`` can warn without re-reading.
+    """
+    try:
+        data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return [], False
+    except (OSError, ValueError):
+        return [], True
+    entries = data.get("rules") if isinstance(data, dict) else None
+    rules: list[Rule] = []
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        paths = string_list(entry.get("paths"))
+        exclude = string_list(entry.get("exclude_paths", []))
+        regex, scope = entry.get("forbid_regex"), entry.get("scope", "added_lines")
+        if not paths or exclude is None or not isinstance(regex, str):
+            continue
+        if scope not in {"added_lines", "file"}:
+            continue
+        try:
+            forbid = re.compile(regex, re.MULTILINE)
+        except re.error:
+            continue
+        rule_id = entry.get("id")
+        message = entry.get("message")
+        rules.append(
+            Rule(
+                id=rule_id if isinstance(rule_id, str) and rule_id else "unnamed",
+                include=tuple(glob_pattern(path) for path in paths),
+                exclude=tuple(glob_pattern(path) for path in exclude),
+                forbid=forbid,
+                scope=scope,
+                message=message if isinstance(message, str) else "Forbidden pattern.",
+            )
+        )
+    return rules, False
+
+
+def rule_findings(item: Written, rules: list[Rule]) -> list[str]:
+    return [
+        f"[project-rule:{rule.id}] {rule.message} ({item.path})"
+        for rule in rules
+        if rule.applies_to(item.path)
+        and rule.forbid.search(item.added if rule.scope == "added_lines" else item.text)
+    ]
+
+
+def findings_for(items: list[Written], rules: list[Rule] | None = None) -> list[str]:
+    if rules is None:
+        rules, _ = load_project_rules()
+    findings: list[str] = []
+    for item in items:
+        findings += slop_findings(item) + rule_findings(item, rules)
+    return findings
+
+
+def new_lines(new: str, old: str) -> str:
+    """The lines of `new` that do not already appear in `old`."""
+    existing = set(old.splitlines())
+    return "\n".join(line for line in new.splitlines() if line not in existing)
+
+
+def read_text(relative: str) -> str:
+    path = PROJECT_ROOT / relative
+    try:
+        if path.stat().st_size > MAX_SCAN_BYTES:
+            return ""
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def patch_writes(text: str, base: Path) -> list[Written]:
+    """The `+` lines a Codex-style patch adds, per target file."""
+    added: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in text.splitlines():
+        match = PATCH_HEADER.match(line)
+        if match:
+            current = None
+            if not line.startswith("*** Delete File:"):
+                current = project_relative(match.group(1) or match.group(2), base)
+                if current is not None:
+                    added.setdefault(current, [])
+            continue
+        if current is not None and line.startswith("+"):
+            added[current].append(line[1:])
+    return [
+        Written(path, "\n".join(lines), "\n".join(lines), read_text(path))
+        for path, lines in added.items()
+    ]
+
+
+def tool_writes(event: dict, name: str, args: dict) -> list[Written]:
+    """Every file the tool call writes, with the text it adds."""
+    cwd = event.get("cwd")
+    base = Path(cwd) if isinstance(cwd, str) and cwd else PROJECT_ROOT
+    writes: list[Written] = []
+    if any(hint in name.lower() for hint in WRITE_TOOL_HINTS):
+        pairs: list[tuple[str, str]] = []
+        for new in strings(args, NEW_TEXT_KEYS):
+            pairs.append((new, "\n".join(strings(args, OLD_TEXT_KEYS))))
+        for key in EDIT_LIST_KEYS:
+            edits = args.get(key)
+            for edit in edits if isinstance(edits, list) else []:
+                if isinstance(edit, dict):
+                    for new in strings(edit, NEW_TEXT_KEYS):
+                        pairs.append((new, "\n".join(strings(edit, OLD_TEXT_KEYS))))
+        for raw in strings(args, PATH_KEYS):
+            relative = project_relative(raw, base)
+            if relative is None or not pairs:
+                continue
+            on_disk = read_text(relative)
+            for new, old in pairs:
+                full_text = on_disk.replace(old, new, 1) if old and old in on_disk else new
+                writes.append(Written(relative, new_lines(new, old or on_disk), full_text, on_disk))
+    patches = strings(args, ("patch", "input")) + [
+        command for command in strings(args, COMMAND_KEYS) if "*** Begin Patch" in command
+    ]
+    for patch in patches:
+        writes += patch_writes(patch, base)
+    return writes
+
+
+# --- Guard 5: turn-end checks -------------------------------------------------
+
+
+def run(
+    command: list[str], cwd: Path, stdin: str | None = None
+) -> subprocess.CompletedProcess[str] | None:
     """Run one fast tool inside the time budget; None when it cannot finish."""
     timeout = min(TIMEOUT_SECONDS, DEADLINE - time.monotonic())
     if timeout < 1:
         return None
     try:
         return subprocess.run(
-            command, cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False
+            command,
+            cwd=cwd,
+            input=stdin,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
         )
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
 
 
-def changed_files() -> list[str]:
+def changed_entries() -> dict[str, str]:
+    """Map each modified or untracked file in the working tree to its git status."""
     if not (PROJECT_ROOT / ".git").exists() or shutil.which("git") is None:
-        return []
+        return {}
     result = run(["git", "status", "--porcelain", "-z", "--untracked-files=all"], PROJECT_ROOT)
     if result is None or result.returncode != 0:
-        return []
-    files: list[str] = []
+        return {}
+    files: dict[str, str] = {}
     entries = iter(result.stdout.split("\0"))
     for entry in entries:
         if len(entry) < 4:
@@ -222,8 +591,12 @@ def changed_files() -> list[str]:
         if "R" in status or "C" in status:
             next(entries, None)  # skip the rename/copy source path
         if (PROJECT_ROOT / path).is_file():
-            files.append(path)
+            files[path] = status
     return files
+
+
+def changed_files() -> list[str]:
+    return list(changed_entries())
 
 
 def fingerprint(path: str) -> list[int] | None:
@@ -264,9 +637,53 @@ def end_turn() -> dict | None:
     return baseline if isinstance(baseline, dict) else {}
 
 
-def run_check(command: list[str], cwd: Path) -> str | None:
+def has_commit() -> bool:
+    """Without a first commit, upstream lines cannot be told apart from new ones."""
+    result = run(["git", "rev-parse", "--verify", "-q", "HEAD"], PROJECT_ROOT)
+    return result is not None and result.returncode == 0
+
+
+def added_lines_by_file(paths: list[str]) -> dict[str, str]:
+    """Lines each tracked file adds against HEAD (absent: untracked or no HEAD)."""
+    if not paths:
+        return {}
+    git_diff = ["git", "-c", "core.quotePath=false", "diff", "-U0", "--no-color"]
+    result = run([*git_diff, "--no-ext-diff", "HEAD", "--", *paths], PROJECT_ROOT)
+    if result is None or result.returncode != 0:
+        return {}
+    added: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    in_hunk = False
+    for line in result.stdout.splitlines():
+        if line.startswith("diff --git "):
+            current = None
+            in_hunk = False
+        elif not in_hunk and line.startswith("+++ "):
+            target = line[4:].rstrip("\t")
+            current = added.setdefault(target[2:], []) if target.startswith("b/") else None
+        elif line.startswith("@@ "):
+            in_hunk = True
+        elif in_hunk and current is not None and line.startswith("+"):
+            current.append(line[1:])
+    return {path: "\n".join(lines) for path, lines in added.items()}
+
+
+def changed_writes(entries: dict[str, str]) -> list[Written]:
+    """What each changed file adds: its new lines, or all of it when untracked."""
+    paths = [path for path in entries if not is_generated(path)]
+    tracked = [path for path in paths if entries[path] != "??"]
+    diffs = added_lines_by_file(tracked)
+    writes: list[Written] = []
+    for path in paths:
+        text = read_text(path)
+        added = diffs.get(path, "") if entries[path] != "??" else text
+        writes.append(Written(path, added, text))
+    return writes
+
+
+def run_check(command: list[str], cwd: Path, stdin: str | None = None) -> str | None:
     """Run one fast check; return its diagnostics on failure, else None."""
-    result = run(command, cwd)
+    result = run(command, cwd, stdin)
     if result is None or result.returncode == 0:
         return None
     return (result.stdout + result.stderr).strip() or f"{command[0]} exited {result.returncode}"
@@ -283,13 +700,42 @@ def backend_failures(files: list[str]) -> list[str]:
     venv_ruff = PROJECT_ROOT / "backend" / ".venv" / "bin" / "ruff"
     ruff = str(venv_ruff) if venv_ruff.is_file() else shutil.which("ruff")
     if ruff is None:
-        return []  # Docker-only setup: never install anything from a hook.
+        return docker_backend_failures(targets)
     cwd = PROJECT_ROOT / "backend"
     failures = [
         run_check([ruff, "check", *targets], cwd),
         run_check([ruff, "format", "--check", *targets], cwd),
     ]
     return [failure for failure in failures if failure]
+
+
+def docker_backend_failures(targets: list[str]) -> list[str]:
+    """Lint changed files inside an already-running `backend` container.
+
+    Never starts a container or installs anything: when Docker, its daemon, or
+    the `backend` service is not running, or time runs out, skip (fail open).
+    """
+    docker = shutil.which("docker")
+    if docker is None:
+        return []
+    probe = run([docker, "compose", "ps", "--status", "running", "-q", "backend"], PROJECT_ROOT)
+    if probe is None or probe.returncode != 0 or not probe.stdout.strip():
+        return []
+    exec_ruff = [docker, "compose", "exec", "-T", "backend", "ruff"]
+    failures: list[str] = []
+    for target in targets:
+        source = read_text(f"backend/{target}")
+        for subcommand in (["check"], ["format", "--check"]):
+            command = [*exec_ruff, *subcommand, "--stdin-filename", target, "-"]
+            result = run(command, PROJECT_ROOT, source)
+            if result is None:
+                return failures  # out of time: report what was found, skip the rest
+            if result.returncode != 0:
+                output = (result.stdout + result.stderr).strip() or (
+                    "would be reformatted: run `ruff format` on this file"
+                )
+                failures.append(f"{target} (ruff {subcommand[0]} in Docker):\n{output}")
+    return failures
 
 
 def frontend_failures(files: list[str]) -> list[str]:
@@ -307,21 +753,65 @@ def frontend_failures(files: list[str]) -> list[str]:
     return [failure] if failure else []
 
 
-def lint_reason() -> str | None:
+def truncate(details: str) -> str:
+    if len(details) > MAX_REASON_CHARS:
+        return details[:MAX_REASON_CHARS] + "\n... (truncated)"
+    return details
+
+
+def turn_reason() -> str | None:
     baseline = end_turn()
     if baseline is None:
         return None  # no edit or command ran this turn
-    files = [path for path in changed_files() if fingerprint(path) != baseline.get(path)]
+    entries = changed_entries()
+    turn = {
+        path: status for path, status in entries.items() if fingerprint(path) != baseline.get(path)
+    }
+    # Before the first commit every upstream file looks new; PreToolUse still
+    # judges each write, so only the lint checks run here.
+    findings = findings_for(changed_writes(turn)) if turn and has_commit() else []
+    files = list(turn)
     failures = backend_failures(files) + frontend_failures(files)
-    if not failures:
+    sections: list[str] = []
+    if findings:
+        sections.append(
+            "Agent Guard Hooks found blocked patterns in files changed during this "
+            "turn:\n\n" + "\n".join(findings)
+        )
+    if failures:
+        sections.append(
+            "Fast lint checks failed on files changed during this turn. Fix these "
+            "lint/format issues:\n\n" + "\n\n".join(failures)
+        )
+    if not sections:
         return None
-    details = "\n\n".join(failures)
-    if len(details) > MAX_REASON_CHARS:
-        details = details[:MAX_REASON_CHARS] + "\n... (truncated)"
-    return (
-        "Fast lint checks failed on files changed during this turn. Fix these "
-        "lint/format issues before finishing:\n\n" + details
+    return truncate("\n\n".join(sections) + "\n\nFix these before finishing.")
+
+
+def check_working_tree() -> int:
+    """`--check`: scan every modified or untracked file.
+
+    Exit 0 when clean, 1 on any finding, 3 when there is no commit to compare with.
+    """
+    entries = changed_entries()
+    if entries and not has_commit():
+        print(
+            "Agent Guard Hooks check skipped: the repository has no commit yet, so new "
+            "lines cannot be told apart from upstream ones. Make an initial commit."
+        )
+        return 3
+    writes = changed_writes(entries)
+    rules, invalid_rules = load_project_rules()
+    findings = findings_for(writes, rules)
+    if invalid_rules:
+        print("warning: .agents/hooks/project-rules.json is not valid JSON; its rules were skipped")
+    print(
+        f"Agent Guard Hooks check: {len(writes)} changed file(s) scanned, "
+        f"{len(findings)} finding(s)."
     )
+    for finding in findings:
+        print(f"- {finding}")
+    return 1 if findings else 0
 
 
 # --- Per-agent responses ------------------------------------------------------
@@ -343,21 +833,21 @@ def deny_tool(agent: str, reason: str) -> int:
     return block(reason)
 
 
-def confirm_wipe(agent: str) -> int:
+def confirm(agent: str, reason: str, block_reason: str) -> int:
     if agent == "antigravity":
-        return emit({"decision": "ask", "reason": WIPE_REASON})
+        return emit({"decision": "ask", "reason": reason})
     if agent == "claude":
         return emit(
             {
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
                     "permissionDecision": "ask",
-                    "permissionDecisionReason": WIPE_REASON,
+                    "permissionDecisionReason": reason,
                 }
             }
         )
     # Codex and Bob do not support "ask" and would run the command, so block instead.
-    return block(WIPE_BLOCK_REASON)
+    return block(block_reason)
 
 
 def allow_stop(agent: str) -> int:
@@ -377,7 +867,20 @@ def pre_tool_use(agent: str, event: dict) -> int:
     if touches_generated_file(event, name, args):
         return deny_tool(agent, GENERATED_REASON)
     if wipes_volumes(args):
-        return confirm_wipe(agent)
+        return confirm(agent, WIPE_REASON, WIPE_BLOCK_REASON)
+    git_command = destructive_git(args)
+    if git_command is not None:
+        return confirm(
+            agent,
+            GIT_REASON.format(command=git_command),
+            GIT_BLOCK_REASON.format(command=git_command),
+        )
+    findings = findings_for(tool_writes(event, name, args))
+    if findings:
+        return deny_tool(
+            agent,
+            truncate("Agent Guard Hooks blocked this write:\n" + "\n".join(findings)),
+        )
     start_turn()
     return 0
 
@@ -386,18 +889,23 @@ def stop(agent: str, event: dict) -> int:
     if event.get("continuationActive") is True or event.get("stop_hook_active") is True:
         end_turn()
         return allow_stop(agent)
-    reason = lint_reason()
+    reason = turn_reason()
     return allow_stop(agent) if reason is None else keep_going(agent, reason)
 
 
 def main() -> int:
+    global DEADLINE
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--agent", choices=("claude", "codex", "antigravity", "bob"))
     parser.add_argument("--event", choices=("PreToolUse", "Stop"))
+    parser.add_argument("--check", action="store_true")
     try:
         options = parser.parse_args()
     except SystemExit:
         return 0
+    if options.check:
+        DEADLINE = time.monotonic() + 120  # run by /verify, not inside an agent hook
+        return check_working_tree()
     event = read_event()
     if not event or options.agent is None:
         return 0

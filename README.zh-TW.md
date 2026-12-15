@@ -61,9 +61,10 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 - **一個能跑的應用程式**：FastAPI、React、PostgreSQL 加 Docker Compose，用的是 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定版本。打開 `http://localhost:8000` 就看得到；測試時寄出的信，會被 Mailpit 攔下來給你看。
 - **哪個 AI 寫程式工具都能用**：Claude、Codex、Antigravity 和 IBM Bob 讀的是同一份說明（`AGENTS.md`）和同一套技能（`.agents/skills/`，也連到 `.claude/skills` 和 `.bob/skills`）。
-- **幫 AI 裝上護欄**：`.agents/hooks/guard.py` 會擋住 AI 最常犯的三種錯：手動改應該自動產生的程式碼；用 `docker compose down -v` 把資料庫清空（Claude 和 Antigravity 會先問你，Codex 和 IBM Bob 直接擋掉）；改完檔案沒檢查就收工。
+- **幫 AI 裝上護欄**：`.agents/hooks/guard.py` 會擋住 AI 常犯的錯：手動改應該自動產生的程式碼；用 `docker compose down -v` 把資料庫清空，或用 `git push --force`、`git reset --hard` 這類 Git 指令把成果丟掉（Claude 和 Antigravity 會先問你，Codex 和 IBM Bob 直接擋掉）；用 `@ts-ignore`、在頁面裡新加 `useEffect` 這種把問題藏起來的偷吃步；還有改完檔案沒檢查就收工，就算你全程只用 Docker 也一樣。發現 AI 一直犯同一個錯時，把你自己的規則加進 `.agents/hooks/project-rules.json`。
+- **說「做好了」之前先拿出證據**：AI 在說改動完成之前，會先跑 `/verify`：檢查執行中的應用程式、把改過的畫面截圖存下來、跑測試，再清楚告訴你哪些通過、哪些失敗、哪些不得不跳過。你也可以隨時自己打 `/verify`。
 - **一套跟 AI 合作的方法**：三種開發流程任選一種（見下面）；兩份起頭用的文件，記你要做什麼（`docs/requirements.md`）和怎麼做（`docs/architecture.md`）；專案 `README.md` 裡還有一張表，告訴你什麼情況用哪個技能。
-- **選配的幫手**：資安檢查、自動檢查畫面、用真的瀏覽器測試、精簡或好讀的回答、程式碼地圖，還有精緻的外觀或仿知名產品的外觀（會附上設計技巧）。訪談時會推薦適合你的。
+- **選配的幫手**：資安檢查、自動檢查畫面、精簡或好讀的回答、程式碼地圖，還有精緻的外觀或仿知名產品的外觀（會附上設計技巧）。訪談時會推薦適合你的。
 - **一行指令上線**：打 `/deploy`，AI 會替你的伺服器設定好 GitHub、跑檢查、確認網站有回應，每個版本也會標上日期。
 
 ## 開發流程
@@ -84,7 +85,7 @@ npx skills update dev-ready
 
 用外掛裝的話，就改在 AI 工具裡更新外掛，例如在 Claude Code 裡執行 `/plugin marketplace update dev-ready`。
 
-接著在你的專案裡，請 AI 用 dev-ready 更新專案的技能。你沒動過的技能會直接換新；你改過的，它會先把差異給你看。你的程式碼、`.env` 和 `## Project context` 它一律不碰。
+接著在你的專案裡，請 AI 用 dev-ready 更新專案的技能。你沒動過的技能會直接換新；你改過的，它會先把差異給你看。你的程式碼、`.env`、`## Project context`，還有你在 `.agents/hooks/project-rules.json` 裡的規則，它一律不碰。
 
 ## 需要準備什麼
 

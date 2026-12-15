@@ -786,3 +786,37 @@ def test_readmes_document_both_install_channels_and_their_updates(suffix: str) -
     assert "/plugin marketplace update dev-ready" in text
     assert ".bob/skills" in text
     assert ".agents/hooks/guard.py" in text
+
+
+def test_scenario_bundle_builds_in_real_browser_verification() -> None:
+    bundle = _must_ask("Scenario Bundle", "Deployment Route")
+    recommend = bundle.split("Recommend by default:", 1)[1].split(" - ", 1)[0]
+    assert "real browser" not in recommend
+    assert "always built in" in bundle
+    assert "never an extra" in bundle
+
+
+def test_fixed_facts_and_hand_off_name_verify_and_project_guard_rules() -> None:
+    facts = " ".join(_section(_skill_text(), "Fixed project facts", 2).split())
+    assert "`verify` skill" in facts
+    assert "Verification Evidence" in facts
+    assert "`.agents/hooks/project-rules.json`" in facts
+    assert "/verify" in _procedure_step(10)
+    assert "webapp-testing" not in _skill_text()
+
+
+def test_webapp_testing_stays_an_optional_non_default_extra() -> None:
+    assert "webapp-testing" in CATALOG.item_ids("skills")
+    text = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
+    entry = text.split("- `webapp-testing`:", 1)[1].split(" - `", 1)[0]
+    assert "Not recommended by default" in entry
+    assert "Part of the Scenario Bundle's default recommendation" not in entry
+    assert "`--with webapp-testing`" in text
+    assert "Update Mode" in text
+
+
+def test_update_mode_delivers_verify_and_never_overwrites_project_rules() -> None:
+    text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
+    assert ".agents/skills/verify/" in text
+    assert "never overwrite `.agents/hooks/project-rules.json`" in text
+    assert "Never add `.agents/hooks/` to a project that lacks it" in text

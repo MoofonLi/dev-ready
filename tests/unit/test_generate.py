@@ -145,6 +145,7 @@ def test_generate_happy_path_merges_upstream_and_overlay(
     assert (bob_skills_link / "security-audit" / "SKILL.md").is_file()
     for hook_file in (
         ".agents/hooks/guard.py",
+        ".agents/hooks/project-rules.json",
         ".agents/hooks.json",
         ".claude/settings.json",
         ".codex/hooks.json",

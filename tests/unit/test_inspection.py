@@ -298,6 +298,7 @@ def test_inspection_requires_claude_md_and_relative_claude_skills_symlink(
     "hook_file",
     [
         ".agents/hooks/guard.py",
+        ".agents/hooks/project-rules.json",
         ".agents/hooks.json",
         ".claude/settings.json",
         ".codex/hooks.json",
