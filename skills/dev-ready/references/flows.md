@@ -15,7 +15,7 @@ For each flow: who decides the next step, what it suits best, and where its work
 ### Matt Pocock's skills (`mattpocock`, default)
 
 - You start every step yourself, and nothing moves on until you say so.
-- Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build it in one conversation.
+- Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build in one session or across parallel tasks.
 - Ends when the code is built, tested, and reviewed.
 
 ### Superpowers (`superpowers`)
@@ -38,7 +38,7 @@ Give the chosen flow's block in the Conversation Language, then link the Flow Gu
 
 ### `mattpocock`
 
-Describe what you want to build or change in plain words. Then type `/grill-with-docs`, and the agent questions you until the details are clear. For work that fits one session, type `/implement` next. For bigger work, type `/to-spec` and then `/to-tickets`, and run `/implement` once per ticket. For a bug, start with `/diagnosing-bugs` instead.
+Describe what you want to build or change in plain words, then type `/grill-with-docs`, and the agent questions you until the details are clear. For work that fits one session, type `/implement` next. For bigger work, type `/to-spec` and then `/to-tickets`; then either run `/implement` once per ticket, or type `/implement-spec` once and the agent builds the tickets that do not depend on each other in parallel. For a bug, start with `/diagnosing-bugs` instead. Type `/handoff` before switching to a new session or another coding tool, and `/wizard` when a setup step needs you in an outside dashboard.
 
 - English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md>
 - Français: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md>
@@ -67,6 +67,6 @@ Describe what you want to build or change in plain words, and the agent writes a
 
 Skill ids and Flow Chains, for your own use. Do not read this section aloud.
 
-- `mattpocock` (user-invoked) — A user-driven Engineering Flow whose steps stay in one working session. Chain: `grill-with-docs` → `to-spec` → `to-tickets` → `implement` → `improve-codebase-architecture`. Also ships `grilling`, `domain-modeling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `setup-matt-pocock-skills`, `wayfinder`, `research`, and `prototype`.
+- `mattpocock` (user-invoked) — A user-driven Engineering Flow that builds in one working session or across parallel worktrees. Chain: `grill-with-docs` → `to-spec` → `to-tickets` → (`implement` or `implement-spec`) → `improve-codebase-architecture`. Also ships `grilling`, `domain-modeling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `setup-matt-pocock-skills`, `wayfinder`, `research`, `prototype`, `wizard`, and `handoff`.
 - `superpowers` (model-invoked) — A model-driven Engineering Flow whose implementation can fan out across fresh subagents. Chain: `brainstorming` → `using-git-worktrees` → `writing-plans` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`.
 - `addyosmani` (model-invoked) — A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping. Chain: `spec-driven-development` → `planning-and-task-breakdown` → `incremental-implementation` → `test-driven-development` → `code-review-and-quality` → `shipping-and-launch`. Also ships `interview-me`, `idea-refine`, and specialist skills for security, performance, and observability.

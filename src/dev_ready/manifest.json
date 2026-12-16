@@ -46,7 +46,7 @@
   "vendored": [
     {
       "repo": "mattpocock/skills",
-      "commit": "ed37663cc5fbef691ddfecd080dff42f7e7e350d",
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
       "license": "MIT",
       "paths": [
         {
@@ -110,6 +110,18 @@
           "dest": "src/dev_ready/templates/claude/skills/prototype"
         },
         {
+          "src": "skills/engineering/wizard",
+          "dest": "src/dev_ready/templates/claude/skills/wizard"
+        },
+        {
+          "src": "skills/engineering/implement-spec",
+          "dest": "src/dev_ready/templates/claude/skills/implement-spec"
+        },
+        {
+          "src": "skills/productivity/handoff",
+          "dest": "src/dev_ready/templates/claude/skills/handoff"
+        },
+        {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/tdd/LICENSE"
         },
@@ -168,6 +180,18 @@
         {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/prototype/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/wizard/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/implement-spec/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/handoff/LICENSE"
         }
       ]
     },
@@ -861,6 +885,82 @@
           "dest": "src/dev_ready/templates/claude/skills/graphify/NOTICE"
         }
       ]
+    },
+    {
+      "repo": "fastapi/fastapi",
+      "commit": "fa942656050bc6f5db4b0191f8edb54cabc8a7af",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "fastapi/.agents/skills/fastapi",
+          "dest": "src/dev_ready/templates/claude/skills/fastapi"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/fastapi/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "fastapi/sqlmodel",
+      "commit": "57cbdff132940337de776a489fb79f1791a0ed2d",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "sqlmodel/.agents/skills/sqlmodel",
+          "dest": "src/dev_ready/templates/claude/skills/sqlmodel"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/sqlmodel/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "shadcn-ui/ui",
+      "commit": "e6e247e855b0a72d056db5645541a39399ddf6da",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "skills/shadcn",
+          "dest": "src/dev_ready/templates/claude/skills/shadcn"
+        },
+        {
+          "src": "LICENSE.md",
+          "dest": "src/dev_ready/templates/claude/skills/shadcn/LICENSE.md"
+        }
+      ]
+    },
+    {
+      "repo": "TanStack/router",
+      "commit": "980967ff45c981447c89d12066202be310a87d97",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "packages/router-core/skills/router-core",
+          "dest": "src/dev_ready/templates/claude/skills/router-core"
+        },
+        {
+          "src": "packages/react-router/skills/react-router",
+          "dest": "src/dev_ready/templates/claude/skills/react-router"
+        },
+        {
+          "src": "packages/react-router/skills/compositions/router-query",
+          "dest": "src/dev_ready/templates/claude/skills/router-query"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/router-core/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/react-router/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/router-query/LICENSE"
+        }
+      ]
     }
   ],
   "components": {
@@ -906,10 +1006,10 @@
           "id": "mattpocock",
           "title": "Matt Pocock's skills",
           "kind": "development-loop",
-          "description": "A user-driven Engineering Flow whose steps stay in one working session.",
+          "description": "A user-driven Engineering Flow that builds in one working session or across parallel worktrees.",
           "choose_when": [
             "You start every step yourself, and nothing moves on until you say so.",
-            "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build it in one conversation.",
+            "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build in one session or across parallel tasks.",
             "Ends when the code is built, tested, and reviewed."
           ],
           "mode": "vendor",
@@ -930,7 +1030,10 @@
             "setup-matt-pocock-skills",
             "wayfinder",
             "research",
-            "prototype"
+            "prototype",
+            "wizard",
+            "implement-spec",
+            "handoff"
           ],
           "paths": [
             {
@@ -994,6 +1097,18 @@
               "dest": ".agents/skills/prototype"
             },
             {
+              "src": "claude/skills/wizard",
+              "dest": ".agents/skills/wizard"
+            },
+            {
+              "src": "claude/skills/implement-spec",
+              "dest": ".agents/skills/implement-spec"
+            },
+            {
+              "src": "claude/skills/handoff",
+              "dest": ".agents/skills/handoff"
+            },
+            {
               "src": "claude/mattpocock",
               "dest": "docs/agents"
             }
@@ -1003,12 +1118,16 @@
             "grill-with-docs",
             "to-spec",
             "to-tickets",
-            "implement",
+            [
+              "implement",
+              "implement-spec"
+            ],
             "improve-codebase-architecture"
           ],
           "roles": {
             "build": [
-              "implement"
+              "implement",
+              "implement-spec"
             ],
             "test": [
               "tdd"

@@ -2,6 +2,18 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+### Added
+
+- **Official framework skills in every project.** Every new project ships the official skills of the frameworks it is built on: `fastapi`, `sqlmodel`, `shadcn`, and TanStack Router's `router-core`, `react-router`, and `router-query`, so the AI follows each framework's own current guidance instead of guessing from memory. They come with every flow, need no extra question in the interview, and arrive in existing projects the next time you update. Only the React parts of TanStack Router are included, so the AI is never pointed at Vue, Solid, or server-rendering APIs this project does not use.
+- **`/implement-spec` builds a planned feature in parallel** (`mattpocock` flow). After `/to-spec` and `/to-tickets`, type `/implement-spec` once: the AI builds the tickets that do not depend on each other at the same time, each in its own copy of the code, and joins them on one branch. `/implement` still builds one ticket at a time. Both end with `/verify`, and design guidance from `frontend-design` and brand Design References reaches both.
+- **`/handoff` and `/wizard`** (`mattpocock` flow). `/handoff` writes a short note, outside your project and without secrets, so a fresh session or another coding tool can pick up the work. `/wizard` writes a step-by-step script that walks you through manual setup in outside dashboards, such as API keys, sign-in apps, or domain names, and saves the values to `.env` or GitHub secrets.
+
+### Changed
+
+- **The `mattpocock` skills are updated to their latest version.** The glossary they keep is now called `GLOSSARY.md` instead of `CONTEXT.md`. When you update an older project that already has a `CONTEXT.md` glossary, the AI suggests `/setup-matt-pocock-skills`, which offers to rename it for you.
+
 ## [1.4.0] — 2026-12-15
 
 ### Added

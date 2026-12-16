@@ -12,10 +12,10 @@ dev-ready does not ship a copy of this template inside the wheel. At generation 
 ## mattpocock/skills
 
 - License: MIT
-- Pinned Commit: ed37663cc5fbef691ddfecd080dff42f7e7e350d
+- Pinned Commit: 0cf239c83ccd814b53e8d526dd7bef0e9a49aca3
 - Source: https://github.com/mattpocock/skills
-- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, `skills/engineering/research`, and `skills/engineering/prototype` vendored into `src/dev_ready/templates/claude/skills/`.
-- Notice paths: the upstream `LICENSE` is vendored into each of those fifteen skill directories and travels with each generated copy.
+- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, `skills/engineering/research`, `skills/engineering/prototype`, `skills/engineering/wizard`, `skills/engineering/implement-spec`, and `skills/productivity/handoff` vendored into `src/dev_ready/templates/claude/skills/`.
+- Notice paths: the upstream `LICENSE` is vendored into each of those eighteen skill directories and travels with each generated copy.
 
 Copies of these skills written into generated projects may be modified by dev-ready and are distributed as derived works under the same MIT license. The vendored source snapshots in this repository remain byte-checked against the pinned commit.
 
@@ -82,6 +82,35 @@ Copies of these skills written into generated projects may be modified by dev-re
 - Subset: the generic Agent Skills bundle that `graphify agents install --project` writes, `graphify/skill-agents.md` vendored as `src/dev_ready/templates/claude/skills/graphify/SKILL.md` and `graphify/skills/agents/references/` vendored as `src/dev_ready/templates/claude/skills/graphify/references/`.
 - Notice paths: the upstream root `LICENSE` (Apache-2.0), `NOTICE`, and `LICENSE-MIT` (which the `NOTICE` cites for contributions made before the relicensing) are vendored into that directory and travel with the generated copy.
 - The skill drives the separate `graphifyy` program, which dev-ready does not ship. The Generation Skill installs `graphifyy==0.9.124` only with the user's consent.
+
+## fastapi/fastapi
+
+- License: MIT
+- Pinned Commit: fa942656050bc6f5db4b0191f8edb54cabc8a7af
+- Source: https://github.com/fastapi/fastapi
+- Subset: the official `fastapi/.agents/skills/fastapi` Stack Skill vendored into `src/dev_ready/templates/claude/skills/fastapi` and shipped in every generated project (ADR-038); the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
+
+## fastapi/sqlmodel
+
+- License: MIT
+- Pinned Commit: 57cbdff132940337de776a489fb79f1791a0ed2d
+- Source: https://github.com/fastapi/sqlmodel
+- Subset: the official `sqlmodel/.agents/skills/sqlmodel` Stack Skill vendored into `src/dev_ready/templates/claude/skills/sqlmodel` and shipped in every generated project (ADR-038); the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
+
+## shadcn-ui/ui
+
+- License: MIT
+- Pinned Commit: e6e247e855b0a72d056db5645541a39399ddf6da
+- Source: https://github.com/shadcn-ui/ui
+- Subset: the official `skills/shadcn` Stack Skill vendored into `src/dev_ready/templates/claude/skills/shadcn` and shipped in every generated project (ADR-038); the upstream `LICENSE.md` is vendored into that directory and travels with the generated copy.
+
+## TanStack/router
+
+- License: MIT
+- Pinned Commit: 980967ff45c981447c89d12066202be310a87d97
+- Source: https://github.com/TanStack/router
+- Subset: the official `packages/router-core/skills/router-core`, `packages/react-router/skills/react-router`, and `packages/react-router/skills/compositions/router-query` Stack Skills vendored into `src/dev_ready/templates/claude/skills/{router-core,react-router,router-query}` and shipped in every generated project (ADR-038). Vue, Solid, TanStack Start, and migration skills are not vendored.
+- Notice paths: the upstream `LICENSE` is vendored into each of those three skill directories and travels with each generated copy.
 
 ## multica-ai/andrej-karpathy-skills
 

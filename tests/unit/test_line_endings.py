@@ -19,17 +19,37 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES_ROOT = REPO_ROOT / "src" / "dev_ready" / "templates"
 
 
-def _tracked_template_files() -> list[Path]:
+def _tracked_template_entries() -> list[tuple[str, Path]]:
+    """Return (git eol attribute, path) for every tracked template asset."""
     result = subprocess.run(
-        ["git", "ls-files", "-z", "src/dev_ready/templates"],
+        ["git", "ls-files", "-z", "--eol", "src/dev_ready/templates"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         timeout=30,
         check=True,
     )
-    names = [name for name in result.stdout.split("\0") if name]
-    return [REPO_ROOT / name for name in names]
+    entries: list[tuple[str, Path]] = []
+    for record in result.stdout.split("\0"):
+        if not record:
+            continue
+        info, _, name = record.partition("\t")
+        attribute = info.split("attr/", 1)[1].strip() if "attr/" in info else ""
+        entries.append((attribute, REPO_ROOT / name))
+    return entries
+
+
+def _tracked_template_files() -> list[Path]:
+    return [path for _attribute, path in _tracked_template_entries()]
+
+
+def _tracked_text_template_files() -> list[Path]:
+    """Template assets git treats as text; `binary` assets (e.g. PNG) are exempt."""
+    return [
+        path
+        for attribute, path in _tracked_template_entries()
+        if not attribute.startswith("-text")
+    ]
 
 
 def test_the_repository_tracks_template_assets() -> None:
@@ -40,7 +60,7 @@ def test_the_repository_tracks_template_assets() -> None:
 def test_no_template_asset_holds_a_carriage_return() -> None:
     offenders = [
         path.relative_to(REPO_ROOT).as_posix()
-        for path in _tracked_template_files()
+        for path in _tracked_text_template_files()
         if path.is_file() and b"\r\n" in path.read_bytes()
     ]
     assert offenders == [], (
@@ -48,3 +68,20 @@ def test_no_template_asset_holds_a_carriage_return() -> None:
         "restore them with: git ls-files -z src/dev_ready/templates | "
         "xargs -0 rm -f && git checkout -- src/dev_ready/templates"
     )
+
+
+def test_binary_template_assets_are_never_normalized() -> None:
+    """PNG signatures hold CRLF bytes; `text eol=lf` would corrupt them on `add`."""
+    binary = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for attribute, path in _tracked_template_entries()
+        if path.suffix == ".png"
+        and attribute.startswith("-text")
+    }
+    pngs = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in _tracked_template_files()
+        if path.suffix == ".png"
+    }
+    assert pngs
+    assert binary == pngs

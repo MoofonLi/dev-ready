@@ -38,9 +38,13 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 - **Docker-aware, anti-slop Agent Guard Hooks (FR-75, FR-76)**: turn-end `ruff` falls back to the running `backend` container; destructive Git commands are gated in all four agents; newly written `useEffect` in routes/components and checker-silencing comments are blocked without touching upstream lines.
 - **Project Guard Rules and the Guardrail Ratchet (FR-77)**: a user-owned `.agents/hooks/project-rules.json` that Update Mode never overwrites, and an `AGENTS.md` that routes identity facts, procedures, and red lines to the right mechanism.
 
+## What v1.5 adds
+
+- **Official Stack Skills in every project (ADR-038 / FR-78)**: byte-identical, pinned `fastapi`, `sqlmodel`, `shadcn`, `router-core`, `react-router`, and `router-query` skills ship as Overlay Infrastructure regardless of flow or `--with`, and reach existing projects through Update Mode.
+- **`mattpocock` parallel builds, hand-offs, and setup wizards (FR-79, FR-80)**: `implement-spec` joins `implement` as a forked Flow Chain step and `build` mount, `handoff` and `wizard` ship alongside, and both implementation steps end with `/verify`.
+
 ## Known candidates (unscheduled)
 
-- **v1.5 (planned next — ADR-038)** — ship six official Stack Skills (`fastapi`, `sqlmodel`, `shadcn`, `router-core`, `react-router`, `router-query`) unconditionally in Overlay Infrastructure, and sync `mattpocock/skills` with `wizard`, `implement-spec` (forked `build` chain and role), and `handoff`.
 - **Container platforms (Cloud Run, App Runner, Render, Railway, Fly.io) as supported Deployment Routes** — evaluate dedicated workflows and verification beyond FastAPI Cloud and Linux VMs.
 - **Issue #11 (`pc-init`)** — evaluate project-context initialization patterns against `## Project context`.
 

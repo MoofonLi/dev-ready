@@ -2,12 +2,22 @@
 
 from pathlib import Path
 
+from dev_ready.manifest.models import BUILTIN_SKILL_NAMES, STACK_SKILL_NAMES
+
 CANONICAL_SKILLS_ROOT: tuple[str, ...] = (".agents", "skills")
 
 _INFRASTRUCTURE_SKILL_PATHS = (
-    (Path("skills", "deploy"), Path(".agents", "skills", "deploy")),
-    # Verify Skill (ADR-037): live-stack checks and Verification Evidence.
-    (Path("skills", "verify"), Path(".agents", "skills", "verify")),
+    # Authored skills: `deploy` (ADR-034) and the Verify Skill (ADR-037).
+    *(
+        (Path("skills", name), Path(*CANONICAL_SKILLS_ROOT, name))
+        for name in BUILTIN_SKILL_NAMES
+    ),
+    # Stack Skills (ADR-038): official framework skills vendored byte-identical
+    # under `claude/skills/` by manifest `vendored` pins.
+    *(
+        (Path("claude", "skills", name), Path(*CANONICAL_SKILLS_ROOT, name))
+        for name in STACK_SKILL_NAMES
+    ),
 )
 
 # Agent Guard Hooks (ADR-036): one shared script, one thin config per agent.

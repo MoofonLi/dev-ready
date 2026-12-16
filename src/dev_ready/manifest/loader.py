@@ -14,6 +14,7 @@ from dev_ready.catalog_effects import CatalogEffectError, parse_catalog_effect
 from dev_ready.errors import ManifestError
 from dev_ready.manifest.models import (
     CATALOG_COMPONENTS,
+    INFRASTRUCTURE_SKILL_NAMES,
     CatalogItem,
     ComponentCatalog,
     DefaultSet,
@@ -129,6 +130,15 @@ def _validate_development_loops(
         raise ManifestError(
             f"{source}: catalog must declare at least one development loop"
         )
+
+    for item in items:
+        reserved = [item.id] if item.id in INFRASTRUCTURE_SKILL_NAMES else []
+        reserved += [step for step in item.steps if step in INFRASTRUCTURE_SKILL_NAMES]
+        if reserved:
+            raise ManifestError(
+                f"{source}: catalog item {item.id!r} reuses unconditional "
+                f"infrastructure skill name {reserved[0]!r}"
+            )
 
     loop_ids = {item.id for item in loops}
     step_ids = {step for loop in loops for step in loop.steps}

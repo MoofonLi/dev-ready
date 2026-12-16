@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from pathlib import PurePosixPath
 
-from dev_ready.manifest import ComponentCatalog, load_default_manifest
+from dev_ready.manifest import (
+    INFRASTRUCTURE_SKILL_NAMES,
+    ComponentCatalog,
+    load_default_manifest,
+)
 
 FLOW_IDS: tuple[str, ...] = ("mattpocock", "superpowers", "addyosmani")
 
@@ -21,5 +25,6 @@ def skill_owners(catalog: ComponentCatalog | None = None) -> dict[str, str]:
 
 
 def shipped_skill_ids(catalog: ComponentCatalog | None = None) -> frozenset[str]:
-    """Every skill name any selection can ship, including the built-in `deploy`."""
-    return frozenset(skill_owners(catalog)) | {"deploy"}
+    """Every skill name any selection can ship, including the unconditional
+    infrastructure skills (`deploy`, `verify`, and the Stack Skills)."""
+    return frozenset(skill_owners(catalog)) | frozenset(INFRASTRUCTURE_SKILL_NAMES)

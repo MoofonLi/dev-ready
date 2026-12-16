@@ -17,6 +17,21 @@ RETIRED_LOOP_ITEM_IDS = frozenset(
 # loader rejects any other key, so this tuple is the complete set — iterate it
 # instead of restating the literal at a call site.
 CATALOG_COMPONENTS: tuple[str, ...] = ("skills", "docs")
+
+# Overlay Infrastructure skills every generated project ships unconditionally:
+# the authored `deploy` (ADR-034) and `verify` (ADR-037) skills, and the
+# vendored official Stack Skills (ADR-038). No Catalog Item id or
+# development-loop step may reuse one of these names.
+BUILTIN_SKILL_NAMES: tuple[str, ...] = ("deploy", "verify")
+STACK_SKILL_NAMES: tuple[str, ...] = (
+    "fastapi",
+    "sqlmodel",
+    "shadcn",
+    "router-core",
+    "react-router",
+    "router-query",
+)
+INFRASTRUCTURE_SKILL_NAMES: tuple[str, ...] = BUILTIN_SKILL_NAMES + STACK_SKILL_NAMES
 _UNSET = object()
 
 

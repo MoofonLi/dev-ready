@@ -184,8 +184,9 @@ def _compare_trees(
     """Return a list of paths that differ (synced vs committed).
 
     Only checks paths declared in the vendored manifest — does not walk the
-    entire templates/ tree. Handles line-ending normalization: compare content
-    decoded as UTF-8 with universal newlines (handles LF vs CRLF on checkout).
+    entire templates/ tree. Handles line-ending normalization: text content is
+    compared with LF/CRLF normalized (handles CRLF on checkout); binary content
+    is compared byte for byte.
     Missing files in committed tree are also reported as diffs.
     """
     diffs: list[str] = []
@@ -215,16 +216,27 @@ def _compare_trees(
                     if not c_file.exists():
                         diffs.append(f"{rel_dest_str}: missing in committed tree")
                         continue
-                    s_text = s_file.read_text(encoding="utf-8", errors="replace")
-                    c_text = c_file.read_text(encoding="utf-8", errors="replace")
-                    if s_text.replace("\r\n", "\n") != c_text.replace("\r\n", "\n"):
+                    if not _same_content(s_file, c_file):
                         diffs.append(f"{rel_dest_str}: content differs")
-            else:
-                synced_text = synced_path.read_text(encoding="utf-8", errors="replace")
-                committed_text = committed_path.read_text(encoding="utf-8", errors="replace")
-                if synced_text.replace("\r\n", "\n") != committed_text.replace("\r\n", "\n"):
-                    diffs.append(f"{dest}: content differs")
+            elif not _same_content(synced_path, committed_path):
+                diffs.append(f"{dest}: content differs")
     return diffs
+
+
+def _same_content(synced: Path, committed: Path) -> bool:
+    """Compare text with LF/CRLF normalized; compare binary files byte for byte.
+
+    A file that is not valid UTF-8 on either side (e.g. a PNG, whose signature
+    holds CRLF bytes) is binary: normalizing it would hide a corrupted copy.
+    """
+    synced_bytes = synced.read_bytes()
+    committed_bytes = committed.read_bytes()
+    try:
+        synced_text = synced_bytes.decode("utf-8")
+        committed_text = committed_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        return synced_bytes == committed_bytes
+    return synced_text.replace("\r\n", "\n") == committed_text.replace("\r\n", "\n")
 
 
 def _compare_executable_modes(

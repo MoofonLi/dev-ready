@@ -12,7 +12,14 @@ import json
 from catalog_helpers import FLOW_IDS
 from dev_ready import __version__
 from dev_ready.errors import InvalidArgumentsError, OverlayError
-from dev_ready.manifest import CatalogItem, ComponentCatalog, ItemPath, UpstreamPin, load_default_manifest
+from dev_ready.manifest import (
+    INFRASTRUCTURE_SKILL_NAMES,
+    CatalogItem,
+    ComponentCatalog,
+    ItemPath,
+    UpstreamPin,
+    load_default_manifest,
+)
 from dev_ready.overlay import (
     apply_overlay as _apply_overlay,
     build_overlay_content,
@@ -485,7 +492,7 @@ def test_flow_without_extras_renders_chain_sentence_only(
     )[0]
     assert guidance == (
         "\nThe default Flow Chain is `grill-with-docs` → "
-        "`to-spec` → `to-tickets` → `implement` → "
+        "`to-spec` → `to-tickets` → (`implement` or `implement-spec`) → "
         "`improve-codebase-architecture`. Every step is user-invoked."
     )
     assert "docs/agents/convention.md" not in content
@@ -502,7 +509,7 @@ def test_engineering_flow_guidance_states_the_exact_chain_and_skip_rule(
     )[0]
     assert guidance == (
         "\nThe default Flow Chain is `grill-with-docs` → "
-        "`to-spec` → `to-tickets` → `implement` → "
+        "`to-spec` → `to-tickets` → (`implement` or `implement-spec`) → "
         "`improve-codebase-architecture`. Every step is user-invoked.\n\n"
         "Start at `implement` when the change adds no "
         "behaviour a user can observe — a rename, a formatting fix, a dependency "
@@ -510,7 +517,8 @@ def test_engineering_flow_guidance_states_the_exact_chain_and_skip_rule(
         "`grill-with-docs` for everything else. "
         "A step may reach for `tdd`, `code-review`, `diagnosing-bugs`, "
         "`codebase-design`, or `domain-modeling` as a tool; those tools are not "
-        "additional chain entries. `implement` ends with `/verify` and its "
+        "additional chain entries. `implement` and `implement-spec` both end with "
+        "`/verify` and its "
         "Verification Evidence whenever the change is observable.\n\nTracker and domain "
         "conventions are in `docs/agents/issue-tracker.md`, "
         "`docs/agents/triage-labels.md`, and `docs/agents/domain.md`. Follow those "
@@ -518,7 +526,7 @@ def test_engineering_flow_guidance_states_the_exact_chain_and_skip_rule(
         "terminology is created lazily when a real term is resolved."
     )
     assert all(
-        "## Spec Loop" not in data.decode("utf-8")
+        b"## Spec Loop" not in data
         for data in content.values()
     )
 
@@ -619,11 +627,10 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
         "source-driven-development",
         "spec-driven-development",
         "test-driven-development",
-        "deploy",
-        "verify",
+        *INFRASTRUCTURE_SKILL_NAMES,
     }
     generated_skills = {
-        Path(path).parent.name
+        Path(path).parts[2]
         for path in content
         if path.startswith(".agents/skills/") and path.endswith("/SKILL.md")
     }
@@ -925,6 +932,33 @@ def test_document_mount_collapses_selected_references_to_one_directory_line(
     assert implement.count("\n- **Documentation references**") == 1
     assert "See `docs/design-linear.md`." not in implement
     assert "See `docs/design-stripe.md`." not in implement
+
+
+def test_mattpocock_build_mounts_reach_both_implementation_entry_points(
+    tmp_path: Path,
+) -> None:
+    """ADR-038: `roles.build` forks across `implement` and `implement-spec`."""
+    content = build_overlay_content(
+        _answers(
+            tmp_path,
+            skills_items=frozenset({"frontend-design"}),
+            docs_items=frozenset({"design-stripe"}),
+        ),
+        CATALOG,
+    )
+
+    for step in ("implement", "implement-spec"):
+        skill = content[f".agents/skills/{step}/SKILL.md"].decode("utf-8")
+        assert skill.count("## Mounted enhancements") == 1, step
+        assert "- **frontend-design** — " in skill, step
+        assert "- **Documentation references** — `design-stripe`. " in skill, step
+        assert (
+            "- **Design pairing** — Apply `frontend-design`'s UI methodology "
+            "(layout, visual hierarchy, spacing) using `docs/design-stripe.md`"
+        ) in skill, step
+    for unmounted in ("wizard", "handoff"):
+        skill = content[f".agents/skills/{unmounted}/SKILL.md"].decode("utf-8")
+        assert "## Mounted enhancements" not in skill
 
 
 def test_mixed_mount_keeps_skill_guidance_before_collapsed_documentation(
@@ -1736,11 +1770,12 @@ def test_standalone_engineering_flow_is_complete_and_role_neutral(tmp_path: Path
     assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
     assert (project_dir / "docs" / "agents" / "issue-tracker.md").is_file()
     assert (project_dir / "docs" / "agents" / "domain.md").is_file()
+    assert not (project_dir / "GLOSSARY.md").exists()
     assert not (project_dir / "CONTEXT.md").exists()
 
     claude_md = (project_dir / "AGENTS.md").read_text(encoding="utf-8")
     assert "## Engineering Flow" in claude_md
-    assert "`to-tickets` → `implement` → `improve-codebase-architecture`" in claude_md
+    assert "`to-tickets` → (`implement` or `implement-spec`) → `improve-codebase-architecture`" in claude_md
     assert "docs/agents/issue-tracker.md" in claude_md
     assert "Handoff Protocol" not in claude_md
     assert "tech_lead" not in claude_md
@@ -1791,6 +1826,7 @@ def test_engineering_flow_stamp_records_the_resolved_flow_and_empty_with(
     assert (project_dir / "docs/agents/issue-tracker.md").is_file()
     assert (project_dir / "docs/architecture.md").is_file()
     assert (project_dir / "docs/requirements.md").is_file()
+    assert not (project_dir / "GLOSSARY.md").exists()
     assert not (project_dir / "CONTEXT.md").exists()
 
 
@@ -2054,7 +2090,7 @@ def test_generated_agents_md_preserves_mattpocock_user_invoked_claim() -> None:
     )
     content = build_overlay_content(answers, CATALOG)
     agents_md = content["AGENTS.md"].decode("utf-8")
-    assert "The default Flow Chain is `grill-with-docs` → `to-spec` → `to-tickets` → `implement` → `improve-codebase-architecture`. Every step is user-invoked." in agents_md
+    assert "The default Flow Chain is `grill-with-docs` → `to-spec` → `to-tickets` → (`implement` or `implement-spec`) → `improve-codebase-architecture`. Every step is user-invoked." in agents_md
     assert "A step may reach for `tdd`, `code-review`, `diagnosing-bugs`, `codebase-design`, or `domain-modeling` as a tool" in agents_md
 
 
