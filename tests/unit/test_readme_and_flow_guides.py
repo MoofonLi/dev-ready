@@ -355,7 +355,7 @@ def test_structure_guard_catches_heading_code_and_link_drift(tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize("suffix", ["", ".fr", ".zh-CN", ".zh-TW"])
-def test_mattpocock_flow_guides_teach_every_v1_5_workflow_skill(suffix: str) -> None:
+def test_mattpocock_flow_guides_teach_every_v1_5_flow_skill(suffix: str) -> None:
     """ADR-038: `/implement-spec`, `/handoff`, and `/wizard` are discoverable in every language."""
     guide = (REPO_ROOT / "docs" / "flows" / "mattpocock" / f"README{suffix}.md").read_text(
         encoding="utf-8"

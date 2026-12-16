@@ -271,6 +271,19 @@ def test_verify_rejects_a_symlinked_stack_skill_file(tmp_path: Path) -> None:
         verify_project(tmp_path, ans, CATALOG)
 
 
+def test_verify_rejects_a_symlinked_stack_skill_directory(tmp_path: Path) -> None:
+    """Directory symlinks (like upstream's `.venv` links) must also be rejected."""
+    ans = _answers(tmp_path, skills_items=frozenset())
+    _make_complete_project(tmp_path, ans)
+    skill_dir = tmp_path / ".agents" / "skills" / "sqlmodel"
+    real_dir = tmp_path / "real-sqlmodel"
+    skill_dir.replace(real_dir)
+    skill_dir.symlink_to(real_dir, target_is_directory=True)
+
+    with pytest.raises(VerificationError, match=r"\.agents/skills/sqlmodel"):
+        verify_project(tmp_path, ans, CATALOG)
+
+
 def test_verify_requires_claude_md_unconditionally(tmp_path: Path) -> None:
     ans = _answers(tmp_path, skills_items=frozenset())
     _make_complete_project(tmp_path, ans)

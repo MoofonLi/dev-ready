@@ -1,7 +1,6 @@
 """Resolve and inspect manifest-declared executable paths.
 
-This neutral, read-only module is shared by overlay application and
-generation verification so those two policy modules remain independent.
+Shared by overlay application and generation verification.
 """
 
 from __future__ import annotations
@@ -28,16 +27,17 @@ def declared_executable_paths(
     pairs, e.g. vendored Stack Skills, ADR-038).
     """
     executable_paths: set[Path] = set()
+    infrastructure_entries = [
+        (
+            {f"src/dev_ready/templates/{source.as_posix()}"},
+            destination,
+        )
+        for source, destination in infrastructure_paths
+    ]
     for pin in vendored:
         if not pin.executable:
             continue
-        shipped: list[tuple[set[str], Path]] = [
-            (
-                {f"src/dev_ready/templates/{source.as_posix()}"},
-                destination,
-            )
-            for source, destination in infrastructure_paths
-        ]
+        shipped: list[tuple[set[str], Path]] = list(infrastructure_entries)
         shipped.extend(
             (
                 {f"src/dev_ready/templates/{item_path.src}", item_path.src},

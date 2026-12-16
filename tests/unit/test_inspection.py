@@ -361,3 +361,82 @@ def test_inspection_rejects_wrong_or_escaping_claude_skills_link(
         ProjectExpectation.generation(selection),
     )
     assert any(".claude/skills" in issue.detail for issue in issues)
+
+
+def test_inspection_requires_every_unconditional_stack_skill_directory(
+    tmp_path: Path,
+) -> None:
+    selection = ProjectSelection.empty()
+    materialize_project_structure(tmp_path, CATALOG, selection)
+    shutil.rmtree(tmp_path / ".agents" / "skills" / "sqlmodel")
+
+    issues = inspect_project(
+        tmp_path,
+        CATALOG,
+        ProjectExpectation.generation(selection),
+    )
+
+    assert any(
+        issue.category == "missing overlay directory"
+        and ".agents/skills/sqlmodel" in issue.detail
+        for issue in issues
+    )
+
+
+def test_inspection_rejects_symlinked_stack_skill_directory_and_subdirectory(
+    tmp_path: Path,
+) -> None:
+    selection = ProjectSelection.empty()
+    materialize_project_structure(tmp_path, CATALOG, selection)
+
+    skill_dir = tmp_path / ".agents" / "skills" / "sqlmodel"
+    real_dir = tmp_path / "real-sqlmodel"
+    skill_dir.replace(real_dir)
+    os.symlink(real_dir, skill_dir, target_is_directory=True)
+
+    refs_dir = tmp_path / ".agents" / "skills" / "fastapi" / "references"
+    real_refs = tmp_path / "real-refs"
+    refs_dir.replace(real_refs)
+    os.symlink(real_refs, refs_dir, target_is_directory=True)
+
+    issues = inspect_project(
+        tmp_path,
+        CATALOG,
+        ProjectExpectation.generation(selection),
+    )
+
+    assert any(
+        issue.category == "invalid overlay directory"
+        and ".agents/skills/sqlmodel" in issue.detail
+        for issue in issues
+    )
+    assert any(
+        ".agents/skills/fastapi/references/" in issue.detail
+        for issue in issues
+    )
+
+
+def test_inspection_rejects_escaping_stack_skill_directory_symlink(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    selection = ProjectSelection.empty()
+    materialize_project_structure(project, CATALOG, selection)
+
+    skill_dir = project / ".agents" / "skills" / "sqlmodel"
+    outside = tmp_path / "outside-sqlmodel"
+    skill_dir.replace(outside)
+    os.symlink(outside, skill_dir, target_is_directory=True)
+
+    issues = inspect_project(
+        project,
+        CATALOG,
+        ProjectExpectation.generation(selection),
+    )
+
+    assert any(
+        issue.category == "security error"
+        and ".agents/skills/sqlmodel" in issue.detail
+        for issue in issues
+    )
