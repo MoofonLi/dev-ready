@@ -8,21 +8,21 @@ dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add 
 
 Current phase: **v1.4.0 released** (governed by [ADR-037](docs/decisions/adr-037-evidence-verification-docker-guards-and-guardrail-ratchet.md) and [docs/specs/v1.4/fr-74-fr-77-verify-evidence-docker-guards-and-ratchet.md](docs/specs/v1.4/fr-74-fr-77-verify-evidence-docker-guards-and-ratchet.md)).
 
-### v1.4 handoff note
+### v1.5 handoff note
 
 Moofon does not read code. Report progress to him in plain Traditional Chinese.
 
-- **Implementing (triggered by `"實作 v1.4"`):**
-  - Read [ADR-037](docs/decisions/adr-037-evidence-verification-docker-guards-and-guardrail-ratchet.md) and [docs/specs/v1.4/fr-74-fr-77-verify-evidence-docker-guards-and-ratchet.md](docs/specs/v1.4/fr-74-fr-77-verify-evidence-docker-guards-and-ratchet.md) first.
+- **Implementing (triggered by `"實作 v1.5"`):**
+  - Read [ADR-038](docs/decisions/adr-038-unconditional-stack-skills-and-mattpocock-expansion.md) and [docs/specs/v1.5/fr-78-fr-80-stack-skills-and-mattpocock-expansion.md](docs/specs/v1.5/fr-78-fr-80-stack-skills-and-mattpocock-expansion.md) first.
   - Start only when the spec's Status line reads **Accepted**. If it does not, stop and tell Moofon.
-  - Create branch `v1.4` from `main`, then follow the spec's Implementation order.
-  - Commit each step on `v1.4` without asking. Never push and never touch `main`.
-  - When done, tell Moofon to open a new agent session and say `"審查 v1.4"`.
-- **Reviewing (new agent session, triggered by `"審查 v1.4"`):**
-  - Run `code-review` on `v1.4` against the commit that added the accepted spec, checking the Spec axis against the spec and ADR-037.
+  - Create branch `v1.5` from `main`, then follow the spec's Implementation order.
+  - Commit each step on `v1.5` without asking. Never push and never touch `main`.
+  - When done, tell Moofon to open a new agent session and say `"審查 v1.5"`.
+- **Reviewing (new agent session, triggered by `"審查 v1.5"`):**
+  - Run `code-review` on `v1.5` against the commit that added the accepted spec, checking the Spec axis against the spec and ADR-038.
   - Tick every item of the spec's Review checklist.
-  - Fix and commit any issues, merge `v1.4` into `main`, push, and watch CI until it is green.
-  - Then ask Moofon once whether to publish `v1.4.0`. If yes, run the `release` skill.
+  - Fix and commit any issues, merge `v1.5` into `main`, push, and watch CI until it is green.
+  - Then ask Moofon once whether to publish `v1.5.0`. If yes, run the `release` skill.
 
 ## Read before writing code
 

@@ -215,6 +215,14 @@ could not be run (ADR-037). Replaces unverified prose completion claims so a
 project owner can accept work without reading source code.
 _Avoid_: verbal sign-off, "should work" summary, diff walkthrough
 
+**Stack Skills**:
+The byte-identical third-party official framework skills (`fastapi`,
+`sqlmodel`, `shadcn`, `router-core`, `react-router`, and `router-query`)
+vendored under `manifest.json` provenance and shipped unconditionally in
+every generated project as part of [[Overlay Infrastructure]] (ADR-038).
+Delivered automatically to existing stamp-v6 projects by [[Update Mode]].
+_Avoid_: optional framework add-on, dangling `.venv` skill symlink
+
 **Deployment Route**:
 Where a generated project is deployed, chosen during the [[Generation Skill]]
 interview and recorded in [[Project Context]]. The supported routes are FastAPI
@@ -261,9 +269,9 @@ _Avoid_: default selection, baseline, starter set, the cap
 Overlay content every generated project receives unconditionally: `AGENTS.md`,
 `CLAUDE.md` (`@AGENTS.md`), `.claude/skills -> ../.agents/skills`,
 `.bob/skills -> ../.agents/skills`, the [[Agent Guard Hooks]], [[Project Guard Rules]],
-the [[Deploy Skill]], the [[Verify Skill]], `README.md`, `docs/architecture.md`,
+the [[Deploy Skill]], the [[Verify Skill]], the [[Stack Skills]], `README.md`, `docs/architecture.md`,
 `docs/requirements.md`, and `.dev-ready.json` (v6) (ADR-032, ADR-034, ADR-036,
-ADR-037).
+ADR-037, ADR-038).
 _Avoid_: always-on item, implicit default, base overlay, core set
 
 **Canonical Content**:

@@ -40,7 +40,7 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 
 ## Known candidates (unscheduled)
 
-- **v1.5 (planned next — framework & flow skill expansion)** — bundle official `fastapi`, `sqlmodel`, `shadcn/ui`, and `TanStack Router` skills, sync `mattpocock/skills` (`wizard`, `implement-spec`, `handoff`), and evaluate `supabase-postgres-best-practices` once v1.4's verification brakes are in place.
+- **v1.5 (planned next — ADR-038)** — ship six official Stack Skills (`fastapi`, `sqlmodel`, `shadcn`, `router-core`, `react-router`, `router-query`) unconditionally in Overlay Infrastructure, and sync `mattpocock/skills` with `wizard`, `implement-spec` (forked `build` chain and role), and `handoff`.
 - **Container platforms (Cloud Run, App Runner, Render, Railway, Fly.io) as supported Deployment Routes** — evaluate dedicated workflows and verification beyond FastAPI Cloud and Linux VMs.
 - **Issue #11 (`pc-init`)** — evaluate project-context initialization patterns against `## Project context`.
 
@@ -51,3 +51,4 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 - **Gating releases on external plugin storefronts** — the repository itself is the plugin marketplace for Claude, Codex, Antigravity, and IBM Bob (ADR-036); submissions to human-reviewed public directories are optional, out of band, and never hold a version back.
 - **`headroom`, `code-memory`, `find-skills`, or a dev-ready-authored reply-style skill** — rejected in ADR-035 and Lauren Tan alignment: `headroom` needs machine-level setup a project file cannot configure, `code-memory` overlaps `graphify`, `find-skills` breaks manifest-pinned reproducibility via unpinned runtime installs, and `caveman` plus `i-have-adhd` already cover reply style.
 - **CLI `check` or `upgrade` commands** — generated files belong to the user from creation; skill refreshes run through the Generation Skill's person-in-the-loop update mode.
+- **`supabase-postgres-best-practices`** — rejected in ADR-038: its `CRITICAL` RLS and `auth.uid()` rules conflict with upstream's single-role PostgreSQL, SQLModel, and Alembic workflow, and FR-16 forbids modifying vendored snapshots.

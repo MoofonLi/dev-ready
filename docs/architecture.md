@@ -33,8 +33,8 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-005](decisions/archive/adr-005-consume-upstream-via-copier.md) | Consume upstream via Copier, superseding the tarball fetch | Superseded in full by ADR-032 |
 | [ADR-006](decisions/adr-006-manifest-prune-list.md) | Manifest-driven prune list, separate from exclude | Accepted; amended by ADR-036 (`.pre-commit-config.yaml`) |
 | [ADR-007](decisions/archive/adr-007-multi-agent-handoff-protocol.md) | Multi-agent development team and handoff protocol | Superseded by ADR-021 |
-| [ADR-008](decisions/adr-008-integration-modes-vendor-vs-pinned.md) | Two third-party integration modes — vendor vs pinned dependency | Accepted |
-| [ADR-009](decisions/adr-009-manifest-vendored-provenance.md) | Manifest `vendored` section with enforced provenance | Accepted |
+| [ADR-008](decisions/adr-008-integration-modes-vendor-vs-pinned.md) | Two third-party integration modes — vendor vs pinned dependency | Accepted; amended by ADR-038 |
+| [ADR-009](decisions/adr-009-manifest-vendored-provenance.md) | Manifest `vendored` section with enforced provenance | Accepted; amended by ADR-038 |
 | [ADR-010](decisions/adr-010-item-level-catalog-selection.md) | Item-level catalog selection with a data-driven catalog | Accepted; amended by ADR-036 (cross-Component `requires`) |
 | [ADR-011](decisions/adr-011-agent-config-restructure.md) | Standard agent-config layout: AGENTS.md, docs/decisions/, .agents/skills/ | Accepted; partly superseded by ADR-021 and ADR-032 |
 | [ADR-012](decisions/adr-012-spec-loop-bundle-and-methodology-layering.md) | Spec Loop as a single bundled catalog item | Accepted; amended by ADR-018 and ADR-024 |
@@ -49,20 +49,21 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-021](decisions/adr-021-internal-process-v3-spec-loop-only.md) | Internal process v3 — Spec Loop only, no gate documents | Accepted; amended by ADR-032 (three-step loop & release git rule) |
 | [ADR-022](decisions/adr-022-upstream-config-not-application-source.md) | Modify upstream configuration, never upstream application source | Accepted |
 | [ADR-023](decisions/adr-023-upstream-facts-drift-guard.md) | Generated content states upstream facts only under a drift guard | Accepted |
-| [ADR-024](decisions/adr-024-engineering-flow-selection-spine.md) | Engineering Flow selection spine, named after its source | Accepted; amended by ADR-032, ADR-033, and ADR-035 |
+| [ADR-024](decisions/adr-024-engineering-flow-selection-spine.md) | Engineering Flow selection spine, named after its source | Accepted; amended by ADR-032, ADR-033, ADR-035, and ADR-038 |
 | [ADR-025](decisions/archive/adr-025-skill-delivery-mode.md) | Skill Delivery Mode — symlink or copy | Superseded in full by ADR-028 |
 | [ADR-026](decisions/archive/adr-026-setup-project-is-project-infrastructure.md) | `setup-project` as unconditional project infrastructure | Superseded in full by ADR-032 |
 | [ADR-027](decisions/archive/adr-027-repository-is-the-plugin.md) | Repository root as Claude and Codex plugin | Withdrawn (2026-12-01) |
 | [ADR-028](decisions/archive/adr-028-skill-links-replace-pointer-stubs.md) | Per-skill Skill Links replace Pointer Stubs | Superseded in full by ADR-032 |
-| [ADR-029](decisions/adr-029-a-flow-declares-its-own-shape.md) | An Engineering Flow declares its own chain and mount roles | Accepted |
+| [ADR-029](decisions/adr-029-a-flow-declares-its-own-shape.md) | An Engineering Flow declares its own chain and mount roles | Accepted; amended by ADR-038 |
 | [ADR-030](decisions/adr-030-executable-vendored-content.md) | Vendored skills carry executable file modes | Accepted |
 | [ADR-031](decisions/adr-031-occupied-target-directory.md) | `init` may generate into an Occupied Target | Accepted; amended by ADR-032 |
-| [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, Copier-free upstream | Accepted (2026-12-01); amended by ADR-034, ADR-035, ADR-036, and ADR-037 |
+| [ADR-032](decisions/adr-032-v1-simplification-and-copier-free-upstream.md) | v1.0 — one entry point, no lifecycle commands, Copier-free upstream | Accepted (2026-12-01); amended by ADR-034, ADR-035, ADR-036, ADR-037, and ADR-038 |
 | [ADR-033](decisions/adr-033-four-language-readmes-and-flow-guides.md) | Four-language READMEs and Flow Guides, kept in step by rule and structure test | Accepted (2026-12-02) |
-| [ADR-034](decisions/adr-034-built-in-deploy-skill.md) | Every generated project ships a user-invoked `deploy` skill | Accepted (2026-12-02); amended by ADR-037 |
-| [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md) | Plain-language interview; catalog regains `caveman`, `i-have-adhd`, adds `graphify` | Accepted (2026-12-02); amended by ADR-036 |
+| [ADR-034](decisions/adr-034-built-in-deploy-skill.md) | Every generated project ships a user-invoked `deploy` skill | Accepted (2026-12-02); amended by ADR-037 and ADR-038 |
+| [ADR-035](decisions/adr-035-plain-language-interview-and-restored-items.md) | Plain-language interview; catalog regains `caveman`, `i-have-adhd`, adds `graphify` | Accepted (2026-12-02); amended by ADR-036 and ADR-038 |
 | [ADR-036](decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md) | Four-agent plugin distribution, `design-*` → `frontend-design` pairing, Scenario Bundle interview, and deterministic Agent Guard Hooks | Accepted (2026-12-05); amended by ADR-037 |
-| [ADR-037](decisions/adr-037-evidence-verification-docker-guards-and-guardrail-ratchet.md) | Built-in Verify Skill with Verification Evidence, Docker-aware and anti-slop Agent Guard Hooks, and the Guardrail Ratchet | Accepted (2026-12-14); targets v1.4.0 |
+| [ADR-037](decisions/adr-037-evidence-verification-docker-guards-and-guardrail-ratchet.md) | Built-in Verify Skill with Verification Evidence, Docker-aware and anti-slop Agent Guard Hooks, and the Guardrail Ratchet | Accepted (2026-12-14); amended by ADR-038 |
+| [ADR-038](decisions/adr-038-unconditional-stack-skills-and-mattpocock-expansion.md) | Unconditional Stack Skills, `mattpocock` parallel-spec expansion, and rejection of `supabase-postgres-best-practices` | Accepted (2026-12-16); targets v1.5.0 |
 
 ## Module Boundary
 
