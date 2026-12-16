@@ -820,3 +820,32 @@ def test_update_mode_delivers_verify_and_never_overwrites_project_rules() -> Non
     assert ".agents/skills/verify/" in text
     assert "never overwrite `.agents/hooks/project-rules.json`" in text
     assert "Never add `.agents/hooks/` to a project that lacks it" in text
+
+
+def test_generation_skill_states_the_unconditional_stack_skills() -> None:
+    """ADR-038: Stack Skills ship in every project; the interview never offers them."""
+    skill = SKILL_PATH.read_text(encoding="utf-8")
+    facts = skill.split("## Fixed project facts", 1)[1].split("\n## ", 1)[0]
+    assert "official Stack Skills" in facts
+    for framework in ("FastAPI", "SQLModel", "shadcn/ui", "TanStack Router"):
+        assert framework in facts
+    items = ITEMS_REF_PATH.read_text(encoding="utf-8")
+    for name in ("sqlmodel", "router-core", "react-router", "router-query"):
+        assert f"`{name}`" not in items
+
+
+def test_flows_and_update_references_cover_the_v1_5_mattpocock_skills() -> None:
+    flows = FLOWS_REF_PATH.read_text(encoding="utf-8")
+    how_to_start = flows.split("### `mattpocock`", 1)[1].split("\n### ", 1)[0]
+    for command in ("/implement", "/implement-spec", "/handoff", "/wizard"):
+        assert command in how_to_start
+    reference = flows.split("## Reference", 1)[1]
+    assert "(`implement` or `implement-spec`)" in reference
+    assert "`wizard`, and `handoff`" in reference
+
+    update = UPDATE_REF_PATH.read_text(encoding="utf-8")
+    for name in ("fastapi", "sqlmodel", "shadcn", "router-core", "react-router", "router-query"):
+        assert f"`{name}`" in update
+    for name in ("wizard", "implement-spec", "handoff"):
+        assert f"`{name}`" in update
+    assert "GLOSSARY.md" in update

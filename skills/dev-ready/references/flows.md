@@ -38,7 +38,7 @@ Give the chosen flow's block in the Conversation Language, then link the Flow Gu
 
 ### `mattpocock`
 
-Describe what you want to build or change in plain words. Then type `/grill-with-docs`, and the agent questions you until the details are clear. For work that fits one session, type `/implement` next. For bigger work, type `/to-spec` and then `/to-tickets`, and run `/implement` once per ticket. For a bug, start with `/diagnosing-bugs` instead.
+Describe what you want to build or change in plain words, then type `/grill-with-docs`, and the agent questions you until the details are clear. For work that fits one session, type `/implement` next. For bigger work, type `/to-spec` and then `/to-tickets`; then either run `/implement` once per ticket, or type `/implement-spec` once and the agent builds the tickets that do not depend on each other in parallel. For a bug, start with `/diagnosing-bugs` instead. Type `/handoff` before switching to a new session or another coding tool, and `/wizard` when a setup step needs you in an outside dashboard.
 
 - English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md>
 - Français: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md>
