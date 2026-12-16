@@ -127,7 +127,9 @@ def apply_overlay(
 
     apply_executable_modes(
         project_dir,
-        declared_executable_paths(catalog, answers, vendored),
+        declared_executable_paths(
+            catalog, answers, vendored, infrastructure_skill_paths()
+        ),
     )
 
     selected_skills = answers.items("skills")

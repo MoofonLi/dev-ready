@@ -12,7 +12,14 @@ import json
 from catalog_helpers import FLOW_IDS
 from dev_ready import __version__
 from dev_ready.errors import InvalidArgumentsError, OverlayError
-from dev_ready.manifest import CatalogItem, ComponentCatalog, ItemPath, UpstreamPin, load_default_manifest
+from dev_ready.manifest import (
+    INFRASTRUCTURE_SKILL_NAMES,
+    CatalogItem,
+    ComponentCatalog,
+    ItemPath,
+    UpstreamPin,
+    load_default_manifest,
+)
 from dev_ready.overlay import (
     apply_overlay as _apply_overlay,
     build_overlay_content,
@@ -518,7 +525,7 @@ def test_engineering_flow_guidance_states_the_exact_chain_and_skip_rule(
         "terminology is created lazily when a real term is resolved."
     )
     assert all(
-        "## Spec Loop" not in data.decode("utf-8")
+        b"## Spec Loop" not in data
         for data in content.values()
     )
 
@@ -619,11 +626,10 @@ def test_addyosmani_flow_overlay_generation(tmp_path: Path) -> None:
         "source-driven-development",
         "spec-driven-development",
         "test-driven-development",
-        "deploy",
-        "verify",
+        *INFRASTRUCTURE_SKILL_NAMES,
     }
     generated_skills = {
-        Path(path).parent.name
+        Path(path).parts[2]
         for path in content
         if path.startswith(".agents/skills/") and path.endswith("/SKILL.md")
     }

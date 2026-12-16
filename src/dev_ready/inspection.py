@@ -11,7 +11,10 @@ from pathlib import Path, PurePosixPath
 from dev_ready.catalog_effects import CatalogEffectError
 from dev_ready.intent import ProjectSelection
 from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog, ItemPath
-from dev_ready.overlay.infrastructure import CANONICAL_SKILLS_ROOT
+from dev_ready.overlay.infrastructure import (
+    CANONICAL_SKILLS_ROOT,
+    infrastructure_skill_paths,
+)
 from dev_ready.overlay.rendering import TEMPLATE_SUFFIX
 
 CLAUDE_SKILL_LINK = Path(".claude", "skills")
@@ -40,13 +43,13 @@ FORBIDDEN_PATHS: tuple[str, ...] = (
     ".pre-commit-config.yaml",
 )
 
-_CORE_OVERLAY_FILES = (
+_CORE_RULE_FILES = (
     "AGENTS.md",
     "CLAUDE.md",
     "README.md",
-    ".agents/skills/deploy/SKILL.md",
-    ".agents/skills/verify/SKILL.md",
-    ".agents/skills/verify/scripts/verify_app.py",
+)
+
+_CORE_HOOK_FILES = (
     ".agents/hooks/guard.py",
     ".agents/hooks/project-rules.json",
     ".agents/hooks.json",
@@ -54,6 +57,20 @@ _CORE_OVERLAY_FILES = (
     ".codex/hooks.json",
     ".bob/settings.json",
 )
+
+
+def _core_overlay_files() -> tuple[str, ...]:
+    """Every file shipped unconditionally: rules, every packaged file of every
+    infrastructure skill (`deploy`, `verify`, and the Stack Skills, ADR-038),
+    and the Agent Guard Hooks."""
+    skill_files = tuple(
+        (destination / relative).as_posix()
+        for source, destination in infrastructure_skill_paths()
+        for relative in _resource_files(
+            resources.files("dev_ready").joinpath("templates", *source.parts)
+        )
+    )
+    return (*_CORE_RULE_FILES, *skill_files, *_CORE_HOOK_FILES)
 
 
 @dataclass(frozen=True)
@@ -132,7 +149,7 @@ def inspect_project(
                 )
             )
 
-    for relative in _CORE_OVERLAY_FILES:
+    for relative in _core_overlay_files():
         target = root / relative
         if target.is_symlink() or not target.is_file():
             issues.append(

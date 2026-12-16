@@ -20,6 +20,7 @@ from dev_ready.inspection import (
 )
 from dev_ready.intent import Answers
 from dev_ready.manifest import ComponentCatalog, VendoredPin
+from dev_ready.overlay.infrastructure import infrastructure_skill_paths
 
 __all__ = [
     "verify_project",
@@ -47,7 +48,9 @@ def verify_project(
         raise VerificationError(issues[0].verification_message)
     mode_issues = executable_mode_issues(
         project_dir,
-        declared_executable_paths(catalog, answers, vendored),
+        declared_executable_paths(
+            catalog, answers, vendored, infrastructure_skill_paths()
+        ),
     )
     if mode_issues:
         raise VerificationError(f"generated project {mode_issues[0]}")

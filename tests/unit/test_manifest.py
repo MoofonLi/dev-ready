@@ -7,6 +7,8 @@ import pytest
 
 from dev_ready.errors import ManifestError
 from dev_ready.manifest import (
+    INFRASTRUCTURE_SKILL_NAMES,
+    STACK_SKILL_NAMES,
     InstallRequirement,
     ComponentCatalog,
     load_default_manifest,
@@ -412,6 +414,61 @@ def test_default_manifest_mounts_every_design_reference_and_keeps_skill_mounts()
     }
     assert len(docs_mounts) == 74
     assert set(docs_mounts.values()) == {"build"}
+
+
+@pytest.mark.parametrize("reserved", INFRASTRUCTURE_SKILL_NAMES)
+def test_catalog_item_id_cannot_reuse_an_infrastructure_skill_name(reserved: str) -> None:
+    """ADR-038: `deploy`, `verify`, and the Stack Skills ship unconditionally."""
+    data = json.loads(json.dumps(VALID))
+    _add_required_skill(data, item_id=reserved)
+
+    with pytest.raises(
+        ManifestError,
+        match=f"reuses unconditional infrastructure skill name '{reserved}'",
+    ):
+        parse_manifest(json.dumps(data))
+
+
+@pytest.mark.parametrize("reserved", INFRASTRUCTURE_SKILL_NAMES)
+def test_development_loop_step_cannot_reuse_an_infrastructure_skill_name(
+    reserved: str,
+) -> None:
+    data = json.loads(json.dumps(VALID))
+    loop = data["components"]["skills"]["items"][0]
+    loop["steps"] = [reserved]
+    loop["paths"][0]["dest"] = f".agents/skills/{reserved}"
+    loop["chain"] = [reserved]
+    loop["roles"] = {"build": [reserved]}
+
+    with pytest.raises(
+        ManifestError,
+        match=f"item 'sample-skill' reuses unconditional infrastructure skill name '{reserved}'",
+    ):
+        parse_manifest(json.dumps(data))
+
+
+def test_infrastructure_skill_names_match_the_shipped_infrastructure_paths() -> None:
+    from dev_ready.overlay.infrastructure import infrastructure_skill_paths
+
+    assert tuple(dest.name for _src, dest in infrastructure_skill_paths()) == (
+        INFRASTRUCTURE_SKILL_NAMES
+    )
+    assert STACK_SKILL_NAMES == (
+        "fastapi",
+        "sqlmodel",
+        "shadcn",
+        "router-core",
+        "react-router",
+        "router-query",
+    )
+
+
+def test_default_manifest_offers_no_stack_skill_as_a_catalog_item() -> None:
+    """Stack Skills are Overlay Infrastructure, never a `--with` Catalog Item."""
+    catalog = load_default_manifest().components
+    ids = {item.id for component in catalog.values() for item in component}
+    steps = {step for item in catalog["skills"] for step in item.steps}
+    assert not (ids | steps) & set(INFRASTRUCTURE_SKILL_NAMES)
 
 
 def _add_required_skill(

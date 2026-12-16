@@ -1,2 +1,4 @@
 # Template assets must remain byte-identical across platforms.
 src/dev_ready/templates/** text eol=lf
+# Binary assets inside vendored snapshots stay byte-identical; never normalize them.
+src/dev_ready/templates/**/*.png binary

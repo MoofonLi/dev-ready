@@ -20,7 +20,7 @@ from dev_ready.generate import (
     generate as _generate,
     preflight_generation,
 )
-from dev_ready.manifest import UpstreamPin, load_default_manifest
+from dev_ready.manifest import STACK_SKILL_NAMES, UpstreamPin, load_default_manifest
 from dev_ready.overlay import apply_overlay
 from dev_ready.intent import Answers, ProjectSelection
 from dev_ready.verify import REQUIRED_UPSTREAM_PATHS
@@ -155,6 +155,36 @@ def test_generate_happy_path_merges_upstream_and_overlay(
     assert not (target_dir / ".mcp.json").exists()
     assert Path("AGENTS.md") in written
     assert Path("CLAUDE.md") in written
+
+
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+def test_generation_ships_every_stack_skill_regardless_of_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flow_id: str
+) -> None:
+    """ADR-038: the six official Stack Skills ship byte-identical in every project."""
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "stack-app"
+    answers = Answers(
+        project_name="stack-app",
+        target_dir=target_dir,
+        selection=ProjectSelection.from_items(
+            CATALOG, skills=frozenset({flow_id}), docs_items=frozenset()
+        ),
+    )
+
+    generate(answers, PIN, CATALOG)
+
+    templates = Path(generate_module.__file__).parent / "templates" / "claude" / "skills"
+    for name in STACK_SKILL_NAMES:
+        source = templates / name
+        shipped = target_dir / ".agents" / "skills" / name
+        source_files = sorted(p.relative_to(source) for p in source.rglob("*") if p.is_file())
+        assert source_files
+        assert any(path.name.lower().startswith("license") for path in source_files)
+        for relative in source_files:
+            assert not (shipped / relative).is_symlink()
+            assert (shipped / relative).read_bytes() == (source / relative).read_bytes()
+        assert not any(path.is_symlink() for path in shipped.rglob("*"))
 
 
 def test_design_reference_generation_installs_paired_frontend_design(

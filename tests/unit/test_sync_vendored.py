@@ -265,6 +265,65 @@ def test_spec_loop_snapshot_declares_every_support_path() -> None:
     assert notice_paths == {f"{directory}/LICENSE" for directory in skill_directories}
 
 
+def test_stack_skill_snapshots_are_pinned_with_their_licenses() -> None:
+    """ADR-038: six official Stack Skills from four MIT repos, no executable modes."""
+    manifest = load_default_manifest()
+    root = "src/dev_ready/templates/claude/skills"
+    expected = {
+        "fastapi/fastapi": (
+            "fa942656050bc6f5db4b0191f8edb54cabc8a7af",
+            "LICENSE",
+            {"fastapi/.agents/skills/fastapi": "fastapi"},
+        ),
+        "fastapi/sqlmodel": (
+            "57cbdff132940337de776a489fb79f1791a0ed2d",
+            "LICENSE",
+            {"sqlmodel/.agents/skills/sqlmodel": "sqlmodel"},
+        ),
+        "shadcn-ui/ui": (
+            "e6e247e855b0a72d056db5645541a39399ddf6da",
+            "LICENSE.md",
+            {"skills/shadcn": "shadcn"},
+        ),
+        "TanStack/router": (
+            "980967ff45c981447c89d12066202be310a87d97",
+            "LICENSE",
+            {
+                "packages/router-core/skills/router-core": "router-core",
+                "packages/react-router/skills/react-router": "react-router",
+                "packages/react-router/skills/compositions/router-query": "router-query",
+            },
+        ),
+    }
+    for repo, (commit, license_file, skills) in expected.items():
+        pin = next(entry for entry in manifest.vendored if entry.repo == repo)
+        assert pin.commit == commit
+        assert pin.license == "MIT"
+        assert pin.executable == ()
+        assert {(path.src, path.dest) for path in pin.paths} == {
+            (src, f"{root}/{name}") for src, name in skills.items()
+        } | {(license_file, f"{root}/{name}/{license_file}") for name in skills.values()}
+
+
+def test_compare_trees_compares_binary_files_byte_for_byte(tmp_path: Path) -> None:
+    """A PNG normalized from CRLF to LF must be reported, not masked."""
+    dest = "src/dev_ready/templates/claude/skills/demo"
+    png = b"\x89PNG\r\n\x1a\n\xff\xfe"
+    synced = tmp_path / "synced"
+    committed = tmp_path / "committed"
+    (synced / dest).mkdir(parents=True)
+    (committed / dest).mkdir(parents=True)
+    (synced / dest / "logo.png").write_bytes(png)
+    (committed / dest / "logo.png").write_bytes(png.replace(b"\r\n", b"\n"))
+    (synced / dest / "SKILL.md").write_bytes(b"line\r\n")
+    (committed / dest / "SKILL.md").write_bytes(b"line\n")
+    pin = _pin("owner/repo", "a" * 40, "MIT", [ItemPath(src="skills/demo", dest=dest)])
+
+    diffs = sync_vendored._compare_trees(synced, committed, [pin])
+
+    assert diffs == [f"{dest}/logo.png: content differs"]
+
+
 def test_superpowers_snapshot_declares_every_support_path() -> None:
     manifest = load_default_manifest()
     pin = next(entry for entry in manifest.vendored if entry.repo == "obra/superpowers")

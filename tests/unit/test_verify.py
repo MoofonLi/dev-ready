@@ -234,6 +234,43 @@ def test_verify_requires_v1_4_overlay_files(tmp_path: Path, overlay_file: str) -
         verify_project(tmp_path, ans, CATALOG)
 
 
+@pytest.mark.parametrize(
+    "stack_file",
+    [
+        ".agents/skills/fastapi/SKILL.md",
+        ".agents/skills/fastapi/references/dependencies.md",
+        ".agents/skills/sqlmodel/LICENSE",
+        ".agents/skills/shadcn/LICENSE.md",
+        ".agents/skills/shadcn/assets/shadcn.png",
+        ".agents/skills/router-core/data-loading/SKILL.md",
+        ".agents/skills/react-router/SKILL.md",
+        ".agents/skills/router-query/SKILL.md",
+    ],
+)
+def test_verify_requires_every_stack_skill_file(tmp_path: Path, stack_file: str) -> None:
+    """ADR-038: Stack Skills are unconditional; a missing file fails generation."""
+    ans = _answers(tmp_path, skills_items=frozenset())
+    _make_complete_project(tmp_path, ans)
+    verify_project(tmp_path, ans, CATALOG)
+    (tmp_path / stack_file).unlink()
+
+    with pytest.raises(VerificationError, match=f"required file '{stack_file}' is missing"):
+        verify_project(tmp_path, ans, CATALOG)
+
+
+def test_verify_rejects_a_symlinked_stack_skill_file(tmp_path: Path) -> None:
+    """Upstream's dangling `.venv` skill links must never stand in for a Stack Skill."""
+    ans = _answers(tmp_path, skills_items=frozenset())
+    _make_complete_project(tmp_path, ans)
+    skill = tmp_path / ".agents" / "skills" / "sqlmodel" / "SKILL.md"
+    real = tmp_path / "sqlmodel-SKILL.md"
+    skill.replace(real)
+    skill.symlink_to(real)
+
+    with pytest.raises(VerificationError, match="sqlmodel/SKILL.md"):
+        verify_project(tmp_path, ans, CATALOG)
+
+
 def test_verify_requires_claude_md_unconditionally(tmp_path: Path) -> None:
     ans = _answers(tmp_path, skills_items=frozenset())
     _make_complete_project(tmp_path, ans)

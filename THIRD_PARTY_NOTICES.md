@@ -83,6 +83,35 @@ Copies of these skills written into generated projects may be modified by dev-re
 - Notice paths: the upstream root `LICENSE` (Apache-2.0), `NOTICE`, and `LICENSE-MIT` (which the `NOTICE` cites for contributions made before the relicensing) are vendored into that directory and travel with the generated copy.
 - The skill drives the separate `graphifyy` program, which dev-ready does not ship. The Generation Skill installs `graphifyy==0.9.124` only with the user's consent.
 
+## fastapi/fastapi
+
+- License: MIT
+- Pinned Commit: fa942656050bc6f5db4b0191f8edb54cabc8a7af
+- Source: https://github.com/fastapi/fastapi
+- Subset: the official `fastapi/.agents/skills/fastapi` Stack Skill vendored into `src/dev_ready/templates/claude/skills/fastapi` and shipped in every generated project (ADR-038); the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
+
+## fastapi/sqlmodel
+
+- License: MIT
+- Pinned Commit: 57cbdff132940337de776a489fb79f1791a0ed2d
+- Source: https://github.com/fastapi/sqlmodel
+- Subset: the official `sqlmodel/.agents/skills/sqlmodel` Stack Skill vendored into `src/dev_ready/templates/claude/skills/sqlmodel` and shipped in every generated project (ADR-038); the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
+
+## shadcn-ui/ui
+
+- License: MIT
+- Pinned Commit: e6e247e855b0a72d056db5645541a39399ddf6da
+- Source: https://github.com/shadcn-ui/ui
+- Subset: the official `skills/shadcn` Stack Skill vendored into `src/dev_ready/templates/claude/skills/shadcn` and shipped in every generated project (ADR-038); the upstream `LICENSE.md` is vendored into that directory and travels with the generated copy.
+
+## TanStack/router
+
+- License: MIT
+- Pinned Commit: 980967ff45c981447c89d12066202be310a87d97
+- Source: https://github.com/TanStack/router
+- Subset: the official `packages/router-core/skills/router-core`, `packages/react-router/skills/react-router`, and `packages/react-router/skills/compositions/router-query` Stack Skills vendored into `src/dev_ready/templates/claude/skills/{router-core,react-router,router-query}` and shipped in every generated project (ADR-038). Vue, Solid, TanStack Start, and migration skills are not vendored.
+- Notice paths: the upstream `LICENSE` is vendored into each of those three skill directories and travels with each generated copy.
+
 ## multica-ai/andrej-karpathy-skills
 
 - License: MIT, per README at 2c606141936f1eeef17fa3043a72095b4765b9c2

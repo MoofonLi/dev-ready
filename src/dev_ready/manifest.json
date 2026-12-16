@@ -861,6 +861,82 @@
           "dest": "src/dev_ready/templates/claude/skills/graphify/NOTICE"
         }
       ]
+    },
+    {
+      "repo": "fastapi/fastapi",
+      "commit": "fa942656050bc6f5db4b0191f8edb54cabc8a7af",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "fastapi/.agents/skills/fastapi",
+          "dest": "src/dev_ready/templates/claude/skills/fastapi"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/fastapi/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "fastapi/sqlmodel",
+      "commit": "57cbdff132940337de776a489fb79f1791a0ed2d",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "sqlmodel/.agents/skills/sqlmodel",
+          "dest": "src/dev_ready/templates/claude/skills/sqlmodel"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/sqlmodel/LICENSE"
+        }
+      ]
+    },
+    {
+      "repo": "shadcn-ui/ui",
+      "commit": "e6e247e855b0a72d056db5645541a39399ddf6da",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "skills/shadcn",
+          "dest": "src/dev_ready/templates/claude/skills/shadcn"
+        },
+        {
+          "src": "LICENSE.md",
+          "dest": "src/dev_ready/templates/claude/skills/shadcn/LICENSE.md"
+        }
+      ]
+    },
+    {
+      "repo": "TanStack/router",
+      "commit": "980967ff45c981447c89d12066202be310a87d97",
+      "license": "MIT",
+      "paths": [
+        {
+          "src": "packages/router-core/skills/router-core",
+          "dest": "src/dev_ready/templates/claude/skills/router-core"
+        },
+        {
+          "src": "packages/react-router/skills/react-router",
+          "dest": "src/dev_ready/templates/claude/skills/react-router"
+        },
+        {
+          "src": "packages/react-router/skills/compositions/router-query",
+          "dest": "src/dev_ready/templates/claude/skills/router-query"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/router-core/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/react-router/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/router-query/LICENSE"
+        }
+      ]
     }
   ],
   "components": {

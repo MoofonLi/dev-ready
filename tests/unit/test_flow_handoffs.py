@@ -9,7 +9,11 @@ import pytest
 
 from catalog_helpers import FLOW_IDS, skill_owners
 from dev_ready.intent import Answers, ProjectSelection
-from dev_ready.manifest import load_default_manifest
+from dev_ready.manifest import (
+    BUILTIN_SKILL_NAMES,
+    STACK_SKILL_NAMES,
+    load_default_manifest,
+)
 from dev_ready.overlay import build_overlay_content
 
 
@@ -52,6 +56,13 @@ KNOWN_NON_HANDOFFS: frozenset[str] = frozenset(
         # not as a step of the flow.
         "writing-skills",
         "using-superpowers",
+        # TanStack Stack Skills (ADR-038): `/deferred` is a route path in a
+        # react-router example, `redirect()/throw redirect()` is prose, and
+        # `getRouteApi('/path')` is a placeholder route in router-core's
+        # code-splitting sub-skill; none of them is a skill.
+        "deferred",
+        "throw",
+        "path",
     }
 )
 
@@ -66,7 +77,8 @@ def _mentions(text: str) -> set[str]:
 
 
 def _skill_name(path: str) -> str:
-    return Path(path).parent.name
+    """`.agents/skills/<name>/.../SKILL.md` -> `<name>/...` (nested sub-skills keep their parent)."""
+    return Path(path).parent.relative_to(".agents/skills").as_posix()
 
 
 def _project_skills(overlay: dict[str, bytes]) -> dict[str, str]:
@@ -75,6 +87,10 @@ def _project_skills(overlay: dict[str, bytes]) -> dict[str, str]:
         for path, data in overlay.items()
         if path.startswith(".agents/skills/") and path.endswith("/SKILL.md")
     }
+
+
+def _top_level(name: str) -> str:
+    return name.split("/", 1)[0]
 
 
 @pytest.mark.parametrize("flow_id", FLOW_IDS)
@@ -102,16 +118,23 @@ def test_every_shipped_skill_hands_off_only_to_shipped_skills(
         for name, item_id in skill_owners(catalog).items()
         if item_id in optional_skill_items
     }
-    flow_skills = {name for name in skills if name not in owner}
-    assert "deploy" in flow_skills
-    assert "verify" in flow_skills
+    flow_skills = {_top_level(name) for name in skills if _top_level(name) not in owner}
+    assert {*BUILTIN_SKILL_NAMES, *STACK_SKILL_NAMES} <= flow_skills
 
     unresolved: list[str] = []
     for name, text in sorted(skills.items()):
-        allowed = set(flow_skills)
-        if name in owner:
+        # A skill may route to its own nested sub-skills (TanStack's
+        # `router-core` -> `router-core/data-loading`, ADR-038).
+        allowed = set(flow_skills) | {
+            nested.rsplit("/", 1)[1]
+            for nested in skills
+            if "/" in nested and _top_level(nested) == _top_level(name)
+        }
+        if _top_level(name) in owner:
             allowed |= {
-                skill for skill, item_id in owner.items() if item_id == owner[name]
+                skill
+                for skill, item_id in owner.items()
+                if item_id == owner[_top_level(name)]
             }
         for mention in sorted(_mentions(text) - allowed - KNOWN_NON_HANDOFFS):
             unresolved.append(f"{name} -> {mention}")

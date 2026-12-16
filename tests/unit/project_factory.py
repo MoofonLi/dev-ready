@@ -6,7 +6,10 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 
 from dev_ready.inspection import AGENT_SKILL_LINKS, REQUIRED_UPSTREAM_PATHS
-from dev_ready.overlay.infrastructure import agent_guard_hook_paths
+from dev_ready.overlay.infrastructure import (
+    agent_guard_hook_paths,
+    infrastructure_skill_paths,
+)
 from dev_ready.intent import ProjectSelection
 from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog
 
@@ -47,16 +50,16 @@ def materialize_project_structure(
     for _source, destination in agent_guard_hook_paths():
         (root / destination).parent.mkdir(parents=True, exist_ok=True)
         (root / destination).write_text("{}", encoding="utf-8")
-    deploy_dir = root / ".agents" / "skills" / "deploy"
-    deploy_dir.mkdir(parents=True, exist_ok=True)
-    (deploy_dir / "SKILL.md").write_text(
+    templates = resources.files("dev_ready").joinpath("templates")
+    for source, destination in infrastructure_skill_paths():
+        _materialize_asset(templates.joinpath(*source.parts), root / destination)
+    (root / ".agents" / "skills" / "deploy" / "SKILL.md").write_text(
         "---\nname: deploy\ndisable-model-invocation: true\n---\n",
         encoding="utf-8",
     )
-    verify_scripts = root / ".agents" / "skills" / "verify" / "scripts"
-    verify_scripts.mkdir(parents=True, exist_ok=True)
-    (verify_scripts.parent / "SKILL.md").write_text("---\nname: verify\n---\n", encoding="utf-8")
-    (verify_scripts / "verify_app.py").write_text("", encoding="utf-8")
+    (root / ".agents" / "skills" / "verify" / "SKILL.md").write_text(
+        "---\nname: verify\n---\n", encoding="utf-8"
+    )
 
     for name in CATALOG_COMPONENTS:
         selected = selection.items(name)

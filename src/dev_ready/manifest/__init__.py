@@ -10,7 +10,10 @@ from dev_ready.manifest.loader import (
     parse_manifest,
 )
 from dev_ready.manifest.models import (
+    BUILTIN_SKILL_NAMES,
     CATALOG_COMPONENTS,
+    INFRASTRUCTURE_SKILL_NAMES,
+    STACK_SKILL_NAMES,
     CatalogItem,
     ComponentCatalog,
     DefaultSet,
@@ -22,7 +25,10 @@ from dev_ready.manifest.models import (
 )
 
 __all__ = [
+    "BUILTIN_SKILL_NAMES",
     "CATALOG_COMPONENTS",
+    "INFRASTRUCTURE_SKILL_NAMES",
+    "STACK_SKILL_NAMES",
     "SUPPORTED_MANIFEST_VERSION",
     "CatalogItem",
     "ComponentCatalog",
