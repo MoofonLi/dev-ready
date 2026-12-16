@@ -6,23 +6,24 @@ Rules for all AI agents working in this repository (`CLAUDE.md` imports this fil
 
 dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
 
-Current phase: **v1.5.0 released** (governed by [ADR-038](docs/decisions/adr-038-unconditional-stack-skills-and-mattpocock-expansion.md) and [docs/specs/v1.5/fr-78-fr-80-stack-skills-and-mattpocock-expansion.md](docs/specs/v1.5/fr-78-fr-80-stack-skills-and-mattpocock-expansion.md)).
+Current phase: **v1.6 accepted, ready to implement** (governed by [ADR-039](docs/decisions/adr-039-start-guide-browser-tool-and-secret-scan.md) and [docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md](docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md)). v1.5.0 is released.
 
-### v1.5 handoff note
+### v1.6 handoff note
 
 Moofon does not read code. Report progress to him in plain Traditional Chinese.
 
-- **Implementing (triggered by `"實作 v1.5"`):**
-  - Read [ADR-038](docs/decisions/adr-038-unconditional-stack-skills-and-mattpocock-expansion.md) and [docs/specs/v1.5/fr-78-fr-80-stack-skills-and-mattpocock-expansion.md](docs/specs/v1.5/fr-78-fr-80-stack-skills-and-mattpocock-expansion.md) first.
+- **Implementing (triggered by `"實作 v1.6"`):**
+  - Read [ADR-039](docs/decisions/adr-039-start-guide-browser-tool-and-secret-scan.md) and [docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md](docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md) first.
   - Start only when the spec's Status line reads **Accepted**. If it does not, stop and tell Moofon.
-  - Create branch `v1.5` from `main`, then follow the spec's Implementation order.
-  - Commit each step on `v1.5` without asking. Never push and never touch `main`.
-  - When done, tell Moofon to open a new agent session and say `"審查 v1.5"`.
-- **Reviewing (new agent session, triggered by `"審查 v1.5"`):**
-  - Run `code-review` on `v1.5` against the commit that added the accepted spec, checking the Spec axis against the spec and ADR-038.
+  - Create branch `v1.6` from `main`, then follow the spec's Implementation order.
+  - Commit each step on `v1.6` without asking. Never push and never touch `main`.
+  - Two checks need Moofon's Mac (the Session Launch in FR-82.6 and the Browser Tool's reach in FR-84.2). Tell him in one plain sentence exactly what to click or look at, wait for his answer, and ship the spec's fallback if the check fails.
+  - When done, tell Moofon to open a new agent session and say `"審查 v1.6"`.
+- **Reviewing (new agent session, triggered by `"審查 v1.6"`):**
+  - Run `code-review` on `v1.6` against the commit that added the accepted spec, checking the Spec axis against the spec and ADR-039.
   - Tick every item of the spec's Review checklist.
-  - Fix and commit any issues, merge `v1.5` into `main`, push, and watch CI until it is green.
-  - Then ask Moofon once whether to publish `v1.5.0`. If yes, run the `release` skill.
+  - Fix and commit any issues, merge `v1.6` into `main`, push, and watch CI until it is green. Close PR #20 as superseded by the v1.6 base-template bump.
+  - Then ask Moofon once whether to publish `v1.6.0`. If yes, run the `release` skill.
 
 ## Read before writing code
 

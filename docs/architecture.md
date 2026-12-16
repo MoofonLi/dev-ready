@@ -64,6 +64,7 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-036](decisions/adr-036-plugins-scenario-bundle-and-agent-guard-hooks.md) | Four-agent plugin distribution, `design-*` → `frontend-design` pairing, Scenario Bundle interview, and deterministic Agent Guard Hooks | Accepted (2026-12-05); amended by ADR-037 |
 | [ADR-037](decisions/adr-037-evidence-verification-docker-guards-and-guardrail-ratchet.md) | Built-in Verify Skill with Verification Evidence, Docker-aware and anti-slop Agent Guard Hooks, and the Guardrail Ratchet | Accepted (2026-12-14); amended by ADR-038 |
 | [ADR-038](decisions/adr-038-unconditional-stack-skills-and-mattpocock-expansion.md) | Unconditional Stack Skills, `mattpocock` parallel-spec expansion, and rejection of `supabase-postgres-best-practices` | Accepted (2026-12-16); targets v1.5.0 |
+| [ADR-039](decisions/adr-039-start-guide-browser-tool-and-secret-scan.md) | Start Skill, Guide Skill, Browser Tool, Secret Scan, deterministic onboarding, and tool-backed Enhancements | Accepted (2026-12-17); targets v1.6.0 |
 
 ## Module Boundary
 

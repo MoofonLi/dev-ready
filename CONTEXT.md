@@ -85,8 +85,9 @@ _Avoid_: flow intro, cheat sheet, playbook, routing table
 The plain-language comparison that tells a user which [[Engineering Flow]] to
 pick: who decides the next step (the user or the agent), which situations the
 flow suits best, and where its work ends. It names no skill ids and no
-jargon, so a non-engineer can choose from it, and ends by recommending
-`mattpocock` when the user is unsure (ADR-035, replacing the verbatim
+jargon, so a non-engineer can choose from it. The recommendation follows
+fixed rules applied to what the user said they are building, falling back to
+`mattpocock` (ADR-035, amended by ADR-039, replacing the verbatim
 `choose_when` quoting of ADR-024).
 _Avoid_: flow recommendation, flow comparison, which-flow guidance, pick-this-if
 
@@ -205,7 +206,46 @@ project (ADR-037), invoked by the agent before claiming observable work is
 complete and available to the user on demand via `/verify`. It exercises the
 live local stack, runs deterministic checks and database-migration alignment,
 captures visual and check proof, and produces [[Verification Evidence]].
-_Avoid_: webapp-testing (the legacy optional third-party toolkit), manual QA checklist, test reminder
+_Avoid_: webapp-testing (the third-party toolkit removed in v1.6), manual QA checklist, test reminder
+
+**Start Skill**:
+The dev-ready-authored, built-in `start` skill shipped in every generated
+project (ADR-039), invoked by the agent or by the user via `/start`, that
+brings the local stack up and proves `http://localhost:8000` answers. It owns
+first start and port-conflict diagnosis; the [[Verify Skill]] only observes.
+_Avoid_: launcher, run script, `dev-ready start`, first-start commands
+
+**Guide Skill**:
+The dev-ready-authored, built-in `guide` skill shipped in every generated
+project (ADR-039) that tells the user, in their own language, which flow,
+skills, and tools the project has, how the [[Flow Chain]] runs, and where the
+work currently stands. The [[Generation Skill]]'s hand-off map comes from the
+same inventory.
+_Avoid_: help, cheat sheet, skill list, `/help`
+
+**Browser Tool**:
+The pinned, project-configured browser-automation MCP server (Playwright MCP
+from its official container image) that lets the agent drive and screenshot
+the running app as part of [[Verification Evidence]] (ADR-039).
+_Avoid_: webapp-testing, browser skill, crawler, scraper
+
+**Secret Scan**:
+The pinned gitleaks check that looks for committed or about-to-be-committed
+credentials, run by the [[Verify Skill]] over the working tree and by the
+[[Deploy Skill]] over git history before any push (ADR-039).
+_Avoid_: secret check, leak audit, security-audit (the review Enhancement)
+
+**Environment Check**:
+The [[Generation Skill]]'s deterministic prerequisite report (tools present,
+Docker running, operating system, hosting app) that decides what to install
+with consent before the interview continues (ADR-039).
+_Avoid_: doctor, preflight prose, prerequisite reminder
+
+**Session Launch**:
+The [[Generation Skill]]'s consented hand-off step that opens a new Claude
+Desktop Code session at the [[Project Folder]] with the chosen flow's first
+prompt prefilled, offered only where it is confirmed to work (ADR-039).
+_Avoid_: deep link, auto-open, new chat button
 
 **Verification Evidence**:
 The concrete proof an agent hands back before claiming user-visible or
@@ -269,9 +309,10 @@ _Avoid_: default selection, baseline, starter set, the cap
 Overlay content every generated project receives unconditionally: `AGENTS.md`,
 `CLAUDE.md` (`@AGENTS.md`), `.claude/skills -> ../.agents/skills`,
 `.bob/skills -> ../.agents/skills`, the [[Agent Guard Hooks]], [[Project Guard Rules]],
-the [[Deploy Skill]], the [[Verify Skill]], the [[Stack Skills]], `README.md`, `docs/architecture.md`,
+the [[Deploy Skill]], the [[Verify Skill]], the [[Start Skill]], the [[Guide Skill]],
+the [[Browser Tool]] configuration, the [[Stack Skills]], `README.md`, `docs/architecture.md`,
 `docs/requirements.md`, and `.dev-ready.json` (v6) (ADR-032, ADR-034, ADR-036,
-ADR-037, ADR-038).
+ADR-037, ADR-038, ADR-039).
 _Avoid_: always-on item, implicit default, base overlay, core set
 
 **Canonical Content**:
