@@ -62,6 +62,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 - **一个能跑的应用**：FastAPI、React、PostgreSQL 加 Docker Compose，用的是 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定版本。打开 `http://localhost:8000` 就能看到；测试时发出的邮件，会被 Mailpit 拦下来给你看。
 - **哪个 AI 编程工具都能用**：Claude、Codex、Antigravity 和 IBM Bob 读的是同一份说明（`AGENTS.md`）和同一套技能（`.agents/skills/`，也链接到 `.claude/skills` 和 `.bob/skills`）。
 - **给 AI 加上护栏**：`.agents/hooks/guard.py` 会拦住 AI 常犯的错：手动改本该自动生成的代码；用 `docker compose down -v` 把数据库清空，或用 `git push --force`、`git reset --hard` 这类 Git 命令把成果丢掉（Claude 和 Antigravity 会先问你，Codex 和 IBM Bob 直接拒绝）；用 `@ts-ignore`、在页面里新加 `useEffect` 这类把问题藏起来的偷懒写法；以及改完文件没检查就收工，就算你全程只用 Docker 也一样。发现 AI 一再犯同一个错时，把你自己的规则加进 `.agents/hooks/project-rules.json`。
+- **官方框架知识**：每个项目都附带 FastAPI、SQLModel、shadcn/ui 和 TanStack Router（搭配 TanStack Query）的官方技能，AI 会照着各框架自己当前的建议写代码，而不是凭记忆猜。
 - **说「做好了」之前先拿出证据**：AI 在说改动完成之前，会先运行 `/verify`：检查运行中的应用、把改过的页面截图存下来、跑测试，再清楚告诉你哪些通过、哪些失败、哪些不得不跳过。你也可以随时自己输入 `/verify`。
 - **一套和 AI 协作的方法**：三种开发流程任选一种（见下面）；两份起步文档，记录你要做什么（`docs/requirements.md`）和怎么做（`docs/architecture.md`）；项目 `README.md` 里还有一张表，告诉你什么情况用哪个技能。
 - **可选的帮手**：安全检查、自动检查界面、精简或好读的回答、代码地图，还有精致的外观或仿知名产品的外观（会附上设计技巧）。访谈时会推荐适合你的。
@@ -71,7 +72,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 开发流程就是你和 AI 怎么分工，访谈时选一种。
 
-- **`mattpocock`**（默认）— 每一步都由你发起。AI 会一直追问到想法清楚，再动手做、做完检查。适合想自己掌控，或想法还很模糊的时候（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-CN.md)）。
+- **`mattpocock`**（默认）— 每一步都由你发起。AI 会一直追问到想法清楚，再动手做、做完检查，可以在一次会话里做完，也可以拆成并行的任务。适合想自己掌控，或想法还很模糊的时候（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-CN.md)）。
 - **`superpowers`** — 你们先把计划定好，AI 就自己做下去，把工作分给全新的助手会话。适合零件很多的大工程（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md)）。
 - **`addyosmani`** — AI 先写一份简短规格给你确认，再一小步一小步做，安全、速度和上线检查都顾到。适合真的会有人在用的应用（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md)）。
 
