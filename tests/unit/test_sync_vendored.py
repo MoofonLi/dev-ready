@@ -261,8 +261,12 @@ def test_spec_loop_snapshot_declares_every_support_path() -> None:
         "src/dev_ready/templates/claude/skills/wayfinder",
         "src/dev_ready/templates/claude/skills/research",
         "src/dev_ready/templates/claude/skills/prototype",
+        "src/dev_ready/templates/claude/skills/wizard",
+        "src/dev_ready/templates/claude/skills/implement-spec",
+        "src/dev_ready/templates/claude/skills/handoff",
     }
     assert notice_paths == {f"{directory}/LICENSE" for directory in skill_directories}
+    assert pin.commit == "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
 
 
 def test_stack_skill_snapshots_are_pinned_with_their_licenses() -> None:

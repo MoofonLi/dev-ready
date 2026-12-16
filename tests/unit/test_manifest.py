@@ -618,11 +618,16 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
         ".agents/skills/wayfinder",
         ".agents/skills/research",
         ".agents/skills/prototype",
+        ".agents/skills/wizard",
+        ".agents/skills/implement-spec",
+        ".agents/skills/handoff",
         "docs/agents",
     }
+    assert len(skills["mattpocock"].steps) == 18
 
     mattpocock = next(pin for pin in manifest.vendored if pin.repo == "mattpocock/skills")
-    assert mattpocock.commit == "ed37663cc5fbef691ddfecd080dff42f7e7e350d"
+    assert mattpocock.commit == "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
+    assert mattpocock.executable == ()
     assert {path.src for path in mattpocock.paths} >= {
         "skills/engineering/grill-with-docs",
         "skills/productivity/grilling",
@@ -635,6 +640,9 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
         "skills/engineering/wayfinder",
         "skills/engineering/research",
         "skills/engineering/prototype",
+        "skills/engineering/wizard",
+        "skills/engineering/implement-spec",
+        "skills/productivity/handoff",
     }
 
 
@@ -1537,18 +1545,18 @@ def test_default_manifest_loads_mattpocock_declarations() -> None:
     assert mattpocock.invocation == "user"
     assert mattpocock.choose_when == (
         "You start every step yourself, and nothing moves on until you say so.",
-        "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build it in one conversation.",
+        "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build in one session or across parallel tasks.",
         "Ends when the code is built, tested, and reviewed.",
     )
     assert mattpocock.chain == (
         "grill-with-docs",
         "to-spec",
         "to-tickets",
-        "implement",
+        ("implement", "implement-spec"),
         "improve-codebase-architecture",
     )
     assert mattpocock.roles == {
-        "build": ("implement",),
+        "build": ("implement", "implement-spec"),
         "test": ("tdd",),
         "review": ("code-review",),
     }

@@ -12,10 +12,10 @@ dev-ready does not ship a copy of this template inside the wheel. At generation 
 ## mattpocock/skills
 
 - License: MIT
-- Pinned Commit: ed37663cc5fbef691ddfecd080dff42f7e7e350d
+- Pinned Commit: 0cf239c83ccd814b53e8d526dd7bef0e9a49aca3
 - Source: https://github.com/mattpocock/skills
-- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, `skills/engineering/research`, and `skills/engineering/prototype` vendored into `src/dev_ready/templates/claude/skills/`.
-- Notice paths: the upstream `LICENSE` is vendored into each of those fifteen skill directories and travels with each generated copy.
+- Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, `skills/engineering/research`, `skills/engineering/prototype`, `skills/engineering/wizard`, `skills/engineering/implement-spec`, and `skills/productivity/handoff` vendored into `src/dev_ready/templates/claude/skills/`.
+- Notice paths: the upstream `LICENSE` is vendored into each of those eighteen skill directories and travels with each generated copy.
 
 Copies of these skills written into generated projects may be modified by dev-ready and are distributed as derived works under the same MIT license. The vendored source snapshots in this repository remain byte-checked against the pinned commit.
 
