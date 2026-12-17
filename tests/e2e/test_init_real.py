@@ -52,7 +52,7 @@ def test_init_real_end_to_end(
             "playwright": {"command": "python3", "args": [".agents/browser/playwright_mcp.py"]}
         }
     }
-    for path in (".agents/skills/start/SKILL.md", ".agents/skills/guide/project-map.json"):
+    for path in (".agents/start/start_app.py", ".agents/skills/guide/project-map.json"):
         assert (target_dir / path).is_file(), path
     stamp = json.loads((target_dir / ".dev-ready.json").read_text(encoding="utf-8"))
     assert stamp["stamp_version"] == 6

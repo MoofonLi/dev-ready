@@ -1,6 +1,6 @@
 # ADR-039: Start Skill, Guide Skill, Browser Tool, Secret Scan, deterministic onboarding, and tool-backed Enhancements
 
-- Status: **Accepted** (2026-12-17, CEO Moofon), from the `grill-with-docs` session of 2026-12-17 following Moofon's end-to-end "新舊書屋" bookstore test of v1.5.0. Targets v1.6.0.
+- Status: **Accepted** (2026-12-17, CEO Moofon), from the `grill-with-docs` session of 2026-12-17 following Moofon's end-to-end "新舊書屋" bookstore test of v1.5.0. Targets v1.6.0. Amended 2026-12-17 (Moofon): the Start Skill became the Start Script; see the amendment at the end.
 - Amends: ADR-034 (the Deploy Skill runs the Secret Scan before pushing), ADR-035 (Must-Ask 4 recommends a flow from what the user said instead of defaulting to `mattpocock`), ADR-036 (Scenario Bundle drops `webapp-testing` and gains tool-backed Enhancements; per-agent project configuration gains a Browser Tool entry), ADR-037 (the Verify Skill gains a Secret Scan layer, defers stack start-up to the Start Skill, and prefers the Browser Tool), and ADR-038 (Overlay Infrastructure gains the Start Skill, the Guide Skill, and the Browser Tool; `mattpocock` gains `wait-what`).
 - Binding: ADR-002 (every new pin, including container image tags and npm/PyPI versions, lives in `manifest.json`), ADR-003 (`rich` remains the sole runtime dependency of the CLI), ADR-008/ADR-009/FR-16 (vendored snapshots stay byte-identical), ADR-016/ADR-033 (English authored content; four-language READMEs and Flow Guides in lockstep), ADR-022 (upstream application source and Compose files are never modified), ADR-031 (destination safety unchanged), and ADR-032 (no new `dev-ready` CLI subcommands; `check` and `upgrade` stay retired).
 
@@ -48,3 +48,12 @@ Research on 2026-12-17 (GitHub API and web sources) found: Microsoft's Playwrigh
 - The hand-off can now start the app, prove it answers, show the full map, and open the next Claude Desktop session; first-start failures surface as named causes instead of raw Docker errors.
 - The Claude Desktop link has open upstream bugs. The Session Launch is offered only where confirmed on a real macOS Claude Desktop session during implementation; otherwise it degrades to manual instructions.
 - Codex users must trust the project for the Browser Tool to load, the same one-time trust the Agent Guard Hooks already need.
+
+## Amendment (2026-12-17): the Start Script replaces the Start Skill
+
+Decided by Moofon during v1.6 implementation, before review: every project already carries many skills, and a `start` skill added one more without adding behaviour, because the start-up logic lives entirely in its script.
+
+- The script ships as `.agents/start/start_app.py`, a plain project tool like the Browser Tool launcher, not a skill: there is no `.agents/skills/start/` and no `/start` command. `start` returns to being an ordinary name that a Catalog Item or flow step may use.
+- Users ask the agent to start the app in their own words. The generated `AGENTS.md` Commands line names the script; the script's own `ACTION` lines carry the consent rule for `--stop-conflicting` at the moment of a conflict; the Verify Skill, the Generation Skill's start offer, and CI run the same script.
+- The script's behaviour, exit codes, and safety rules are unchanged. Every generated project now receives nine unconditional skills (`deploy`, `verify`, `guide`, and the six Stack Skills) plus the Start Script and the Browser Tool configuration.
+

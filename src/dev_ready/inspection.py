@@ -15,6 +15,7 @@ from dev_ready.overlay.infrastructure import (
     CANONICAL_SKILLS_ROOT,
     browser_tool_paths,
     infrastructure_skill_paths,
+    start_script_paths,
 )
 from dev_ready.overlay.rendering import TEMPLATE_SUFFIX
 
@@ -59,15 +60,16 @@ _CORE_HOOK_FILES = (
     ".bob/settings.json",
 )
 
-_CORE_BROWSER_TOOL_FILES = tuple(
-    destination.as_posix() for _source, destination in browser_tool_paths()
+_CORE_TOOL_FILES = tuple(
+    destination.as_posix()
+    for _source, destination in (*start_script_paths(), *browser_tool_paths())
 )
 
 
 def _core_overlay_files() -> tuple[str, ...]:
     """Every file shipped unconditionally: rules, every packaged file of every
-    infrastructure skill (`deploy`, `verify`, `start`, and the Stack Skills),
-    the Agent Guard Hooks, and the Browser Tool."""
+    infrastructure skill (`deploy`, `verify`, `guide`, and the Stack Skills),
+    the Agent Guard Hooks, the start script, and the Browser Tool."""
     skill_files = tuple(
         (destination / relative).as_posix()
         for source, destination in infrastructure_skill_paths()
@@ -75,7 +77,7 @@ def _core_overlay_files() -> tuple[str, ...]:
             resources.files("dev_ready").joinpath("templates", *source.parts)
         )
     )
-    return (*_CORE_RULE_FILES, *skill_files, *_CORE_HOOK_FILES, *_CORE_BROWSER_TOOL_FILES)
+    return (*_CORE_RULE_FILES, *skill_files, *_CORE_HOOK_FILES, *_CORE_TOOL_FILES)
 
 
 @dataclass(frozen=True)

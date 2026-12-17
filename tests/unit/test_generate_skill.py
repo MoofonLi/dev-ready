@@ -186,7 +186,8 @@ def test_skill_procedure_covers_all_eleven_steps_and_fixed_stack_facts() -> None
     assert "undecided" in normalized.casefold()
     assert "FIRST_SUPERUSER" in text
     assert "git init" in text
-    assert "python3 .agents/skills/start/scripts/start_app.py" in text
+    assert "python3 .agents/start/start_app.py" in text
+    assert "/start" not in text.replace(".agents/start/", "")
     assert "prestart" not in text
     assert "docker compose watch" not in text
     assert re.findall(r"^(\d+)\. \*\*", _section(text, "Create mode procedure", 2), re.M) == [
@@ -833,11 +834,12 @@ def test_update_mode_delivers_verify_and_never_overwrites_project_rules() -> Non
     assert "Never add `.agents/hooks/` to a project that lacks it" in text
 
 
-def test_update_mode_delivers_start_guide_and_the_browser_tool() -> None:
+def test_update_mode_delivers_guide_the_start_script_and_the_browser_tool() -> None:
     text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
-    assert "`start` and `guide`" in text
+    assert "built-in `guide` skill" in text
     assert "project-map.json" in text
     for path in (
+        ".agents/start/start_app.py",
         ".agents/browser/playwright_mcp.py",
         ".mcp.json",
         ".codex/config.toml",
@@ -964,16 +966,17 @@ def test_start_offer_follows_git_setup_and_names_the_starting_template() -> None
     step = _procedure_step(10)
     assert step.startswith("**Offer to start the app.**")
     assert "Ask once" in step
-    assert "python3 .agents/skills/start/scripts/start_app.py" in step
+    assert "python3 .agents/start/start_app.py" in step
     assert "exit `3`" in step and "name each holder" in step
     assert "--stop-conflicting <project>" in step and "only after the user agrees" in step
     assert "never stop a program outside Docker" in step
     assert "still the starting template" in step
-    assert "`/start`" in step
+    assert "ask the agent to start the app any time" in step
     assert "git init" in _procedure_step(9)
 
     setup = " ".join(SETUP_REF_PATH.read_text(encoding="utf-8").split())
-    assert "python3 .agents/skills/start/scripts/start_app.py" in setup
+    assert "python3 .agents/start/start_app.py" in setup
+    assert "/start" not in setup.replace(".agents/start/", "")
     assert "still the starting template" in setup
     assert "prestart" not in setup.split("## 4.", 1)[1]
     assert "docker compose watch" not in setup
@@ -983,8 +986,9 @@ def test_hand_off_presents_the_guide_map_in_three_groups() -> None:
     step = _procedure_step(11)
     assert "python3 .agents/skills/guide/scripts/guide.py" in step
     assert '"you type", "the agent uses", and "always on"' in step
-    for command in ("`/start`", "`/verify`", "`/guide`", "`/deploy`"):
+    for command in ("`/verify`", "`/guide`", "`/deploy`"):
         assert command in step
+    assert "asking the agent to start the app runs the start script" in step
     assert "flow's steps in order" in step
 
 
@@ -1023,9 +1027,10 @@ def test_each_flow_has_a_first_prompt_for_the_session_launch(flow_id: str) -> No
     assert commands == (["grill-with-docs"] if flow_id == "mattpocock" else [])
 
 
-def test_fixed_facts_name_start_guide_browser_tool_and_secret_scan() -> None:
+def test_fixed_facts_name_start_script_guide_browser_tool_and_secret_scan() -> None:
     facts = " ".join(_section(_skill_text(), "Fixed project facts", 2).split())
-    for fact in ("`start` skill", "`guide` skill", "Browser Tool", "Secret Scan"):
+    assert "`start` skill" not in facts
+    for fact in ("start script (`.agents/start/start_app.py`", "`guide` skill", "Browser Tool", "Secret Scan"):
         assert fact in facts
 
 

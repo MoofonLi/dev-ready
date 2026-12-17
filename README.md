@@ -47,7 +47,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 > "Use dev-ready to build a client billing portal for small studios."
 
-3. Say yes when the AI offers to start the app: it opens `http://localhost:8000` in your browser. Later, type `/start` to start it again.
+3. Say yes when the AI offers to start the app: it opens `http://localhost:8000` in your browser. Later, just ask the AI to start the app.
 
 ## What the skill does for you
 
@@ -60,7 +60,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 ## What you get
 
 - **A working app**: Every generated project is FastAPI, React, PostgreSQL, and Docker Compose at a pinned commit of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template). It runs at `http://localhost:8000`, and Mailpit catches the app's emails while you test.
-- **Start and find your way**: type `/start` to start the app (if another project already uses its ports, the AI tells you which one and asks before pausing it; its data stays), and `/guide` to see what your project has, where your work stands, and the next step.
+- **Start and find your way**: ask the AI to start the app (if another project already uses its ports, the AI tells you which one and asks before pausing it; its data stays), and type `/guide` to see what your project has, where your work stands, and the next step.
 - **Works with any AI coding tool**: Claude, Codex, Antigravity, and IBM Bob share the same instructions (`AGENTS.md`) and skills (`.agents/skills/`, also linked as `.claude/skills` and `.bob/skills`).
 - **Guard rails**: `.agents/hooks/guard.py` stops common AI mistakes: hand-editing generated code; wiping your database with `docker compose down -v` or throwing work away with Git commands like `git push --force` and `git reset --hard` (Claude and Antigravity ask you first; Codex and IBM Bob refuse); quick fixes that hide a problem instead of solving it, such as `@ts-ignore` or a new `useEffect` in a page; and finishing without checking the files it changed, even when you run everything in Docker. Add your own rules to `.agents/hooks/project-rules.json` whenever you catch the AI repeating a mistake.
 - **Official framework know-how**: every project ships the official skills of FastAPI, SQLModel, shadcn/ui, and TanStack Router (with TanStack Query), so the AI follows each framework's own current guidance instead of guessing from memory.
@@ -93,7 +93,7 @@ Then, in your project, ask the AI to update the project's skills with dev-ready.
 
 - [uv](https://docs.astral.sh/uv/) to create the project (it installs Python 3.12+ if needed), plus access to `github.com`.
 - Docker to run the app. It also runs the AI's browser and the secret scan, so you install nothing else for them.
-- Python 3 (`python3`) for the project's `/start`, `/verify`, and `/guide`; on a Mac it comes with Apple's Command Line Tools.
+- Python 3 (`python3`) for the project's start script, `/verify`, and `/guide`; on a Mac it comes with Apple's Command Line Tools.
 - `git` for saving versions, updating skills, and `/deploy`; `/deploy` also needs GitHub's `gh` tool.
 - macOS, Linux, or Windows (inside WSL).
 

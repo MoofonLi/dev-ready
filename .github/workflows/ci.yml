@@ -77,12 +77,12 @@ jobs:
       - name: Check generated stack facts
         run: uv run python scripts/check_stack_facts.py demo-app
 
-      # Dogfood the Start Skill (ADR-039): users start their app with the same
+      # Dogfood the start script (ADR-039): users start their app with the same
       # script, so CI proves it resolves the ports, runs prestart, brings the
       # stack up, and gets `true` from the health check on port 8000.
-      - name: Start the app with the Start Skill
+      - name: Start the app with the start script
         working-directory: demo-app
-        run: python3 .agents/skills/start/scripts/start_app.py --no-browser
+        run: python3 .agents/start/start_app.py --no-browser
 
       - name: Show container logs on failure
         # Guarded on the generate step: if setup or generation failed there is

@@ -10,7 +10,7 @@
 
 ## Commands
 
-- Start the app: type `/start` in your agent, or run `python3 .agents/skills/start/scripts/start_app.py`. It checks Docker, names anything already using the app's ports, prepares the database, starts the stack, checks that `http://localhost:8000` answers, and opens it in your browser.
+- Start the app: ask your agent to start it, or run `python3 .agents/start/start_app.py`. It checks Docker, names anything already using the app's ports, prepares the database, starts the stack, checks that `http://localhost:8000` answers, and opens it in your browser.
 - Live reload while you change code: `docker compose watch`
 - `docker compose down` — stop the stack
 - Backend only: `cd backend && uv run fastapi dev app/main.py`
@@ -19,14 +19,14 @@
 
 ## First login
 
-The backend creates one superuser on first start via `prestart.sh`, which `/start` runs.
+The backend creates one superuser on first start via `prestart.sh`, which the start script runs.
 
 - **Email**: `admin@example.com`
 - **Password**: `changethis` (the `FIRST_SUPERUSER_PASSWORD` value in `.env`)
 
 `.env` is tracked by git and holds local-development defaults only (`FASTAPI_ENV=development`); upstream's backend config refuses `changethis` placeholders outside development. Local email is captured by Mailpit at `http://localhost:8025`.
 
-The superuser is looked up by email and created only when no user has that address, so **editing `FIRST_SUPERUSER_PASSWORD` after the first start changes nothing** — the row already exists and the create is skipped. To pick your own password, edit it before the first `/start`, or reset the database afterwards with `docker compose down -v`.
+The superuser is looked up by email and created only when no user has that address, so **editing `FIRST_SUPERUSER_PASSWORD` after the first start changes nothing** — the row already exists and the create is skipped. To pick your own password, edit it before the app first starts, or reset the database afterwards with `docker compose down -v`.
 
 ## Deployment configuration
 
@@ -39,7 +39,7 @@ Local Compose captures email with Mailpit (`http://localhost:8025`). For product
 - `deployment-docker-compose.md` — deploying to your own server with Docker Compose and Traefik.
 - `backend/README.md` and `frontend/README.md` — per-service details.
 - `AGENTS.md` — canonical guidance for AI agents working in this repo (added by dev-ready). Claude, Codex, Antigravity, and IBM Bob all read it and the skills in `.agents/skills/`.
-- `/start` — starts the app and proves it answers. If another project already uses one of its ports, the agent tells you which one and asks before stopping it; stopping keeps that project's data.
+- Start script — `.agents/start/start_app.py` starts the app and proves it answers. If another project already uses one of its ports, the agent tells you which one and asks before stopping it; stopping keeps that project's data.
 - `/guide` — shows what this project has (its Engineering Flow, every skill and when it runs, the extras chosen at setup), where your work stands, and the single next step.
 - `/verify` — before an agent says work is done, it runs `.agents/skills/verify/` against the running app at `http://localhost:8000` and hands you Verification Evidence: screenshots saved in `.scratch/evidence/` (kept out of git), real test counts, a Secret Scan for passwords and keys left in the code, and every check it had to skip and why. Run `/verify` yourself any time. To accept a value the Secret Scan wrongly flags, add the fingerprint it prints to `.gitleaksignore`.
 - Browser Tool — `.agents/browser/playwright_mcp.py` runs the official Playwright browser from a pinned Docker image, so agents can click through the app at `http://host.docker.internal:8000` and save screenshots without Node.js or Chrome on your computer. Claude (`.mcp.json`), Codex (`.codex/config.toml`), Antigravity (`.agents/mcp_config.json`), and IBM Bob (`.bob/mcp.json`) are configured to use it.

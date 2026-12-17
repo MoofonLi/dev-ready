@@ -47,7 +47,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 > “用 dev-ready 帮小型工作室做一个客户账单网站。”
 
-3. AI 问要不要启动应用时说好，它会在浏览器里帮你打开 `http://localhost:8000`。之后想再启动，输入 `/start` 就行。
+3. AI 问要不要启动应用时说好，它会在浏览器里帮你打开 `http://localhost:8000`。之后想再启动，跟 AI 说一声就行。
 
 ## 这个技能会帮你做什么
 
@@ -60,7 +60,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 ## 你会得到什么
 
 - **一个能跑的应用**：FastAPI、React、PostgreSQL 加 Docker Compose，用的是 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定版本。打开 `http://localhost:8000` 就能看到；测试时发出的邮件，会被 Mailpit 拦下来给你看。
-- **启动和导览命令**：输入 `/start` 启动应用（如果另一个项目已经占用它要的端口，AI 会告诉你是哪一个，先问过你才暂停它，数据都会保留）；输入 `/guide` 看项目里有什么、做到哪里、下一步做什么。
+- **启动和导览**：请 AI 启动应用（如果另一个项目已经占用它要的端口，AI 会告诉你是哪一个，先问过你才暂停它，数据都会保留）；输入 `/guide` 看项目里有什么、做到哪里、下一步做什么。
 - **哪个 AI 编程工具都能用**：Claude、Codex、Antigravity 和 IBM Bob 读的是同一份说明（`AGENTS.md`）和同一套技能（`.agents/skills/`，也链接到 `.claude/skills` 和 `.bob/skills`）。
 - **给 AI 加上护栏**：`.agents/hooks/guard.py` 会拦住 AI 常犯的错：手动改本该自动生成的代码；用 `docker compose down -v` 把数据库清空，或用 `git push --force`、`git reset --hard` 这类 Git 命令把成果丢掉（Claude 和 Antigravity 会先问你，Codex 和 IBM Bob 直接拒绝）；用 `@ts-ignore`、在页面里新加 `useEffect` 这类把问题藏起来的偷懒写法；以及改完文件没检查就收工，就算你全程只用 Docker 也一样。发现 AI 一再犯同一个错时，把你自己的规则加进 `.agents/hooks/project-rules.json`。
 - **官方框架知识**：每个项目都附带 FastAPI、SQLModel、shadcn/ui 和 TanStack Router（搭配 TanStack Query）的官方技能，AI 会照着各框架自己当前的建议写代码，而不是凭记忆猜。
@@ -93,7 +93,7 @@ npx skills update dev-ready
 
 - [uv](https://docs.astral.sh/uv/)：创建项目用，没有 Python 3.12 以上它会自己装。创建时也要能访问 `github.com`。
 - Docker：运行应用用。AI 用的浏览器和密钥扫描也跑在里面，不用另外安装。
-- Python 3（`python3`）：项目的 `/start`、`/verify` 和 `/guide` 会用到；Mac 上装 Apple 的 Command Line Tools 就有。
+- Python 3（`python3`）：项目的启动脚本、`/verify` 和 `/guide` 会用到；Mac 上装 Apple 的 Command Line Tools 就有。
 - `git`：保存版本、更新技能和 `/deploy` 都会用到；`/deploy` 还需要 GitHub 的 `gh` 工具。
 - macOS、Linux 都能用，Windows 请在 WSL 里用。
 

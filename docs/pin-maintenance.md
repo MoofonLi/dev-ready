@@ -67,7 +67,7 @@ Follow the checklist above on the npm channel, then run `bun install` and `bun r
 1. Find the newest release tag (GitHub releases of `gitleaks/gitleaks` and `microsoft/playwright-mcp`) and read its changelog, watching for changed flags: gitleaks `dir`, `git`, `--redact`, `--report-format json`, `--pre-commit --staged`; Playwright MCP `--isolated`, `--ignore-roots`, `--output-dir`, `--headless`.
 2. Read the multi-architecture digest with `docker buildx imagetools inspect <repository>:<tag>` (the top-level `Digest:`).
 3. Update `tag` and `digest` under `images` in `src/dev_ready/manifest.json`, then run the verification suite.
-4. Real-run check in a generated project with the app started (`python3 .agents/skills/start/scripts/start_app.py`):
+4. Real-run check in a generated project with the app started (`python3 .agents/start/start_app.py`):
    - `python3 .agents/skills/verify/scripts/verify_app.py` reports `secret_scan` PASS on the fresh project, and FAIL with the value redacted after planting a fake key.
    - `python3 .agents/browser/playwright_mcp.py --pull`, then `--check`, then an MCP session that opens `http://host.docker.internal:8000` and saves a screenshot into `.scratch/evidence/`.
 5. Commit with `chore: bump <image> image to vX.Y.Z`.

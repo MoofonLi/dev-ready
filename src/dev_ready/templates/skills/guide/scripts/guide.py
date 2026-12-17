@@ -25,7 +25,7 @@ SKILLS_DIR = PROJECT_ROOT / ".agents" / "skills"
 MAP_PATH = Path(__file__).resolve().parents[1] / "project-map.json"
 BASE_URL = "http://localhost:8000"
 HEALTH_PATH = "/api/v1/utils/health-check/"
-BUILT_IN = ("start", "verify", "guide", "deploy")
+BUILT_IN = ("verify", "guide", "deploy")
 STACK = ("fastapi", "sqlmodel", "router-core", "router-query", "react-router", "shadcn")
 BROWSER_TOOL_FILES = (
     ("Claude", ".mcp.json"),
@@ -122,7 +122,7 @@ def app_state(base_url: str) -> str:
                 return f"running at {base_url}"
     except (urllib.error.URLError, OSError, ValueError):
         pass
-    return "not running (type /start)"
+    return "not running (ask the agent to start the app)"
 
 
 def work_state(work: dict) -> list[str]:

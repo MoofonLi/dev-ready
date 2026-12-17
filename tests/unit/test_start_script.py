@@ -1,7 +1,7 @@
-"""Black-box seam for the generated Start Skill runner (FR-81, ADR-039).
+"""Black-box seam for the generated start script (FR-81, ADR-039).
 
 Renders the overlay into ``tmp_path`` and runs
-``.agents/skills/start/scripts/start_app.py`` as a subprocess with stub
+``.agents/start/start_app.py`` as a subprocess with stub
 ``docker``, ``open``, ``xdg-open``, and ``lsof`` programs on ``PATH`` and a
 local ``127.0.0.1`` HTTP stub standing in for the app and Mailpit.
 """
@@ -25,8 +25,7 @@ from dev_ready.manifest import load_default_manifest
 from dev_ready.overlay import build_overlay_content
 
 CATALOG = load_default_manifest().components
-RUNNER = Path(".agents", "skills", "start", "scripts", "start_app.py")
-SKILL = Path(".agents", "skills", "start", "SKILL.md")
+RUNNER = Path(".agents", "start", "start_app.py")
 POSIX_ONLY = pytest.mark.skipif(sys.platform == "win32", reason="stub tools need POSIX shebangs")
 CLOSED_URL = "http://127.0.0.1:9"  # discard port: nothing listens
 Rule = tuple[str, str, int, int | None]  # needle, stdout, exit code, max uses
@@ -218,30 +217,15 @@ def _line(output: str, status: str, step: str) -> str:
 # --- Skill document --------------------------------------------------------------------
 
 
-def test_start_skill_ships_model_and_user_invocable(project: Path) -> None:
-    text = (project / SKILL).read_text(encoding="utf-8")
-    frontmatter = text.split("---")[1]
-    assert "name: start" in frontmatter
-    assert "description:" in frontmatter
-    assert "disable-model-invocation" not in frontmatter
-    for needle in (
-        "python3 .agents/skills/start/scripts/start_app.py",
-        "--stop-conflicting",
-        "--no-browser",
-        "docker compose -p <project name> stop",
-        "docker compose watch",
-        "background process",
-        "never run `docker compose down -v`",
-        "Never stop, kill, or signal it yourself",
-        "http://localhost:8000",
-        "http://localhost:8025",
-        "FIRST_SUPERUSER_PASSWORD",
-        "starting template",
-        "`/verify`",
-    ):
-        assert needle in text, needle
-    for code in ("`0`", "`1`", "`3`", "`4`"):
-        assert code in text
+def test_the_start_script_is_a_plain_script_that_agents_md_points_to(project: Path) -> None:
+    assert (project / RUNNER).is_file()
+    assert not (project / ".agents" / "skills" / "start").exists()
+    agents = (project / "AGENTS.md").read_text(encoding="utf-8")
+    assert "`python3 .agents/start/start_app.py`" in agents
+    source = (project / RUNNER).read_text(encoding="utf-8")
+    assert "/start" not in source.replace(".agents/start/", "")
+    for code in ("0 started", "1 failed", "3 port conflict", "4 Docker unavailable"):
+        assert code in source
 
 
 # --- A clean start ------------------------------------------------------------------------
@@ -309,6 +293,9 @@ def test_another_compose_project_is_named_and_nothing_is_changed(
     assert f"port {db}" in holder and "`bookstore`" in holder
     assert "/Users/me/Desktop/bookstore" in holder
     assert "--stop-conflicting bookstore" in result.stdout
+    # Without a skill, the script itself tells the agent to ask first (ADR-039 amendment).
+    assert "ask the user whether to stop `bookstore`" in result.stdout
+    assert "only if they agree" in result.stdout
     assert "nothing was changed" in result.stdout
     calls = _calls(tmp_path)
     for forbidden in ("stop", "down", "build", "compose run", "compose up"):

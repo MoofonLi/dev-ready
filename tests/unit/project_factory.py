@@ -9,6 +9,7 @@ from dev_ready.inspection import AGENT_SKILL_LINKS, REQUIRED_UPSTREAM_PATHS
 from dev_ready.overlay.infrastructure import (
     agent_guard_hook_paths,
     browser_tool_paths,
+    start_script_paths,
     infrastructure_skill_paths,
 )
 from dev_ready.intent import ProjectSelection
@@ -48,7 +49,11 @@ def materialize_project_structure(
     (root / ".dev-ready.json").write_text("{}", encoding="utf-8")
 
     (root / "docs").mkdir(exist_ok=True)
-    for _source, destination in (*agent_guard_hook_paths(), *browser_tool_paths()):
+    for _source, destination in (
+        *agent_guard_hook_paths(),
+        *start_script_paths(),
+        *browser_tool_paths(),
+    ):
         (root / destination).parent.mkdir(parents=True, exist_ok=True)
         (root / destination).write_text("{}", encoding="utf-8")
     templates = resources.files("dev_ready").joinpath("templates")

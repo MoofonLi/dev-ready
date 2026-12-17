@@ -48,7 +48,7 @@ def docker_problem() -> str | None:
     except (OSError, subprocess.TimeoutExpired):
         return "Docker did not answer, so the Browser Tool cannot run."
     if info.returncode != 0:
-        return "Docker is not running: start Docker Desktop (or run /start), then reconnect."
+        return "Docker is not running: start Docker Desktop, then reconnect."
     return None
 
 

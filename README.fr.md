@@ -47,7 +47,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 > « Utilise dev-ready pour créer un portail de facturation client pour petits studios. »
 
-3. Répondez oui quand l'IA propose de lancer l'application : elle ouvre `http://localhost:8000` dans votre navigateur. Plus tard, tapez `/start` pour la relancer.
+3. Répondez oui quand l'IA propose de lancer l'application : elle ouvre `http://localhost:8000` dans votre navigateur. Plus tard, demandez simplement à l'IA de la relancer.
 
 ## Ce que fait la compétence pour vous
 
@@ -60,7 +60,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 ## Ce que vous obtenez
 
 - **Une application qui marche** : FastAPI, React, PostgreSQL et Docker Compose, à partir d'un commit figé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template). Elle tourne sur `http://localhost:8000`, et Mailpit intercepte ses e-mails pendant vos tests.
-- **Démarrer et s'orienter** : tapez `/start` pour lancer l'application (si un autre projet occupe déjà ses ports, l'IA vous dit lequel et demande avant de le mettre en pause ; ses données restent intactes), et `/guide` pour voir ce que contient votre projet, où en est votre travail et la prochaine étape.
+- **Démarrer et s'orienter** : demandez à l'IA de lancer l'application (si un autre projet occupe déjà ses ports, l'IA vous dit lequel et demande avant de le mettre en pause ; ses données restent intactes), et tapez `/guide` pour voir ce que contient votre projet, où en est votre travail et la prochaine étape.
 - **Compatible avec tous les outils de code IA** : Claude, Codex, Antigravity et IBM Bob partagent les mêmes instructions (`AGENTS.md`) et les mêmes compétences (`.agents/skills/`, aussi liées en `.claude/skills` et `.bob/skills`).
 - **Des garde-fous** : `.agents/hooks/guard.py` bloque les erreurs fréquentes de l'IA : modifier à la main du code généré ; vider votre base avec `docker compose down -v` ou jeter du travail avec des commandes Git comme `git push --force` et `git reset --hard` (Claude et Antigravity vous demandent d'abord ; Codex et IBM Bob refusent) ; les rustines qui cachent un problème au lieu de le régler, comme `@ts-ignore` ou un nouveau `useEffect` dans une page ; et finir sans vérifier les fichiers modifiés, même si tout tourne dans Docker. Ajoutez vos propres règles dans `.agents/hooks/project-rules.json` dès que l'IA répète une erreur.
 - **Le savoir-faire officiel des frameworks** : chaque projet inclut les compétences officielles de FastAPI, SQLModel, shadcn/ui et TanStack Router (avec TanStack Query), pour que l'IA suive les recommandations actuelles de chaque framework au lieu de se fier à sa mémoire.
@@ -93,7 +93,7 @@ Ensuite, dans votre projet, demandez à l'IA de mettre à jour les compétences 
 
 - [uv](https://docs.astral.sh/uv/) pour créer le projet (il installe Python 3.12+ si besoin), et un accès à `github.com`.
 - Docker pour lancer l'application. Il fait aussi tourner le navigateur de l'IA et la recherche de secrets : rien d'autre à installer pour eux.
-- Python 3 (`python3`) pour les commandes `/start`, `/verify` et `/guide` du projet ; sur Mac, il vient avec les Command Line Tools d'Apple.
+- Python 3 (`python3`) pour le script de démarrage, `/verify` et `/guide` du projet ; sur Mac, il vient avec les Command Line Tools d'Apple.
 - `git` pour enregistrer des versions, mettre à jour les compétences et utiliser `/deploy` ; `/deploy` demande aussi l'outil `gh` de GitHub.
 - macOS, Linux ou Windows (dans WSL).
 

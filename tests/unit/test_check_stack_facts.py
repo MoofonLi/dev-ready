@@ -20,7 +20,7 @@ React TypeScript Vite Tailwind CSS shadcn/ui
 TanStack Query TanStack Router TanStack Table react-hook-form zod
 Docker Compose Traefik
 database
-python3 .agents/skills/start/scripts/start_app.py docker compose watch db mailpit
+python3 .agents/start/start_app.py docker compose watch db mailpit
 scripts/prestart.sh scripts/tests-start.sh scripts/lint.sh scripts/format.sh scripts/generate-client.sh
 fastapi dev app/main.py bun install bun run dev pytest with coverage
 biome check ./ biome format --write ./
@@ -369,11 +369,6 @@ _VERIFY_RUNNER_TEXT = (
 )
 
 
-_START_SKILL_TEXT = (
-    "---\nname: start\n---\n"
-    "Opens `http://localhost:8000` and Mailpit at `http://localhost:8025`; "
-    "live reload: `docker compose watch`.\n"
-)
 _START_RUNNER_TEXT = (
     'PRESTART = ("bash", "scripts/prestart.sh")\n'
     'HEALTH_PATH = "/api/v1/utils/health-check/"\n'
@@ -384,10 +379,9 @@ _START_RUNNER_TEXT = (
 
 
 def _write_start_sources(project: Path) -> None:
-    skill = project / ".agents" / "skills" / "start" / "SKILL.md"
-    (skill.parent / "scripts").mkdir(parents=True)
-    skill.write_text(_START_SKILL_TEXT, encoding="utf-8")
-    (skill.parent / "scripts" / "start_app.py").write_text(_START_RUNNER_TEXT, encoding="utf-8")
+    runner = project / ".agents" / "start" / "start_app.py"
+    runner.parent.mkdir(parents=True)
+    runner.write_text(_START_RUNNER_TEXT, encoding="utf-8")
 
 
 def _write_verify_sources(project: Path) -> None:

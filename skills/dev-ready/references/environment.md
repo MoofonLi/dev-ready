@@ -26,7 +26,7 @@ Keep the report: step 11 uses `os` and `host_app` to decide whether to offer the
 - If the user declines, say in one sentence what will not work, then continue where possible:
   - no `uv`: dev-ready cannot run, so stop here;
   - no `git`: the project is still created, but without commits, skill updates, or `/deploy`;
-  - no `python3`: `/start`, `/verify`, and `/guide` cannot run;
+  - no `python3`: the app's start script, `/verify`, and `/guide` cannot run;
   - no Docker: the project is still created, but the app cannot start.
 
 ## `os=other`

@@ -8,7 +8,7 @@ CANONICAL_SKILLS_ROOT: tuple[str, ...] = (".agents", "skills")
 
 _INFRASTRUCTURE_SKILL_PATHS = (
     # Authored skills: `deploy` (ADR-034), the Verify Skill (ADR-037), and the
-    # Start Skill (ADR-039).
+    # Guide Skill (ADR-039).
     *(
         (Path("skills", name), Path(*CANONICAL_SKILLS_ROOT, name))
         for name in BUILTIN_SKILL_NAMES
@@ -30,6 +30,12 @@ _AGENT_GUARD_HOOK_PATHS = (
     (Path("hooks", "bob-settings.json"), Path(".bob", "settings.json")),
     # Project Guard Rules (ADR-037): user-owned; Update Mode never overwrites it.
     (Path("hooks", "project-rules.json"), Path(".agents", "hooks", "project-rules.json")),
+)
+
+# Start script (ADR-039): a plain script, not a skill, that starts the app and
+# proves it answers; AGENTS.md and the Generation Skill point agents to it.
+_START_SCRIPT_PATHS = (
+    (Path("start", "start_app.py"), Path(".agents", "start", "start_app.py")),
 )
 
 # Browser Tool (ADR-039): one launcher for the pinned Playwright MCP image and
@@ -56,6 +62,11 @@ def infrastructure_skill_paths() -> tuple[tuple[Path, Path], ...]:
 def agent_guard_hook_paths() -> tuple[tuple[Path, Path], ...]:
     """Return the Agent Guard Hook script and per-agent configs shipped in every project."""
     return _AGENT_GUARD_HOOK_PATHS
+
+
+def start_script_paths() -> tuple[tuple[Path, Path], ...]:
+    """Return the start script shipped in every project."""
+    return _START_SCRIPT_PATHS
 
 
 def browser_tool_paths() -> tuple[tuple[Path, Path], ...]:

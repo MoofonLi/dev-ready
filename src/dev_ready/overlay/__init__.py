@@ -20,6 +20,7 @@ from dev_ready.overlay.infrastructure import (
     browser_tool_paths,
     documentation_scaffold_paths,
     infrastructure_skill_paths,
+    start_script_paths,
 )
 from dev_ready.overlay.rendering import TEMPLATE_SUFFIX as _TEMPLATE_SUFFIX
 from dev_ready.overlay.rendering import inject_mounted_enhancements as _inject_mounts
@@ -76,7 +77,7 @@ def build_overlay_content(
         collect(templates_root.joinpath(*source.parts), destination)
     for source, destination in agent_guard_hook_paths():
         add(templates_root.joinpath(*source.parts), destination)
-    for source, destination in browser_tool_paths():
+    for source, destination in (*start_script_paths(), *browser_tool_paths()):
         add(templates_root.joinpath(*source.parts), destination)
 
     selected_vendored_repos: set[str] = set()

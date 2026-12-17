@@ -25,5 +25,5 @@ description: Run checks before every commit with prek - ruff on the backend, Bio
 
 - Read the hook's output (or run `prek run --all-files`), fix what it reports, stage, and commit again. Hooks that fix files (`ruff`, `biome`) leave their fixes unstaged: review and stage them.
 - **A Secret Scan finding**: never commit it. Move the value out of tracked files and tell the user to rotate the key. Only for a false alarm the user confirms, add its fingerprint to `.gitleaksignore`.
-- **Docker is not running**: start Docker Desktop (or run `/start`) and commit again.
+- **Docker is not running**: start Docker Desktop and commit again.
 - Never run `git commit --no-verify` unless the user explicitly asks for it.

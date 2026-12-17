@@ -126,7 +126,7 @@ def test_a_fresh_project_shows_its_flow_extras_and_grouped_skills(tmp_path: Path
     assert "1. `/grill-with-docs`" in out
     assert "`/implement` or `/implement-spec`" in out
     assert "- Git: not a Git repository yet" in out
-    assert "- App: not running (type /start)" in out
+    assert "- App: not running (ask the agent to start the app)" in out
     assert "- Specs: none yet" in out and "- Tickets: none yet" in out
     assert "Browser Tool: configured for Claude, Codex, Antigravity, IBM Bob" in out
     assert "**Find leftover code** (`knip`; also used in code-review)" in out
@@ -138,7 +138,7 @@ def test_a_fresh_project_shows_its_flow_extras_and_grouped_skills(tmp_path: Path
     assert "`to-spec` (you type /to-spec)" in flow_skills
     assert "`tdd` (the agent uses it when needed" in flow_skills
     assert "`deploy` (you type /deploy)" in built_in
-    for name in ("start", "verify", "guide"):
+    for name in ("verify", "guide"):
         assert f"`{name}`" in built_in
     assert "`knip`" in extras and "`prek`" in extras
 

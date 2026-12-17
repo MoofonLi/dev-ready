@@ -38,8 +38,9 @@ _WORK_LOCATIONS: dict[str, dict[str, list[str]]] = {
 _INFRASTRUCTURE: tuple[dict[str, str], ...] = (
     {
         "name": "Start",
-        "command": "/start",
-        "what": "Starts the app with Docker, frees or reports busy ports, and proves it answers.",
+        "command": "python3 .agents/start/start_app.py",
+        "what": "Starts the app with Docker, names or (with consent) frees busy ports, and proves "
+        "it answers; ask the agent to start the app.",
     },
     {
         "name": "Verify",

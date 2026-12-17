@@ -1493,19 +1493,18 @@ def test_flow_gap_fill_skills_ship_only_with_their_flow(
 
 
 @pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
-def test_start_skill_ships_in_every_flow_and_every_first_start_points_to_it(
+def test_start_script_ships_in_every_flow_and_every_first_start_points_to_it(
     tmp_path: Path, flow_id: str
 ) -> None:
-    """FR-81: `/start` is Overlay Infrastructure and owns the first start."""
+    """FR-81 (amended): a plain start script, not a skill, owns the first start."""
     selection = ProjectSelection.from_items(
         CATALOG, skills=frozenset({flow_id}), docs_items=frozenset()
     )
     content = build_overlay_content(
         Answers("my-app", tmp_path / flow_id, selection), CATALOG
     )
-    skill = content[".agents/skills/start/SKILL.md"].decode("utf-8")
-    assert "name: start" in skill.split("---\n", 2)[1].splitlines()
-    assert ".agents/skills/start/scripts/start_app.py" in content
+    assert ".agents/start/start_app.py" in content
+    assert not any(path.startswith(".agents/skills/start/") for path in content)
 
     for document in (
         "AGENTS.md",
@@ -1514,7 +1513,8 @@ def test_start_skill_ships_in_every_flow_and_every_first_start_points_to_it(
         ".agents/skills/verify/scripts/verify_app.py",
     ):
         text = content[document].decode("utf-8")
-        assert "/start" in text, document
+        assert ".agents/start/start_app.py" in text, document
+        assert "/start" not in text.replace(".agents/start/", ""), document
         assert "First start:" not in text, document
     assert "docker compose run --rm backend" not in content["README.md"].decode("utf-8")
 
@@ -1806,8 +1806,7 @@ def test_generated_agents_md_describes_stack_commands_and_standards_source(
         assert fact in agents_md
 
     for command in (
-        "`/start`",
-        "python3 .agents/skills/start/scripts/start_app.py",
+        "python3 .agents/start/start_app.py",
         "docker compose watch",
         "docker compose down",
         "cd backend && uv run fastapi dev app/main.py",
