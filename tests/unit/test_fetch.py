@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import io
 import shutil
 import tarfile
@@ -385,3 +386,18 @@ def test_extraction_happens_beside_dest_not_in_system_temp(
     assert (dest / "README.md").read_text() == "ok"
     assert sorted(entry.name for entry in parent.iterdir()) == ["snapshot"]
     assert list(_isolated_tempdir.iterdir()) == []
+
+
+def test_a_download_cut_off_mid_transfer_is_a_fetch_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class _CutOff(_FakeResponse):
+        def read(self, size: int = -1) -> bytes:
+            raise http.client.IncompleteRead(b"partial", 57706)
+
+    monkeypatch.setattr(
+        snapshot_module.urllib.request, "urlopen", lambda *_a, **_k: _CutOff(b"")
+    )
+
+    with pytest.raises(FetchError, match="failed to download upstream tarball"):
+        fetch_snapshot(PIN, tmp_path / "snapshot")
