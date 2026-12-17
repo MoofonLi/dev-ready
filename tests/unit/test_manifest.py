@@ -626,7 +626,7 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
     assert len(skills["mattpocock"].steps) == 18
 
     mattpocock = next(pin for pin in manifest.vendored if pin.repo == "mattpocock/skills")
-    assert mattpocock.commit == "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
+    assert re.fullmatch(r"[0-9a-f]{40}", mattpocock.commit)
     assert mattpocock.executable == ()
     assert {path.src for path in mattpocock.paths} >= {
         "skills/engineering/grill-with-docs",
@@ -842,7 +842,9 @@ def test_bundled_manifest_is_valid() -> None:
     manifest = load_default_manifest()
     assert "base_template" in manifest.upstream
     pin = manifest.upstream["base_template"]
-    assert pin.commit == "77e550a73bb49dd2967622c5ed11bf7a49603c93"
+    # Shape only: automated upstream bumps must pass unit tests (FR-87.2).
+    assert re.fullmatch(r"[0-9a-f]{40}", pin.commit)
+    assert pin.ref
     assert pin.exclude != ()
     assert pin.prune != ()
     assert ".github/workflows/test-backend.yml" not in pin.prune

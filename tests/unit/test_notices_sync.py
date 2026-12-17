@@ -6,11 +6,17 @@ import importlib.util
 import json
 from pathlib import Path
 
+from dev_ready.manifest import load_default_manifest
+
 _SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "check_notices_sync.py"
 _spec = importlib.util.spec_from_file_location("check_notices_sync", _SCRIPT_PATH)
 assert _spec is not None and _spec.loader is not None
 check_notices_sync_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_notices_sync_mod)
+
+def _bundled_commit(repo: str) -> str:
+    return next(pin.commit for pin in load_default_manifest().vendored if pin.repo == repo)
+
 
 _CURRENT_CATALOG_JSON = """"default_set": {
     "development_loop": "sample-loop"
@@ -161,7 +167,7 @@ def test_superpowers_notice_names_the_complete_curated_subset() -> None:
 
     assert "using-superpowers" not in notices
     assert "writing-skills" not in notices
-    assert "b36e0829c6d0140e93cfef2ca599b1b07d4a7797" in notices
+    assert _bundled_commit("obra/superpowers") in notices
 
 
 def test_phase_five_notices_name_both_new_upstreams_and_their_subsets() -> None:
@@ -169,7 +175,7 @@ def test_phase_five_notices_name_both_new_upstreams_and_their_subsets() -> None:
     notices = (repo_root / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
 
     assert "## addyosmani/agent-skills" in notices
-    assert "d2c37ef6225dd8726cdd369a8030307f48592d26" in notices
+    assert _bundled_commit("addyosmani/agent-skills") in notices
     assert "`skills/api-and-interface-design`" in notices
     assert "`skills/test-driven-development`" in notices
     assert "using-agent-skills" not in notices
