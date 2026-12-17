@@ -187,7 +187,7 @@ def _start(
         command = [
             sys.executable,
             "-c",
-            "import runpy, sys\n"
+            "import runpy, sys, urllib.request\n"
             f"sys.platform = {platform!r}\n"
             f"sys.argv = [{runner!r}, *{argv!r}]\n"
             f"runpy.run_path({runner!r}, run_name='__main__')\n",
