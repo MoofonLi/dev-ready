@@ -6,7 +6,7 @@ Rules for all AI agents working in this repository (`CLAUDE.md` imports this fil
 
 dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
 
-Current phase: **v1.6 accepted, ready to implement** (governed by [ADR-039](docs/decisions/adr-039-start-guide-browser-tool-and-secret-scan.md) and [docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md](docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md)). v1.5.0 is released.
+Current phase: **v1.6.0 released** (governed by [ADR-039](docs/decisions/adr-039-start-guide-browser-tool-and-secret-scan.md) and [docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md](docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md)).
 
 ### v1.6 handoff note
 
