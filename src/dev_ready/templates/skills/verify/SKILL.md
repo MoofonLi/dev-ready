@@ -54,6 +54,8 @@ Repeat `--screenshot` for each capture. Add `--skip-docker-build` only when the 
 | `alembic_migrations` | Exactly one Alembic head and `alembic check` finds no model change without a migration |
 | `backend_checks` | `scripts/lint.sh` (mypy, ty, ruff) and `scripts/tests-start.sh` (pytest with coverage) |
 | `frontend_checks` | `biome check` and `tsc -p tsconfig.build.json` with local Bun, else `docker compose build backend`, which runs the same `tsc` and `vite build` |
+| `knip` | Only when the project chose it: `bun run knip` finds no unused files, exports, or dependencies. `SKIP` without local Bun and installed packages |
+| `ast_grep` | Only when the project chose it: the pinned `ast-grep` finds no `error` match for the rules in `.ast-grep/rules/`. `SKIP` until there is a rule |
 | `screenshots` | Every screenshot exists under `.scratch/evidence/` and is a real PNG, JPEG, or WebP image |
 
 - Backend tests run in a separate `app_test` database. Upstream's test suite deletes every user and item in the database it uses, so the runner never points it at the development database.

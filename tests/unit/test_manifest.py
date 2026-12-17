@@ -304,11 +304,11 @@ def test_mounted_enhancement_must_declare_one_content_path() -> None:
         "scripts": {"doctor": "sample-package"},
     }
 
-    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*exactly one path"):
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*at least one path"):
         parse_manifest(json.dumps(data))
 
 
-def test_mounted_enhancement_cannot_declare_two_content_paths() -> None:
+def test_mounted_enhancement_cannot_declare_two_skills() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
     item = data["components"]["skills"]["items"][1]
@@ -317,7 +317,31 @@ def test_mounted_enhancement_cannot_declare_two_content_paths() -> None:
         {"src": "claude/skills/other", "dest": ".agents/skills/other"}
     )
 
-    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*exactly one path"):
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*at most one skill"):
+        parse_manifest(json.dumps(data))
+
+
+def test_mounted_enhancement_may_ship_configuration_after_its_skill() -> None:
+    data = json.loads(json.dumps(VALID))
+    data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
+    item = data["components"]["skills"]["items"][1]
+    item["mount"] = "build"
+    item["paths"].append({"src": "tools/sample/config.json", "dest": "frontend/config.json"})
+
+    parsed = parse_manifest(json.dumps(data))
+
+    addon = next(i for i in parsed.components["skills"] if i.id == "sample-addon")
+    assert [path.dest for path in addon.paths][1] == "frontend/config.json"
+
+
+def test_a_mounted_skill_must_come_first() -> None:
+    data = json.loads(json.dumps(VALID))
+    data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
+    item = data["components"]["skills"]["items"][1]
+    item["mount"] = "build"
+    item["paths"].insert(0, {"src": "tools/sample/config.json", "dest": "frontend/config.json"})
+
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*listed first"):
         parse_manifest(json.dumps(data))
 
 
@@ -409,6 +433,8 @@ def test_default_manifest_mounts_every_design_reference_and_keeps_skill_mounts()
         "frontend-design": "build",
         "react-doctor": "review",
         "security-audit": "review",
+        "knip": "review",
+        "ast-grep": "review",
     }
     assert len(docs_mounts) == 74
     assert set(docs_mounts.values()) == {"build"}
@@ -595,7 +621,7 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
     manifest = load_default_manifest()
     skills = {item.id: item for item in manifest.components["skills"]}
 
-    assert len(skills) == 9
+    assert len(skills) == 12
     assert {"caveman", "i-have-adhd", "graphify"}.issubset(skills)
     assert "project-orientation" not in skills
     assert {"tdd", "diagnosing-bugs", "code-review", "setup-all"}.isdisjoint(skills)
@@ -1712,10 +1738,15 @@ def test_default_manifest_pins_the_graphify_cli() -> None:
     assert items["graphify"].install_requirement == InstallRequirement(
         package="graphifyy", version="0.9.124"
     )
+    assert items["prek"].install_requirement.package == "prek"
+    assert items["ast-grep"].install_requirement.package == "ast-grep-cli"
+    for item_id in ("prek", "ast-grep"):
+        assert re.fullmatch(r"\d+\.\d+\.\d+", items[item_id].install_requirement.version)
+    assert items["knip"].pin and items["knip"].effect is not None
     assert all(
         item.install_requirement is None
         for item in items.values()
-        if item.id != "graphify"
+        if item.id not in {"graphify", "prek", "ast-grep"}
     )
 
 

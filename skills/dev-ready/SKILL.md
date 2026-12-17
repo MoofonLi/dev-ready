@@ -74,7 +74,7 @@ uvx dev-ready==1.5.0 init test-dev-ready --dir /Users/<user>/Desktop/test-dev-re
 ```
 
 ```bash
-uvx dev-ready==1.5.0 init billing-portal --dir /Users/<user>/Desktop/billing-portal --flow mattpocock --with security-audit,react-doctor,caveman,i-have-adhd
+uvx dev-ready==1.5.0 init billing-portal --dir /Users/<user>/Desktop/billing-portal --flow mattpocock --with security-audit,react-doctor,knip,caveman,i-have-adhd
 ```
 
 ```bash

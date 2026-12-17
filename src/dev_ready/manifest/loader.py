@@ -161,11 +161,19 @@ def _validate_development_loops(
             raise ManifestError(
                 f"{source}: development loop {item.id!r} cannot declare a mount"
             )
-        if item.mount is not None and len(item.paths) != 1:
-            raise ManifestError(
-                f"{source}: catalog item {item.id!r} declaring a mount must have "
-                "exactly one path"
-            )
+        if item.mount is not None:
+            # The mount block points at the first path; further paths may only be
+            # configuration files the content needs (ADR-039: knip, ast-grep).
+            skill_paths = [
+                index
+                for index, path in enumerate(item.paths)
+                if path.dest.startswith(".agents/skills/")
+            ]
+            if not item.paths or skill_paths not in ([], [0]):
+                raise ManifestError(
+                    f"{source}: catalog item {item.id!r} declaring a mount must have "
+                    "at least one path, and at most one skill, listed first"
+                )
         if item.mount is not None and not all(
             item.mount in loop.roles for loop in loops
         ):

@@ -846,3 +846,21 @@ def test_flows_and_update_references_cover_the_v1_5_mattpocock_skills() -> None:
     for name in ("wizard", "implement-spec", "handoff"):
         assert f"`{name}`" in update
     assert "GLOSSARY.md" in update
+
+
+def test_tool_backed_enhancements_are_offered_with_their_pins_and_consent() -> None:
+    items = {item.id: item for item in CATALOG["skills"]}
+    prek = items["prek"].install_requirement
+    setup = " ".join(SETUP_REF_PATH.read_text(encoding="utf-8").split())
+    text = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
+
+    assert f"uv tool install {prek.package}=={prek.version}" in setup
+    assert "prek install" in setup
+    assert "https://bun.sh" in setup and "consent" in setup.split("https://bun.sh", 1)[0]
+    for label in ("**Find leftover code.**", "**Structural code rules.**", "**Checks on every commit.**"):
+        assert label in text, label
+    knip = text.split("- `knip`:", 1)[1].split(" - `", 1)[0]
+    assert "Part of the Scenario Bundle's default recommendation" in knip
+    for listed_only in ("ast-grep", "prek"):
+        entry = text.split(f"- `{listed_only}`:", 1)[1].split(" - `", 1)[0]
+        assert "default recommendation" not in entry, listed_only

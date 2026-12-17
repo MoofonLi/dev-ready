@@ -132,6 +132,15 @@ def template_values(
     # Pinned container images (ADR-039): `{{gitleaks_image}}`, `{{playwright_mcp_image}}`.
     for image_id, image in catalog.images.items():
         values[f"{image_id.replace('-', '_')}_image"] = image.reference
+    # Exact pins of programs items run (ADR-039): `{{ast_grep_requirement}}` is
+    # `ast-grep-cli==<version>`, `{{prek_requirement}}` is `prek==<version>`.
+    for items in catalog.values():
+        for item in items:
+            if item.install_requirement is not None:
+                requirement = item.install_requirement
+                values[f"{item.id.replace('-', '_')}_requirement"] = (
+                    f"{requirement.package}=={requirement.version}"
+                )
     return values
 
 

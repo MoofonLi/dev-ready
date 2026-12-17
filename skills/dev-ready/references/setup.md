@@ -18,7 +18,11 @@ Run these steps right after filling `## Project context` in `AGENTS.md` and befo
 - **`superpowers`**: No additional flow setup is needed.
 - **`addyosmani`**: No additional flow setup is needed.
 
-## 3. Code map program (Step 8, only when `graphify` was selected)
+## 3. Extra programs (Step 8, only for the selected items)
+
+Install nothing without explicit consent, and only at the version shown here.
+
+### Code map (`graphify`)
 
 The `graphify` skill drives a separate program, `graphifyy`, pinned in dev-ready's manifest.
 
@@ -29,6 +33,20 @@ The `graphify` skill drives a separate program, `graphifyy`, pinned in dev-ready
    ```
    Install it before the first map is built: the skill would otherwise install the newest, unpinned version on its own. If the user declines, say that the code map will not work until the program is installed.
 3. Tell the user to build the first map once the project has code of their own, by typing `/graphify .` in the agent session, and that the agent then uses the map to find things faster.
+
+### Leftover-code finder (`knip`): Bun
+
+`knip` runs with Bun on this computer. Check `bun --version`. If Bun is missing, explain that finding leftover code needs Bun and ask for consent; only then install it from `https://bun.sh` (`curl -fsSL https://bun.sh/install | bash` on macOS and Linux). Then run `bun install` once in the project root so the pinned `knip` is installed. If the user declines, say that `/verify` will skip the leftover-code check.
+
+### Checks on every commit (`prek`)
+
+Check `prek --version`. If the pinned version is missing, explain that commit checks need one small program and ask for consent; only then install it:
+
+```bash
+uv tool install prek==0.6.1
+```
+
+Once the directory is a Git repository (Section 4), ask before turning the checks on with `prek install`.
 
 ## 4. Initial Git setup, FastAPI Cloud branch alignment, and hand-off (Steps 9–10)
 

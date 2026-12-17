@@ -8,6 +8,7 @@ from dataclasses import replace
 import pytest
 
 import json
+import tomllib
 
 from catalog_helpers import FLOW_IDS
 from dev_ready import __version__
@@ -1575,6 +1576,56 @@ def test_secret_scan_runs_the_pinned_gitleaks_image_in_verify_and_before_any_dep
     assert scan < preflight.index("push `HEAD`")
     for needle in ("rotate", ".gitleaksignore", "Never push unscanned", "Docker is not running"):
         assert needle in preflight, needle
+
+
+def test_tool_backed_enhancements_ship_their_pinned_configuration(tmp_path: Path) -> None:
+    manifest = load_default_manifest()
+    items = {item.id: item for item in manifest.components["skills"]}
+    content = build_overlay_content(
+        _answers(tmp_path, skills_items=frozenset({"knip", "ast-grep", "prek"})), CATALOG
+    )
+    text = {
+        path: data.decode("utf-8")
+        for path, data in content.items()
+        if not path.endswith((".png", ".jpg", ".gif", ".ico", ".webp"))
+    }
+
+    knip = json.loads(text["frontend/knip.json"])
+    assert "src/client/**" in knip["ignore"]
+    assert "sgconfig.yml" in text and ".ast-grep/rules/README.md" in text
+    ast_grep = items["ast-grep"].install_requirement
+    assert f"uvx --from {ast_grep.package}=={ast_grep.version} ast-grep scan" in text[
+        ".agents/skills/ast-grep/SKILL.md"
+    ]
+    prek = items["prek"].install_requirement
+    assert f"uv tool install {prek.package}=={prek.version}" in text[".agents/skills/prek/SKILL.md"]
+    hooks = tomllib.loads(text["prek.toml"])["repos"][0]["hooks"]
+    assert [hook["id"] for hook in hooks] == ["ruff", "ruff-format", "biome", "secret-scan"]
+    assert manifest.images["gitleaks"].reference in hooks[-1]["entry"]
+    for path in (".agents/skills/ast-grep/SKILL.md", ".agents/skills/prek/SKILL.md", "prek.toml"):
+        assert "{{" not in text[path], path
+    assert ".pre-commit-config.yaml" not in content
+
+    review = text[".agents/skills/code-review/SKILL.md"]
+    assert "See `.agents/skills/knip`." in review
+    assert "See `.agents/skills/ast-grep`." in review
+
+
+def test_knip_injects_its_pinned_package_and_script(tmp_path: Path) -> None:
+    manifest = load_default_manifest()
+    project_dir = tmp_path / "project"
+    (project_dir / "frontend").mkdir(parents=True)
+    (project_dir / "frontend" / "package.json").write_text(
+        '{"name": "frontend", "scripts": {}, "devDependencies": {}}', encoding="utf-8"
+    )
+    answers = _answers(tmp_path, skills_items=frozenset({"knip"}))
+
+    apply_overlay(answers, project_dir, manifest.components, PIN, manifest.vendored)
+
+    package = json.loads((project_dir / "frontend" / "package.json").read_text(encoding="utf-8"))
+    knip = next(item for item in manifest.components["skills"] if item.id == "knip")
+    assert package["devDependencies"]["knip"] == knip.pin
+    assert package["scripts"]["knip"] == "knip"
 
 
 @pytest.mark.parametrize("skill", ["security-audit"])

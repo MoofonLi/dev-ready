@@ -11,7 +11,9 @@ layer, so a completion claim rests on what actually ran:
 4. alembic_migrations  exactly one Alembic head, and `alembic check` finds no drift
 5. backend_checks      `scripts/lint.sh` and `scripts/tests-start.sh`
 6. frontend_checks     biome + strict TypeScript, or `docker compose build backend`
-7. screenshots         every --screenshot is a real image under .scratch/evidence/
+7. knip                when the project has `frontend/knip.json`: no leftover code
+8. ast_grep            when the project has `sgconfig.yml`: its rules find no error
+9. screenshots         every --screenshot is a real image under .scratch/evidence/
 
 Standard library only. It never installs anything and never starts or stops the
 app's containers (the /start skill starts the app); the Secret Scan runs one
@@ -55,6 +57,9 @@ IMAGE_HEADERS = ((b"\x89PNG\r\n\x1a\n", "PNG"), (b"\xff\xd8\xff", "JPEG"))
 GITLEAKS_IMAGE = "{{gitleaks_image}}"
 SCAN_SKIP_DIRS = frozenset({".git", "node_modules", ".venv", "__pycache__", "dist"})
 SCAN_MAX_BYTES = 5 * 1024 * 1024
+# ast-grep runs through uvx at the version dev-ready pins (ADR-039).
+AST_GREP_REQUIREMENT = "{{ast_grep_requirement}}"
+AST_GREP_RULES = PROJECT_ROOT / ".ast-grep" / "rules"
 # Point the backend at the separate test database, migrate it, then run the tests.
 CONTAINER_TESTS = (
     'export DATABASE_URL="${DATABASE_URL%/*}/' + TEST_DATABASE + '" '
@@ -534,7 +539,59 @@ def frontend_checks(skip_docker_build: bool) -> Layer:
     )
 
 
-# --- Layer 7: screenshot evidence ---------------------------------------------
+# --- Layer 7: leftover code (knip, when selected) -----------------------------
+
+
+def knip_configured() -> bool:
+    return (FRONTEND / "knip.json").is_file()
+
+
+def knip() -> Layer:
+    bun = shutil.which("bun")
+    installed = any(
+        (root / "node_modules" / ".bin" / "knip").exists() for root in (FRONTEND, PROJECT_ROOT)
+    )
+    if bun is None:
+        return Layer("knip", "SKIP", "Bun is not installed: leftover code NOT checked")
+    if not installed:
+        return Layer(
+            "knip", "SKIP", "the pinned knip is not installed (run `bun install`): NOT checked"
+        )
+    result = run([bun, "run", "knip", "--no-progress"], cwd=FRONTEND, timeout=600)
+    if result.returncode == 0:
+        return Layer("knip", "PASS", "no unused files, exports, or dependencies")
+    return Layer(
+        "knip",
+        "FAIL",
+        "leftover code (remove it, or ask the user before ignoring it in knip.json):\n"
+        + tail(result.output),
+    )
+
+
+# --- Layer 8: structural rules (ast-grep, when selected) ----------------------
+
+
+def ast_grep_configured() -> bool:
+    return (PROJECT_ROOT / "sgconfig.yml").is_file()
+
+
+def ast_grep() -> Layer:
+    rules = sorted(AST_GREP_RULES.glob("*.yml")) + sorted(AST_GREP_RULES.glob("*.yaml"))
+    if not rules:
+        return Layer("ast_grep", "SKIP", "no rules in .ast-grep/rules/ yet")
+    uvx = shutil.which("uvx")
+    if uvx is None:
+        return Layer("ast_grep", "SKIP", "uv is not installed: structural rules NOT checked")
+    result = run(
+        [uvx, "--from", AST_GREP_REQUIREMENT, "ast-grep", "scan", "--report-style", "short"],
+        timeout=600,
+    )
+    if result.returncode == 0:
+        return Layer("ast_grep", "PASS", f"{len(rules)} rule(s) found no error")
+    return Layer("ast_grep", "FAIL", "an error-severity rule matched:\n" + tail(result.output))
+
+
+# --- Layer 9: screenshot evidence ---------------------------------------------
 
 
 def ensure_evidence_dir() -> None:
@@ -616,6 +673,8 @@ def main(argv: list[str] | None = None) -> int:
         alembic_migrations(),
         backend_checks(),
         frontend_checks(options.skip_docker_build),
+        *([knip()] if knip_configured() else []),
+        *([ast_grep()] if ast_grep_configured() else []),
         screenshots(options.screenshot),
     ]
     counts = {

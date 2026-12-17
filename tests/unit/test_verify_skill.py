@@ -675,3 +675,95 @@ def test_secret_scan_that_cannot_run_is_a_skip_not_a_pass(
 
     assert layers["secret_scan"]["status"] == "SKIP"
     assert "could not run the pinned gitleaks image" in layers["secret_scan"]["detail"]
+
+
+# --- knip and ast-grep layers (FR-86) ---------------------------------------------------
+
+AST_GREP = next(
+    item for item in CATALOG["skills"] if item.id == "ast-grep"
+).install_requirement
+
+
+def _project_with(tmp_path: Path, *items: str) -> Path:
+    root = tmp_path / "tooled"
+    selection = ProjectSelection.from_items(CATALOG, skills=frozenset({"mattpocock", *items}))
+    for relative, data in build_overlay_content(Answers("tooled", root, selection), CATALOG).items():
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    _commit_all(root)
+    return root
+
+
+def test_optional_tool_layers_appear_only_when_the_tool_was_chosen(
+    project: Path, tmp_path: Path
+) -> None:
+    _, layers = _verify(project, _env(tmp_path))
+
+    assert "knip" not in layers
+    assert "ast_grep" not in layers
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(("code", "status"), [(0, "PASS"), (1, "FAIL")])
+def test_knip_runs_the_pinned_script_with_local_bun(
+    tmp_path: Path, code: int, status: str
+) -> None:
+    root = _project_with(tmp_path, "knip")
+    knip_bin = root / "node_modules" / ".bin" / "knip"
+    knip_bin.parent.mkdir(parents=True)
+    knip_bin.write_text("", encoding="utf-8")
+
+    _, layers = _verify(
+        root, _env(tmp_path, bun=[("run knip", "Unused files (1)\nsrc/leftover.ts", code)])
+    )
+
+    assert layers["knip"]["status"] == status
+    assert "bun run knip --no-progress" in _calls(tmp_path)
+    if status == "FAIL":
+        assert "src/leftover.ts" in layers["knip"]["detail"]
+
+
+@POSIX_ONLY
+def test_knip_skips_with_a_reason_without_bun_or_its_packages(tmp_path: Path) -> None:
+    root = _project_with(tmp_path, "knip")
+
+    _, without_bun = _verify(root, _env(tmp_path))
+    _, without_packages = _verify(root, _env(tmp_path, bun=[("run knip", "", 0)]))
+
+    assert without_bun["knip"]["status"] == "SKIP"
+    assert "Bun is not installed" in without_bun["knip"]["detail"]
+    assert without_packages["knip"]["status"] == "SKIP"
+    assert "bun install" in without_packages["knip"]["detail"]
+    assert "run knip" not in _calls(tmp_path)
+
+
+@POSIX_ONLY
+def test_ast_grep_skips_until_the_project_has_rules(tmp_path: Path) -> None:
+    root = _project_with(tmp_path, "ast-grep")
+
+    _, layers = _verify(root, _env(tmp_path, uvx=[("ast-grep scan", "", 0)]))
+
+    assert layers["ast_grep"]["status"] == "SKIP"
+    assert "no rules" in layers["ast_grep"]["detail"]
+    assert "ast-grep" not in _calls(tmp_path)
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(("code", "status"), [(0, "PASS"), (1, "FAIL")])
+def test_ast_grep_runs_the_pinned_cli_through_uvx(tmp_path: Path, code: int, status: str) -> None:
+    root = _project_with(tmp_path, "ast-grep")
+    (root / ".ast-grep" / "rules" / "no-print.yml").write_text(
+        "id: no-print\nlanguage: python\nseverity: error\nrule:\n  pattern: print($$$A)\n",
+        encoding="utf-8",
+    )
+
+    _, layers = _verify(
+        root,
+        _env(tmp_path, uvx=[("ast-grep scan", "backend/app/x.py:2:5: error[no-print]", code)]),
+    )
+
+    assert layers["ast_grep"]["status"] == status
+    expected = f"uvx --from {AST_GREP.package}=={AST_GREP.version} ast-grep scan"
+    assert expected in _calls(tmp_path)

@@ -997,6 +997,32 @@
           }
         },
         {
+          "id": "knip",
+          "mount": "review",
+          "description": "Wrapper skill teaching the agent to find and remove leftover frontend code (unused files, exports, and dependencies) with knip, plus a knip configuration that ignores generated and starter-library files. Needs Bun on the host.",
+          "mode": "pinned-dependency",
+          "license": "ISC",
+          "pin": "6.56.2",
+          "paths": [
+            {
+              "src": "claude/skills/knip",
+              "dest": ".agents/skills/knip"
+            },
+            {
+              "src": "tools/knip/knip.json",
+              "dest": "frontend/knip.json"
+            }
+          ],
+          "inject": {
+            "kind": "npm-dev-dependency",
+            "target": "frontend/package.json",
+            "package": "knip",
+            "scripts": {
+              "knip": "knip"
+            }
+          }
+        },
+        {
           "id": "security-audit",
           "mount": "review",
           "description": "Multi-phase security auditing skill for vulnerability scanning and risk assessment.",
@@ -1449,6 +1475,51 @@
           "install_requirement": {
             "package": "graphifyy",
             "version": "0.9.124"
+          }
+        },
+        {
+          "id": "ast-grep",
+          "mount": "review",
+          "description": "Wrapper skill teaching the agent to turn recurring code-shape mistakes into structural ast-grep rules, with an sgconfig.yml and a user-owned rule folder. Runs the pinned ast-grep-cli through uvx; nothing is installed.",
+          "mode": "builtin",
+          "license": "MIT",
+          "paths": [
+            {
+              "src": "claude/skills/ast-grep",
+              "dest": ".agents/skills/ast-grep"
+            },
+            {
+              "src": "tools/ast-grep/sgconfig.yml",
+              "dest": "sgconfig.yml"
+            },
+            {
+              "src": "tools/ast-grep/rules",
+              "dest": ".ast-grep/rules"
+            }
+          ],
+          "install_requirement": {
+            "package": "ast-grep-cli",
+            "version": "0.51.4"
+          }
+        },
+        {
+          "id": "prek",
+          "description": "Wrapper skill and prek.toml that run ruff on the backend, Biome on the frontend, and the Secret Scan before every commit. Needs the prek CLI at the pinned version.",
+          "mode": "builtin",
+          "license": "MIT",
+          "paths": [
+            {
+              "src": "claude/skills/prek",
+              "dest": ".agents/skills/prek"
+            },
+            {
+              "src": "tools/prek/prek.toml.tmpl",
+              "dest": "prek.toml"
+            }
+          ],
+          "install_requirement": {
+            "package": "prek",
+            "version": "0.6.1"
           }
         }
       ]
