@@ -163,6 +163,7 @@ def test_overlay_still_rejects_a_genuine_duplicate_destination(tmp_path: Path) -
             "docs": CATALOG["docs"],
         },
         CATALOG.default_set,
+        images=CATALOG.images,
     )
     selection = ProjectSelection.from_items(
         catalog,
@@ -477,6 +478,7 @@ def test_flow_without_extras_renders_chain_sentence_only(
         },
         replace(CATALOG.default_set, development_loop="fixture-flow"),
         CATALOG.announced_loops,
+        images=CATALOG.images,
     )
     selection = ProjectSelection.from_items(
         catalog,
@@ -1074,6 +1076,7 @@ def test_unmounted_enhancements_do_not_change_loop_skills(tmp_path: Path) -> Non
             "docs": CATALOG["docs"],
         },
         CATALOG.default_set,
+        images=CATALOG.images,
     )
     baseline = build_overlay_content(
         Answers(
@@ -1552,6 +1555,30 @@ def test_deploy_skill_ships_in_every_flow_and_disables_model_invocation(
     assert "changelog" in lower
     assert "vercel" in lower
     assert "architecture" in lower
+
+
+def test_secret_scan_runs_the_pinned_gitleaks_image_in_verify_and_before_any_deploy_push(
+    tmp_path: Path,
+) -> None:
+    image = load_default_manifest().images["gitleaks"].reference
+    content = build_overlay_content(_answers(tmp_path), CATALOG)
+    runner = content[".agents/skills/verify/scripts/verify_app.py"].decode("utf-8")
+    deploy = content[".agents/skills/deploy/SKILL.md"].decode("utf-8")
+    verify = content[".agents/skills/verify/SKILL.md"].decode("utf-8")
+    agents = content["AGENTS.md"].decode("utf-8")
+
+    assert f'GITLEAKS_IMAGE = "{image}"' in runner
+    assert "{{" not in runner and "{{" not in deploy
+    assert "| `secret_scan` |" in verify
+    assert ".gitleaksignore" in verify
+    assert "Secret Scan" in agents and "/deploy" in agents
+
+    preflight = deploy.split("## 3. Pre-Flight Checks", 1)[1].split("## 4.", 1)[0]
+    scan = preflight.index(f"{image} git . --redact --no-banner --verbose")
+    assert scan < preflight.index("gh pr create")
+    assert scan < preflight.index("push `HEAD`")
+    for needle in ("rotate", ".gitleaksignore", "Never push unscanned", "Docker is not running"):
+        assert needle in preflight, needle
 
 
 @pytest.mark.parametrize("skill", ["security-audit"])
@@ -2071,6 +2098,7 @@ def test_declared_convention_with_missing_asset_is_overlay_error(
         },
         replace(CATALOG.default_set, development_loop="fixture-flow"),
         CATALOG.announced_loops,
+        images=CATALOG.images,
     )
     selection = ProjectSelection.from_items(
         catalog,

@@ -963,6 +963,18 @@
       ]
     }
   ],
+  "images": {
+    "playwright-mcp": {
+      "repository": "mcr.microsoft.com/playwright/mcp",
+      "tag": "v0.0.87",
+      "digest": "sha256:34a09f5634672531a7955a6a9ae5a4934aa014ec7afc91606c91a8c060d30c14"
+    },
+    "gitleaks": {
+      "repository": "ghcr.io/gitleaks/gitleaks",
+      "tag": "v8.30.1",
+      "digest": "sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
+    }
+  },
   "components": {
     "skills": {
       "items": [

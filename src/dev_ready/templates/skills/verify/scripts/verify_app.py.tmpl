@@ -5,15 +5,19 @@ Checks this project layer by layer and prints one PASS, FAIL, or SKIP line per
 layer, so a completion claim rests on what actually ran:
 
 1. guard_rules         Agent Guard Hooks anti-slop and Project Guard Rules checks
-2. live_health         the running app at --base-url (and Mailpit reachability)
-3. alembic_migrations  exactly one Alembic head, and `alembic check` finds no drift
-4. backend_checks      `scripts/lint.sh` and `scripts/tests-start.sh`
-5. frontend_checks     biome + strict TypeScript, or `docker compose build backend`
-6. screenshots         every --screenshot is a real image under .scratch/evidence/
+2. secret_scan         the Secret Scan: gitleaks over tracked and untracked-but-not-
+                       ignored files, at the pinned image, honouring .gitleaksignore
+3. live_health         the running app at --base-url (and Mailpit reachability)
+4. alembic_migrations  exactly one Alembic head, and `alembic check` finds no drift
+5. backend_checks      `scripts/lint.sh` and `scripts/tests-start.sh`
+6. frontend_checks     biome + strict TypeScript, or `docker compose build backend`
+7. screenshots         every --screenshot is a real image under .scratch/evidence/
 
-Standard library only. It never installs anything and never starts or stops
-containers; the /start skill starts the app. Backend tests run against a separate `app_test` database, because
-the upstream test suite deletes every user and item in the database it uses.
+Standard library only. It never installs anything and never starts or stops the
+app's containers (the /start skill starts the app); the Secret Scan runs one
+throwaway gitleaks container. Backend tests run against a separate `app_test`
+database, because the upstream test suite deletes every user and item in the
+database it uses.
 
 Exit code: 0 when no layer failed, 1 when any layer failed.
 """
@@ -28,6 +32,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
@@ -46,6 +51,10 @@ START_HINT = (
     "then run /verify again"
 )
 IMAGE_HEADERS = ((b"\x89PNG\r\n\x1a\n", "PNG"), (b"\xff\xd8\xff", "JPEG"))
+# The Secret Scan's gitleaks image, pinned by dev-ready's manifest (ADR-039).
+GITLEAKS_IMAGE = "{{gitleaks_image}}"
+SCAN_SKIP_DIRS = frozenset({".git", "node_modules", ".venv", "__pycache__", "dist"})
+SCAN_MAX_BYTES = 5 * 1024 * 1024
 # Point the backend at the separate test database, migrate it, then run the tests.
 CONTAINER_TESTS = (
     'export DATABASE_URL="${DATABASE_URL%/*}/' + TEST_DATABASE + '" '
@@ -158,7 +167,109 @@ def guard_rules() -> Layer:
     return Layer("guard_rules", status, outcome.output)
 
 
-# --- Layer 2: the running app -------------------------------------------------
+# --- Layer 2: Secret Scan ------------------------------------------------------
+
+
+def scan_candidates() -> list[str]:
+    """Tracked and untracked-but-not-ignored files, relative to the project root."""
+    if shutil.which("git") and (PROJECT_ROOT / ".git").exists():
+        listed = run(["git", "ls-files", "-z", "-co", "--exclude-standard"], timeout=60)
+        if listed.returncode == 0:
+            return [name for name in listed.output.split("\0") if name]
+    found: list[str] = []
+    for directory, subdirectories, files in os.walk(PROJECT_ROOT):
+        subdirectories[:] = [name for name in subdirectories if name not in SCAN_SKIP_DIRS]
+        found.extend(os.path.relpath(os.path.join(directory, name), PROJECT_ROOT) for name in files)
+    return found
+
+
+def secret_findings(output: str) -> list[dict] | None:
+    """The JSON report gitleaks prints first; Docker's own messages may follow it."""
+    try:
+        findings, _ = json.JSONDecoder().raw_decode(output.lstrip())
+    except ValueError:
+        return None
+    return findings if isinstance(findings, list) else None
+
+
+def secret_scan() -> Layer:
+    binary = docker()
+    if binary is None:
+        return Layer("secret_scan", "SKIP", "Docker is not installed: secrets were NOT scanned")
+    if not docker_daemon_running():
+        return Layer(
+            "secret_scan", "SKIP", f"Docker is not running: secrets were NOT scanned; {START_HINT}"
+        )
+    evidence_root = EVIDENCE_DIR.resolve()
+    with tempfile.TemporaryDirectory(prefix=".secret-scan-", dir=EVIDENCE_DIR) as staging:
+        copied = 0
+        for relative in scan_candidates():
+            source = PROJECT_ROOT / relative
+            try:
+                resolved = source.resolve()
+                if (
+                    source.is_symlink()
+                    or not source.is_file()
+                    or evidence_root in resolved.parents
+                    or source.stat().st_size > SCAN_MAX_BYTES
+                ):
+                    continue
+                target = Path(staging) / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target)
+            except OSError:
+                continue
+            copied += 1
+        scan = run(
+            [
+                binary,
+                "run",
+                "--rm",
+                "-v",
+                f"{staging}:/scan:ro",
+                "-w",
+                "/scan",
+                GITLEAKS_IMAGE,
+                "dir",
+                ".",
+                "--redact",
+                "--no-banner",
+                "--report-format",
+                "json",
+                "--report-path",
+                "-",
+            ],
+            timeout=600,
+        )
+    findings = secret_findings(scan.output)
+    if scan.returncode == 0 and findings == []:
+        return Layer("secret_scan", "PASS", f"no secrets found in {copied} files")
+    if scan.returncode != 1 or not findings:
+        return Layer(
+            "secret_scan",
+            "SKIP",
+            "could not run the pinned gitleaks image, so secrets were NOT scanned:\n"
+            + tail(scan.output),
+        )
+    lines = [
+        f"    {item.get('File')}:{item.get('StartLine')} {item.get('RuleID')} "
+        f"(fingerprint {item.get('Fingerprint')})"
+        for item in findings[:20]
+    ]
+    if len(findings) > 20:
+        lines.append(f"    ... and {len(findings) - 20} more")
+    return Layer(
+        "secret_scan",
+        "FAIL",
+        f"{len(findings)} possible secret(s) in the working tree (values redacted):\n"
+        + "\n".join(lines)
+        + "\n    Move each value out of tracked files (GitHub Secrets for production, an "
+        "untracked local file for development) and rotate any real key. Only for a false "
+        "alarm the user confirms, add its fingerprint line to .gitleaksignore.",
+    )
+
+
+# --- Layer 3: the running app -------------------------------------------------
 
 
 def fetch(url: str) -> tuple[int | None, bytes, str]:
@@ -198,7 +309,7 @@ def live_health(base_url: str, mailpit_url: str) -> Layer:
     return Layer("live_health", "PASS", f"{health_url} -> 200 true; {base_url}/ -> 200; {mailpit}")
 
 
-# --- Layer 3: Alembic migrations ----------------------------------------------
+# --- Layer 4: Alembic migrations ----------------------------------------------
 
 
 def pending_table_edits() -> bool:
@@ -261,7 +372,7 @@ def alembic_migrations() -> Layer:
     return Layer("alembic_migrations", "PASS", f"1 head; `alembic check` clean ({where})")
 
 
-# --- Layer 4: backend lint and tests ------------------------------------------
+# --- Layer 5: backend lint and tests ------------------------------------------
 
 
 def test_counts(output: str) -> str:
@@ -365,7 +476,7 @@ def backend_checks() -> Layer:
     )
 
 
-# --- Layer 5: frontend lint, types, and build ---------------------------------
+# --- Layer 6: frontend lint, types, and build ---------------------------------
 
 
 def bunx() -> list[str] | None:
@@ -423,7 +534,7 @@ def frontend_checks(skip_docker_build: bool) -> Layer:
     )
 
 
-# --- Layer 6: screenshot evidence ---------------------------------------------
+# --- Layer 7: screenshot evidence ---------------------------------------------
 
 
 def ensure_evidence_dir() -> None:
@@ -500,6 +611,7 @@ def main(argv: list[str] | None = None) -> int:
     ensure_evidence_dir()
     layers = [
         guard_rules(),
+        secret_scan(),
         live_health(options.base_url.rstrip("/"), options.mailpit_url.rstrip("/")),
         alembic_migrations(),
         backend_checks(),

@@ -1724,3 +1724,63 @@ def test_default_manifest_pins_the_graphify_cli() -> None:
 def test_default_manifest_prunes_upstream_pre_commit_config() -> None:
     prune = load_default_manifest().upstream["base_template"].prune
     assert ".pre-commit-config.yaml" in prune
+
+
+# --- Container image pins (ADR-039) -------------------------------------------------
+
+VALID_IMAGE = {
+    "repository": "ghcr.io/gitleaks/gitleaks",
+    "tag": "v8.30.1",
+    "digest": "sha256:" + "c" * 64,
+}
+
+
+def test_bundled_manifest_pins_the_secret_scan_and_browser_tool_images() -> None:
+    images = load_default_manifest().images
+
+    assert set(images) == {"gitleaks", "playwright-mcp"}
+    for image in images.values():
+        assert re.fullmatch(r"v\d+\.\d+\.\d+", image.tag)
+        assert re.fullmatch(r"sha256:[0-9a-f]{64}", image.digest)
+        assert image.reference == f"{image.repository}:{image.tag}@{image.digest}"
+    assert images["gitleaks"].repository == "ghcr.io/gitleaks/gitleaks"
+    assert images["playwright-mcp"].repository == "mcr.microsoft.com/playwright/mcp"
+
+
+def test_parse_manifest_with_absent_images_key() -> None:
+    data = json.loads(json.dumps(VALID))
+    data.pop("images", None)
+    assert dict(parse_manifest(json.dumps(data)).images) == {}
+
+
+def test_parse_manifest_with_a_valid_image() -> None:
+    data = json.loads(json.dumps(VALID))
+    data["images"] = {"gitleaks": VALID_IMAGE}
+    image = parse_manifest(json.dumps(data)).images["gitleaks"]
+    assert image.reference == "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:" + "c" * 64
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        ({"tag": "latest"}, "tag"),
+        ({"tag": "main"}, "tag"),
+        ({"digest": "sha256:" + "c" * 63}, "digest"),
+        ({"digest": "c" * 64}, "digest"),
+        ({"repository": "Not A Repo"}, "repository"),
+        ({"extra": "x"}, "exactly"),
+    ],
+)
+def test_image_pins_reject_floating_or_malformed_values(change: dict, match: str) -> None:
+    data = json.loads(json.dumps(VALID))
+    data["images"] = {"gitleaks": {**VALID_IMAGE, **change}}
+    with pytest.raises(ManifestError, match=match):
+        parse_manifest(json.dumps(data))
+
+
+@pytest.mark.parametrize("images", [[], "gitleaks", {"Bad Id": VALID_IMAGE}])
+def test_images_section_must_be_an_object_of_catalog_ids(images: object) -> None:
+    data = json.loads(json.dumps(VALID))
+    data["images"] = images
+    with pytest.raises(ManifestError, match="image"):
+        parse_manifest(json.dumps(data))

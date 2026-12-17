@@ -17,6 +17,7 @@ from dev_ready.manifest.models import (
     INFRASTRUCTURE_SKILL_NAMES,
     CatalogItem,
     ComponentCatalog,
+    ContainerImage,
     DefaultSet,
     InstallRequirement,
     ItemPath,
@@ -38,6 +39,11 @@ _COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 # allows '.' and '_'. Defense-in-depth for the URL built in fetch, hardening the
 # path before load_manifest() is ever pointed at a non-bundled manifest.
 _REPO_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*$")
+# Container images (ADR-039): a registry host plus lowercase path, an exact
+# version tag (never `latest`), and a sha256 digest Docker pulls by.
+_IMAGE_REPOSITORY_PATTERN = re.compile(r"^[a-z0-9][a-z0-9.-]*(?::[0-9]+)?(?:/[a-z0-9][a-z0-9._-]*)+$")
+_IMAGE_TAG_PATTERN = re.compile(r"^v?[0-9]+\.[0-9]+\.[0-9]+(?:[-.][0-9A-Za-z.-]+)?$")
+_IMAGE_DIGEST_PATTERN = re.compile(r"^sha256:[0-9a-f]{64}$")
 
 
 def load_manifest(path: Path) -> Manifest:
@@ -81,6 +87,7 @@ def parse_manifest(raw: str, source: str = "<string>") -> Manifest:
     upstream = {name: _parse_pin(name, entry, source) for name, entry in upstream_raw.items()}
 
     vendored = _parse_vendored(data, source)
+    images = _parse_images(data, source)
     components, announced_loops = _parse_components(
         data,
         source,
@@ -102,6 +109,7 @@ def parse_manifest(raw: str, source: str = "<string>") -> Manifest:
         components,
         default_set,
         announced_loops,
+        images,
     )
     return Manifest(
         manifest_version=version,
@@ -275,6 +283,33 @@ def _parse_path_list(name: str, entry: dict, source: str, field: str) -> tuple[s
             )
         patterns.append(item)
     return tuple(patterns)
+
+
+def _parse_images(data: dict, source: str) -> dict[str, ContainerImage]:
+    """Validate the optional `images` section: id -> {repository, tag, digest}."""
+    raw = data.get("images", {})
+    if not isinstance(raw, dict):
+        raise ManifestError(f"{source}: 'images' must be an object")
+    images: dict[str, ContainerImage] = {}
+    for image_id, entry in raw.items():
+        location = f"{source}: image {image_id!r}"
+        if not isinstance(image_id, str) or not _ITEM_ID_PATTERN.fullmatch(image_id):
+            raise ManifestError(f"{source}: image id must match the catalog id pattern, got {image_id!r}")
+        if not isinstance(entry, dict) or set(entry) != {"repository", "tag", "digest"}:
+            raise ManifestError(
+                f"{location} must be an object with exactly 'repository', 'tag', and 'digest'"
+            )
+        repository, tag, digest = entry["repository"], entry["tag"], entry["digest"]
+        if not isinstance(repository, str) or not _IMAGE_REPOSITORY_PATTERN.fullmatch(repository):
+            raise ManifestError(
+                f"{location} repository must look like 'registry/path', got {repository!r}"
+            )
+        if not isinstance(tag, str) or not _IMAGE_TAG_PATTERN.fullmatch(tag):
+            raise ManifestError(f"{location} tag must be an exact version, got {tag!r}")
+        if not isinstance(digest, str) or not _IMAGE_DIGEST_PATTERN.fullmatch(digest):
+            raise ManifestError(f"{location} digest must be 'sha256:' and 64 hex digits, got {digest!r}")
+        images[image_id] = ContainerImage(repository=repository, tag=tag, digest=digest)
+    return images
 
 
 def _parse_vendored_pin(index: int, entry: object, source: str) -> VendoredPin:

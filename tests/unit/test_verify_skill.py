@@ -530,3 +530,148 @@ def test_an_existing_evidence_gitignore_gains_the_wildcard(project: Path, tmp_pa
     _verify(project, _env(tmp_path))
 
     assert (evidence / ".gitignore").read_text(encoding="utf-8") == "*.tmp\n*\n"
+
+
+# --- Secret Scan (FR-85) --------------------------------------------------------------
+
+GITLEAKS = load_default_manifest().images["gitleaks"].reference
+FAKE_KEY = "AKIA" + "Z7Q3XK2M9PLV4RWN"
+
+
+def _gitleaks_docker(bin_dir: Path, log: Path, *, scan_exit: int | None = None) -> None:
+    """A `docker` stub whose `run` acts like gitleaks over the read-only mount.
+
+    It records the files it was shown, reports every line holding an AWS-style
+    key as a finding (redacted), and honours fingerprints in `.gitleaksignore`.
+    """
+    script = f"""#!{sys.executable}
+import json, os, sys
+args = sys.argv[1:]
+with open({str(log)!r}, "a") as handle:
+    handle.write("docker " + " ".join(args) + "\\n")
+if args[:1] == ["info"]:
+    sys.exit(0)
+if args[:1] != ["run"]:
+    sys.exit(1)
+if {scan_exit!r} is not None:
+    print("Unable to find image")
+    sys.exit({scan_exit!r})
+mount = args[args.index("-v") + 1]
+assert mount.endswith(":/scan:ro"), mount
+root = mount[: -len(":/scan:ro")]
+seen, findings = [], []
+ignored = set()
+if os.path.exists(os.path.join(root, ".gitleaksignore")):
+    ignored = set(open(os.path.join(root, ".gitleaksignore")).read().split())
+for directory, _, files in os.walk(root):
+    for name in files:
+        path = os.path.join(directory, name)
+        relative = os.path.relpath(path, root)
+        seen.append(relative)
+        for number, line in enumerate(open(path, errors="replace"), start=1):
+            if "AKIA" in line:
+                fingerprint = f"{{relative}}:aws-access-token:{{number}}"
+                if fingerprint not in ignored:
+                    findings.append({{"RuleID": "aws-access-token", "File": relative,
+                                     "StartLine": number, "Secret": "REDACTED",
+                                     "Match": "REDACTED", "Fingerprint": fingerprint}})
+with open({str(log)!r} + ".seen", "w") as handle:
+    handle.write("\\n".join(sorted(seen)))
+print(json.dumps(findings))
+print("WRN leaks found: %d" % len(findings), file=sys.stderr)
+sys.exit(1 if findings else 0)
+"""
+    path = bin_dir / "docker"
+    path.write_text(script, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def _scan_env(tmp_path: Path, *, scan_exit: int | None = None) -> dict[str, str]:
+    env = _env(tmp_path)
+    _gitleaks_docker(tmp_path / "bin", tmp_path / "calls.log", scan_exit=scan_exit)
+    return env
+
+
+def _seen(tmp_path: Path) -> list[str]:
+    return (tmp_path / "calls.log.seen").read_text(encoding="utf-8").splitlines()
+
+
+@POSIX_ONLY
+def test_secret_scan_reads_tracked_and_untracked_files_but_not_ignored_ones(
+    project: Path, tmp_path: Path
+) -> None:
+    (project / ".gitignore").write_text("ignored.txt\n", encoding="utf-8")
+    (project / ".env").write_text("SECRET_KEY=changethis\n", encoding="utf-8")
+    _commit_all(project)
+    (project / "notes.txt").write_text("untracked\n", encoding="utf-8")
+    (project / "ignored.txt").write_text(FAKE_KEY + "\n", encoding="utf-8")
+    (project / "link.txt").symlink_to(project / "ignored.txt")
+
+    result, layers = _verify(project, _scan_env(tmp_path))
+
+    assert layers["secret_scan"]["status"] == "PASS", layers["secret_scan"]
+    seen = _seen(tmp_path)
+    assert {".env", "notes.txt", ".gitignore", "AGENTS.md"} <= set(seen)
+    assert "ignored.txt" not in seen
+    assert "link.txt" not in seen
+    assert not any(name.startswith((".git/", ".scratch/")) for name in seen)
+    run_call = next(line for line in _calls(tmp_path).splitlines() if " run " in line)
+    assert f" {GITLEAKS} dir . --redact" in run_call
+    assert "--rm" in run_call and ":/scan:ro" in run_call
+    assert not [p for p in (project / ".scratch" / "evidence").iterdir() if p.name != ".gitignore"]
+
+
+@POSIX_ONLY
+def test_secret_scan_fails_on_a_leak_and_never_prints_the_value(
+    project: Path, tmp_path: Path
+) -> None:
+    (project / "backend").mkdir(exist_ok=True)
+    (project / "backend" / "settings.py").write_text(
+        f'STRIPE = "x"\nAWS_KEY = "{FAKE_KEY}"\n', encoding="utf-8"
+    )
+
+    result, layers = _verify(project, _scan_env(tmp_path))
+
+    assert result.returncode == 1
+    layer = layers["secret_scan"]
+    assert layer["status"] == "FAIL"
+    assert "backend/settings.py:2 aws-access-token" in layer["detail"]
+    assert "backend/settings.py:aws-access-token:2" in layer["detail"]
+    assert "rotate" in layer["detail"]
+    assert ".gitleaksignore" in layer["detail"]
+    assert FAKE_KEY not in result.stdout
+
+
+@POSIX_ONLY
+def test_secret_scan_honours_the_user_owned_gitleaksignore(
+    project: Path, tmp_path: Path
+) -> None:
+    (project / "fixture.txt").write_text(f"example {FAKE_KEY}\n", encoding="utf-8")
+    (project / ".gitleaksignore").write_text(
+        "fixture.txt:aws-access-token:1\n", encoding="utf-8"
+    )
+
+    _, layers = _verify(project, _scan_env(tmp_path))
+
+    assert layers["secret_scan"]["status"] == "PASS", layers["secret_scan"]
+
+
+@POSIX_ONLY
+def test_secret_scan_skips_and_says_so_without_docker(project: Path, tmp_path: Path) -> None:
+    _, offline = _verify(project, _env(tmp_path))
+    _, stopped = _verify(project, _env(tmp_path, docker=_docker(("info", "", 1))))
+
+    for layers in (offline, stopped):
+        assert layers["secret_scan"]["status"] == "SKIP"
+        assert "NOT scanned" in layers["secret_scan"]["detail"]
+    assert "not running" in stopped["secret_scan"]["detail"]
+
+
+@POSIX_ONLY
+def test_secret_scan_that_cannot_run_is_a_skip_not_a_pass(
+    project: Path, tmp_path: Path
+) -> None:
+    _, layers = _verify(project, _scan_env(tmp_path, scan_exit=125))
+
+    assert layers["secret_scan"]["status"] == "SKIP"
+    assert "could not run the pinned gitleaks image" in layers["secret_scan"]["detail"]

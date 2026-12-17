@@ -120,7 +120,7 @@ def template_values(
     """Return every supported template token for one resolved selection."""
     flow_guidance = _selected_flow_guidance(answers, catalog)
     readme_snippet = f"\n\n{flow_guidance.readme}" if flow_guidance.readme else ""
-    return {
+    values = {
         "project_name": answers.project_name,
         "dev_ready_version": __version__,
         "engineering_flow_guidance": flow_guidance.rules,
@@ -129,6 +129,10 @@ def template_values(
         "architecture_ownership": _ARCHITECTURE_OWNERSHIP,
         "issue_tracker_configuration": _issue_tracker_configuration(),
     }
+    # Pinned container images (ADR-039): `{{gitleaks_image}}`, `{{playwright_mcp_image}}`.
+    for image_id, image in catalog.images.items():
+        values[f"{image_id.replace('-', '_')}_image"] = image.reference
+    return values
 
 
 def render_asset(

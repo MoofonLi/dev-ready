@@ -93,6 +93,24 @@ class InstallRequirement:
 
 
 @dataclass(frozen=True)
+class ContainerImage:
+    """An official container image a generated project runs, pinned by tag and digest.
+
+    The Browser Tool and the Secret Scan run from these (ADR-039). Docker pulls
+    by `digest`; `tag` keeps the pin readable.
+    """
+
+    repository: str
+    tag: str
+    digest: str
+
+    @property
+    def reference(self) -> str:
+        """The exact `docker run` reference: repository, tag, and digest."""
+        return f"{self.repository}:{self.tag}@{self.digest}"
+
+
+@dataclass(frozen=True)
 class DefaultSet:
     """Manifest-declared default selection produced when no selection flags are passed."""
 
@@ -134,7 +152,7 @@ class CatalogItem:
 
 
 class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
-    """The catalog every module queries: items and default set.
+    """The catalog every module queries: items, default set, and container images.
 
     Callers take this type, not the bare mapping it subclasses — the extra axes
     are part of the interface, and every question they get asked is answered
@@ -146,10 +164,12 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
         components: Mapping[str, tuple[CatalogItem, ...]],
         default_set: DefaultSet | None = None,
         announced_loops: Iterable[CatalogItem] = (),
+        images: Mapping[str, ContainerImage] | None = None,
     ) -> None:
         super().__init__(components)
         self.default_set = default_set
         self.announced_loops = tuple(announced_loops)
+        self.images: Mapping[str, ContainerImage] = MappingProxyType(dict(images or {}))
         loops = tuple(
             item for item in self.all_items() if item.kind == "development-loop"
         )
@@ -164,6 +184,7 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
         components: Mapping[str, tuple[CatalogItem, ...]] | None = None,
         default_set: DefaultSet | None | object = _UNSET,
         announced_loops: Iterable[CatalogItem] | None = None,
+        images: Mapping[str, ContainerImage] | None = None,
     ) -> ComponentCatalog:
         """Copy a catalog, replacing only explicitly supplied axes."""
         resolved_default_set = (
@@ -175,6 +196,7 @@ class ComponentCatalog(dict[str, tuple[CatalogItem, ...]]):
             components if components is not None else catalog,
             resolved_default_set,
             announced_loops if announced_loops is not None else catalog.announced_loops,
+            images if images is not None else catalog.images,
         )
 
     def all_items(self) -> tuple[CatalogItem, ...]:
@@ -221,3 +243,8 @@ class Manifest:
     components: ComponentCatalog
     default_set: DefaultSet
     vendored: tuple[VendoredPin, ...] = ()
+
+    @property
+    def images(self) -> Mapping[str, ContainerImage]:
+        """Pinned container images, by id (also on `components`)."""
+        return self.components.images

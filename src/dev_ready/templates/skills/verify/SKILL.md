@@ -46,6 +46,7 @@ Repeat `--screenshot` for each capture. Add `--skip-docker-build` only when the 
 | Layer | What it proves |
 |---|---|
 | `guard_rules` | No new `useEffect` in routes or components, no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in changed files |
+| `secret_scan` | The Secret Scan: the pinned gitleaks image finds no credential in tracked or untracked-but-not-ignored files, the tracked `.env` included. Values are redacted. `SKIP` when Docker is not running |
 | `live_health` | `http://localhost:8000/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit is reachable |
 | `alembic_migrations` | Exactly one Alembic head and `alembic check` finds no model change without a migration |
 | `backend_checks` | `scripts/lint.sh` (mypy, ty, ruff) and `scripts/tests-start.sh` (pytest with coverage) |
@@ -54,6 +55,7 @@ Repeat `--screenshot` for each capture. Add `--skip-docker-build` only when the 
 
 - Backend tests run in a separate `app_test` database. Upstream's test suite deletes every user and item in the database it uses, so the runner never points it at the development database.
 - `.scratch/evidence/` holds its own `.gitignore`, so screenshots never show up in `git status` or block `/deploy`.
+- For a `secret_scan` `FAIL`, move each value out of tracked files (production values go in GitHub Secrets through `/deploy`) and tell the user to rotate any real key. Add a finding's fingerprint to `.gitleaksignore` only for a false alarm the user confirms. The first run downloads the small gitleaks image.
 - Fix every `FAIL` and run again. For an Alembic `FAIL`, create the migration from `backend/` with `uv run alembic revision --autogenerate -m "<change>"`, review it, and run `uv run alembic upgrade head`.
 
 ## 4. Hand over Verification Evidence

@@ -46,7 +46,7 @@ This `AGENTS.md` is the project's Standards Source; keep it short. Follow the **
 - A model change requires an Alembic migration.
 - The backend tests mirror the application package's layout.
 
-**Verification Evidence.** Before claiming user-visible, API, schema, or bug-fix work complete, run `/verify` and hand over what it found: screenshots in `.scratch/evidence/`, real test counts, a clean `alembic check` after model changes, and every skipped check with its reason. Mid-task questions need none of this.
+**Verification Evidence.** Before claiming user-visible, API, schema, or bug-fix work complete, run `/verify` and hand over what it found: screenshots in `.scratch/evidence/`, real test counts, a clean `alembic check` after model changes, and every skipped check with its reason. Its Secret Scan (gitleaks, also run by `/deploy` before any push) fails on any credential in project files: move it out and rotate it, never silence it. Mid-task questions need none of this.
 
 ## Development guardrails
 

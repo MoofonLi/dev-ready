@@ -18,7 +18,8 @@ from dev_ready.overlay import build_overlay_content
 
 
 _ID = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
-_FENCED_BLOCK_RE = re.compile(r"^```.*?^```$", flags=re.MULTILINE | re.DOTALL)
+# Fenced code, including fences indented under a list item.
+_FENCED_BLOCK_RE = re.compile(r"^[ \t]*```.*?^[ \t]*```$", flags=re.MULTILINE | re.DOTALL)
 # `/skill-id` written as a command in prose (not a path segment, URL, or closing tag).
 _SLASH_RE = re.compile(rf"(?<![A-Za-z0-9_./:~<}}-])/({_ID})(?![A-Za-z0-9_./-])")
 # `superpowers:skill-id` style namespaced references.
@@ -151,3 +152,4 @@ def test_detector_finds_the_v1_1_gaps() -> None:
     assert "prototype" in _mentions(wayfinder)
     assert "idea-refine" in _mentions(interview)
     assert _mentions("```bash\n/static/path\n```\n") == set()
+    assert _mentions("1. Run:\n   ```bash\n   docker run -w /repo image\n   ```\n") == set()
