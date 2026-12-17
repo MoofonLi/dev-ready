@@ -38,7 +38,7 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 
 - **Start Script and Guide Skill (ADR-039 / FR-81, FR-83)**: every project ships `.agents/start/start_app.py`, which the agent runs when asked to start the app; it brings the stack up from the resolved Compose ports, names whatever holds a port, stops another Compose project only with consent (never `down -v`), and proves health, and `/guide`, which maps the flow, every installed skill, and where the work stands; CI starts generated projects through it.
 - **Deterministic onboarding (FR-82)**: an Environment Check with consented installs, fixed flow-recommendation rules, a start offer that names the starting template, the Guide map at hand-off, and, on macOS in Claude Desktop, a Session Launch into the Project Folder.
-- **Browser Tool, Secret Scan, and tool-backed Enhancements (FR-84–FR-87)**: pinned Playwright MCP and gitleaks images (the Secret Scan runs in `/verify` and `/deploy`), `knip`, `ast-grep`, and `prek`, and `mattpocock` `wait-what`; `webapp-testing` is removed.
+- **Browser Tool, Secret Scan, and tool-backed Enhancements (FR-84–FR-87)**: pinned Playwright MCP and gitleaks images (the Secret Scan runs in `/verify` and `/deploy`), `knip`, `ast-grep`, and `prek`, and `mattpocock` `wait-what`.
 
 ## Known candidates (unscheduled)
 

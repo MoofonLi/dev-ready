@@ -58,7 +58,7 @@ jobs:
   # FR-5 lives here, not on the user's machine (docs/architecture.md,
   # Deployment Architecture): generate a real project against the
   # manifest-pinned commit, then build and boot it with the generated Start
-  # Skill and prove the backend health endpoint answers. This is the
+  # Script and prove the backend health endpoint answers. This is the
   # verification gate every PR — including upstream-bump PRs (ADR-002) — must
   # pass.
   generate-and-verify:

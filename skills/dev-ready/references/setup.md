@@ -36,7 +36,7 @@ The `graphify` skill drives a separate program, `graphifyy`, pinned in dev-ready
 
 ### Leftover-code finder (`knip`): Bun
 
-`knip` runs with Bun on this computer. Check `bun --version`. If Bun is missing, explain that finding leftover code needs Bun and ask for consent; only then install it from `https://bun.sh` (`curl -fsSL https://bun.sh/install | bash` on macOS and Linux). Then run `bun install` once in the project root so the pinned `knip` is installed. If the user declines, say that `/verify` will skip the leftover-code check.
+`knip` runs with Bun on this computer. Check `bun --version`. If Bun is missing, explain that finding leftover code needs Bun and ask for consent; only then install it from `https://bun.sh` (`curl -fsSL https://bun.sh/install | bash` on macOS and Linux). Then run `bun install` once inside `frontend/` so the pinned `knip` is installed. If the user declines, say that `/verify` will skip the leftover-code check.
 
 ### Checks on every commit (`prek`)
 
