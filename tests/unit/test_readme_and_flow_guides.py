@@ -360,6 +360,6 @@ def test_mattpocock_flow_guides_teach_every_v1_5_flow_skill(suffix: str) -> None
     guide = (REPO_ROOT / "docs" / "flows" / "mattpocock" / f"README{suffix}.md").read_text(
         encoding="utf-8"
     )
-    for command in ("/implement", "/implement-spec", "/handoff", "/wizard", "/verify"):
+    for command in ("/implement", "/implement-spec", "/handoff", "/wizard", "/wait-what", "/verify"):
         assert command in guide, (suffix, command)
     assert "/implement-spec`" in guide.split("/verify`", 1)[0], suffix

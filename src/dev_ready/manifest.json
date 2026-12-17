@@ -122,6 +122,10 @@
           "dest": "src/dev_ready/templates/claude/skills/handoff"
         },
         {
+          "src": "skills/productivity/wait-what",
+          "dest": "src/dev_ready/templates/claude/skills/wait-what"
+        },
+        {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/tdd/LICENSE"
         },
@@ -192,6 +196,10 @@
         {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/handoff/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/wait-what/LICENSE"
         }
       ]
     },
@@ -1070,7 +1078,8 @@
             "prototype",
             "wizard",
             "implement-spec",
-            "handoff"
+            "handoff",
+            "wait-what"
           ],
           "paths": [
             {
@@ -1144,6 +1153,10 @@
             {
               "src": "claude/skills/handoff",
               "dest": ".agents/skills/handoff"
+            },
+            {
+              "src": "claude/skills/wait-what",
+              "dest": ".agents/skills/wait-what"
             },
             {
               "src": "claude/mattpocock",

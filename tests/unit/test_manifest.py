@@ -645,9 +645,13 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
         ".agents/skills/wizard",
         ".agents/skills/implement-spec",
         ".agents/skills/handoff",
+        ".agents/skills/wait-what",
         "docs/agents",
     }
-    assert len(skills["mattpocock"].steps) == 18
+    assert len(skills["mattpocock"].steps) == 19
+    assert "wait-what" not in {
+        step for entry in skills["mattpocock"].chain for step in ([entry] if isinstance(entry, str) else entry)
+    }
 
     mattpocock = next(pin for pin in manifest.vendored if pin.repo == "mattpocock/skills")
     assert re.fullmatch(r"[0-9a-f]{40}", mattpocock.commit)

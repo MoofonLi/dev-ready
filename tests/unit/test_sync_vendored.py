@@ -265,6 +265,7 @@ def test_spec_loop_snapshot_declares_every_support_path() -> None:
         "src/dev_ready/templates/claude/skills/wizard",
         "src/dev_ready/templates/claude/skills/implement-spec",
         "src/dev_ready/templates/claude/skills/handoff",
+        "src/dev_ready/templates/claude/skills/wait-what",
     }
     assert notice_paths == {f"{directory}/LICENSE" for directory in skill_directories}
     assert re.fullmatch(r"[0-9a-f]{40}", pin.commit)
