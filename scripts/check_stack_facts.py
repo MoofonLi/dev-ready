@@ -62,9 +62,11 @@ STACK_FACTS: dict[str, SourceFact] = {
     "Traefik": _file("compose.yml", "traefik"),
     "live services": _file("compose.yml", "services:"),
     "docker compose watch": _file("compose.override.yml", "watch:"),
-    "docker compose run --rm backend bash scripts/prestart.sh": _file(
-        "development.md",
-        "docker compose run --rm backend bash scripts/prestart.sh",
+    # The Start Skill runner (ADR-039); its upstream claims are GENERATED_CONFIG_FACTS.
+    "python3 .agents/skills/start/scripts/start_app.py": _file(
+        ".agents/skills/start/scripts/start_app.py",
+        "scripts/prestart.sh",
+        "/api/v1/utils/health-check/",
     ),
     "db mailpit": _file("compose.override.yml", "db:", "mailpit:"),
     "Mailpit": _file("compose.override.yml", "mailpit:"),
@@ -139,6 +141,8 @@ _HEALTH_CHECK_SOURCES = (
 )
 _VERIFY_SKILL = ".agents/skills/verify/SKILL.md"
 _VERIFY_RUNNER = ".agents/skills/verify/scripts/verify_app.py"
+_START_SKILL = ".agents/skills/start/SKILL.md"
+_START_RUNNER = ".agents/skills/start/scripts/start_app.py"
 
 GENERATED_CONFIG_FACTS = (
     ClaimFact(
@@ -368,6 +372,41 @@ GENERATED_CONFIG_FACTS = (
         ".agents/skills/deploy/SKILL.md",
         ("/api/v1/utils/health-check/",),
         _HEALTH_CHECK_SOURCES,
+    ),
+    ClaimFact(
+        "start runner prestart, health check, and test runner",
+        _START_RUNNER,
+        (
+            '"bash", "scripts/prestart.sh"',
+            "/api/v1/utils/health-check/",
+            '"playwright"',
+            "Dockerfile.playwright",
+            "http://localhost:8000",
+            "http://localhost:8025",
+            "FIRST_SUPERUSER",
+        ),
+        (
+            _file(
+                "development.md",
+                "docker compose run --rm backend bash scripts/prestart.sh",
+            ),
+            _file("backend/scripts/prestart.sh", "alembic upgrade head"),
+            *_HEALTH_CHECK_SOURCES,
+            _file(
+                "compose.override.yml",
+                "playwright:",
+                "dockerfile: frontend/Dockerfile.playwright",
+                '"8000:8000"',
+                '"8025:8025"',
+            ),
+            _file("compose.yml", "FIRST_SUPERUSER: ${FIRST_SUPERUSER:?Variable not set}"),
+        ),
+    ),
+    ClaimFact(
+        "start skill local URLs and live reload",
+        _START_SKILL,
+        ("http://localhost:8000", "http://localhost:8025", "docker compose watch"),
+        (_file("compose.override.yml", '"8000:8000"', '"8025:8025"', "watch:"),),
     ),
     *(
         ClaimFact(

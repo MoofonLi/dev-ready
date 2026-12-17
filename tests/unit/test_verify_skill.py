@@ -176,6 +176,8 @@ def test_verify_skill_ships_model_and_user_invocable(project: Path) -> None:
         "http://localhost:8025",
         "5173",
         "docker compose watch",
+        "/start",
+        "start_app.py",
         "PLAYWRIGHT_BASE_URL=http://localhost:8000 bunx playwright test",
         ".scratch/evidence/",
         "Verification Evidence",
@@ -200,7 +202,8 @@ def test_offline_run_skips_honestly_and_ignores_evidence(project: Path, tmp_path
     assert layers["guard_rules"]["status"] == "PASS"
     for name in ("live_health", "alembic_migrations", "backend_checks", "frontend_checks"):
         assert layers[name]["status"] == "SKIP", layers[name]
-    assert "docker compose watch" in layers["live_health"]["detail"]
+    assert "/start" in layers["live_health"]["detail"]
+    assert "start_app.py" in layers["live_health"]["detail"]
     assert "no --screenshot" in layers["screenshots"]["detail"]
     status = subprocess.run(
         ["git", "status", "--porcelain", "--untracked-files=all", ".scratch"],

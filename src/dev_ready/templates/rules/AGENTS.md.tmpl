@@ -10,7 +10,7 @@
 
 ## Commands
 
-- First start: `docker compose run --rm backend bash scripts/prestart.sh`, then `docker compose watch` (or `docker compose up -d`)
+- Start the app: `/start` (or `python3 .agents/skills/start/scripts/start_app.py`); live reload: `docker compose watch`
 - `docker compose down` - stop the stack (backend, database, proxy)
 - Backend serve: `cd backend && uv run fastapi dev app/main.py`
 - Backend tests: run `docker compose up -d db mailpit`, then run `bash scripts/prestart.sh` and `bash scripts/tests-start.sh` from `backend/` (pytest with coverage; live services required)

@@ -12,7 +12,7 @@ layer, so a completion claim rests on what actually ran:
 6. screenshots         every --screenshot is a real image under .scratch/evidence/
 
 Standard library only. It never installs anything and never starts or stops
-containers. Backend tests run against a separate `app_test` database, because
+containers; the /start skill starts the app. Backend tests run against a separate `app_test` database, because
 the upstream test suite deletes every user and item in the database it uses.
 
 Exit code: 0 when no layer failed, 1 when any layer failed.
@@ -41,7 +41,10 @@ EVIDENCE_DIR = PROJECT_ROOT / ".scratch" / "evidence"
 GUARD = PROJECT_ROOT / ".agents" / "hooks" / "guard.py"
 HEALTH_PATH = "/api/v1/utils/health-check/"
 TEST_DATABASE = "app_test"
-START_HINT = "start the stack with `docker compose watch`, then run /verify again"
+START_HINT = (
+    "start the app with /start (`python3 .agents/skills/start/scripts/start_app.py`), "
+    "then run /verify again"
+)
 IMAGE_HEADERS = ((b"\x89PNG\r\n\x1a\n", "PNG"), (b"\xff\xd8\xff", "JPEG"))
 # Point the backend at the separate test database, migrate it, then run the tests.
 CONTAINER_TESTS = (

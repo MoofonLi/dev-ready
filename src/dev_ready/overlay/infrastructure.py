@@ -7,7 +7,8 @@ from dev_ready.manifest.models import BUILTIN_SKILL_NAMES, STACK_SKILL_NAMES
 CANONICAL_SKILLS_ROOT: tuple[str, ...] = (".agents", "skills")
 
 _INFRASTRUCTURE_SKILL_PATHS = (
-    # Authored skills: `deploy` (ADR-034) and the Verify Skill (ADR-037).
+    # Authored skills: `deploy` (ADR-034), the Verify Skill (ADR-037), and the
+    # Start Skill (ADR-039).
     *(
         (Path("skills", name), Path(*CANONICAL_SKILLS_ROOT, name))
         for name in BUILTIN_SKILL_NAMES

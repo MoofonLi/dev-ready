@@ -26,5 +26,5 @@ def skill_owners(catalog: ComponentCatalog | None = None) -> dict[str, str]:
 
 def shipped_skill_ids(catalog: ComponentCatalog | None = None) -> frozenset[str]:
     """Every skill name any selection can ship, including the unconditional
-    infrastructure skills (`deploy`, `verify`, and the Stack Skills)."""
+    infrastructure skills (`deploy`, `verify`, `start`, and the Stack Skills)."""
     return frozenset(skill_owners(catalog)) | frozenset(INFRASTRUCTURE_SKILL_NAMES)

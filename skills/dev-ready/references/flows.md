@@ -14,7 +14,7 @@ For each flow: who decides the next step, what it suits best, and where its work
 
 ### Matt Pocock's skills (`mattpocock`, default)
 
-- You start every step yourself, and nothing moves on until you say so.
+- You begin every step yourself, and nothing moves on until you say so.
 - Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build in one session or across parallel tasks.
 - Ends when the code is built, tested, and reviewed.
 

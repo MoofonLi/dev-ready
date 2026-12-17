@@ -88,8 +88,8 @@ def test_report_omits_redundant_cd_and_renumbers_steps_in_current_directory(
 
     assert f"cd {tmp_path}" not in report
     assert "setup-project" not in report
-    assert "  1. docker compose run --rm backend bash scripts/prestart.sh" in report
-    assert "     docker compose watch" in report
+    assert "  1. python3 .agents/skills/start/scripts/start_app.py" in report
+    assert "     (or type /start in your agent" in report
     assert "  2. read AGENTS.md" in report
     assert "  3." not in report
     assert "uvx dev-ready upgrade" not in report
@@ -121,7 +121,7 @@ def test_report_colour_is_decoration_and_preserves_a_bracketed_destination() -> 
     "selection",
     [ProjectSelection.default_set(CATALOG), ProjectSelection.all(CATALOG)],
 )
-def test_report_omits_removed_setup_project_and_names_prestart_before_watch(
+def test_report_omits_removed_setup_project_and_starts_with_the_start_skill(
     selection: ProjectSelection,
 ) -> None:
     answers = Answers(
@@ -133,7 +133,8 @@ def test_report_omits_removed_setup_project_and_names_prestart_before_watch(
     report = render_report(answers, PIN, [], CATALOG)
 
     assert "setup-project" not in report
-    assert report.index("prestart.sh") < report.index("docker compose watch")
+    assert "prestart.sh" not in report
+    assert report.index("start_app.py") < report.index("type /start")
 
 
 def test_actionable_steps_precede_selection_login_and_overlay_summary() -> None:
@@ -170,6 +171,8 @@ def test_report_omits_flag_names_when_component_disabled() -> None:
     )
 
     report = render_report(answers, PIN, [Path("CLAUDE.md")])
+    # The Start Skill ships in every project, so its path is a real written path.
+    report = report.replace(".agents/skills/start/scripts/start_app.py", "")
 
     assert "skills" not in report
     assert "docs" not in report

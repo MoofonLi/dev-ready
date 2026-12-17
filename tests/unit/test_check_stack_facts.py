@@ -20,7 +20,7 @@ React TypeScript Vite Tailwind CSS shadcn/ui
 TanStack Query TanStack Router TanStack Table react-hook-form zod
 Docker Compose Traefik
 database
-docker compose run --rm backend bash scripts/prestart.sh docker compose watch db mailpit
+python3 .agents/skills/start/scripts/start_app.py docker compose watch db mailpit
 scripts/prestart.sh scripts/tests-start.sh scripts/lint.sh scripts/format.sh scripts/generate-client.sh
 fastapi dev app/main.py bun install bun run dev pytest with coverage
 biome check ./ biome format --write ./
@@ -259,7 +259,8 @@ strict = true
         '  mailpit:\n    ports:\n      - "8025:8025"\n'
         '  backend:\n    ports:\n      - "8000:8000"\n'
         '    environment:\n      SMTP_HOST: "mailpit"\n'
-        '      SMTP_PORT: "1025"\n      SMTP_TLS: "false"\n',
+        '      SMTP_PORT: "1025"\n      SMTP_TLS: "false"\n'
+        "  playwright:\n    build:\n      dockerfile: frontend/Dockerfile.playwright\n",
         encoding="utf-8",
     )
     (project / "scripts").mkdir(exist_ok=True)
@@ -345,6 +346,7 @@ strict = true
         encoding="utf-8",
     )
     _write_verify_sources(project)
+    _write_start_sources(project)
     return project
 
 
@@ -365,6 +367,27 @@ _VERIFY_RUNNER_TEXT = (
     'HEALTH = "/api/v1/utils/health-check/"\n'
     'URL = "${DATABASE_URL%/*}/app_test"  # createdb, backend:/app/backend/tests\n'
 )
+
+
+_START_SKILL_TEXT = (
+    "---\nname: start\n---\n"
+    "Opens `http://localhost:8000` and Mailpit at `http://localhost:8025`; "
+    "live reload: `docker compose watch`.\n"
+)
+_START_RUNNER_TEXT = (
+    'PRESTART = ("bash", "scripts/prestart.sh")\n'
+    'HEALTH_PATH = "/api/v1/utils/health-check/"\n'
+    'TEST_RUNNER_SERVICES = ("playwright",)  # Dockerfile.playwright\n'
+    'BASE = "http://localhost:8000"; MAILPIT = "http://localhost:8025"\n'
+    'EMAIL = dotenv("FIRST_SUPERUSER")\n'
+)
+
+
+def _write_start_sources(project: Path) -> None:
+    skill = project / ".agents" / "skills" / "start" / "SKILL.md"
+    (skill.parent / "scripts").mkdir(parents=True)
+    skill.write_text(_START_SKILL_TEXT, encoding="utf-8")
+    (skill.parent / "scripts" / "start_app.py").write_text(_START_RUNNER_TEXT, encoding="utf-8")
 
 
 def _write_verify_sources(project: Path) -> None:

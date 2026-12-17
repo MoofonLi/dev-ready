@@ -1546,7 +1546,7 @@ def test_default_manifest_loads_mattpocock_declarations() -> None:
     mattpocock = next(item for item in manifest.components.loops() if item.id == "mattpocock")
     assert mattpocock.invocation == "user"
     assert mattpocock.choose_when == (
-        "You start every step yourself, and nothing moves on until you say so.",
+        "You begin every step yourself, and nothing moves on until you say so.",
         "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build in one session or across parallel tasks.",
         "Ends when the code is built, tested, and reviewed.",
     )

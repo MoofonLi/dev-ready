@@ -222,6 +222,8 @@ def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
         ".agents/hooks/project-rules.json",
         ".agents/skills/verify/SKILL.md",
         ".agents/skills/verify/scripts/verify_app.py",
+        ".agents/skills/start/SKILL.md",
+        ".agents/skills/start/scripts/start_app.py",
     ],
 )
 def test_verify_requires_v1_4_overlay_files(tmp_path: Path, overlay_file: str) -> None:

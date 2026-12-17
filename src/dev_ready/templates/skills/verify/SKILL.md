@@ -15,11 +15,11 @@ Prove the change works in the real, running app and hand the user **Verification
 
 ## 1. Use the real stack
 
-- The app runs with Docker Compose. Start it with `docker compose watch` if it is not running; it rebuilds on frontend changes and syncs backend code.
+- The app runs with Docker Compose. If it is not running, run `/start` first (`python3 .agents/skills/start/scripts/start_app.py`): it starts the stack and proves it answers. For live reload while you work, keep `docker compose watch` running; it rebuilds on frontend changes and syncs backend code.
 - FastAPI serves the built frontend and the API together at `http://localhost:8000`. Mailpit shows every email the app sends at `http://localhost:8025`.
 - **Never** start a separate Vite dev server on port `5173` to verify integrated work; it is not what the user runs.
 - Log in with `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` from `.env` (local defaults only).
-- If Docker is not running and you cannot start it, say so plainly. Do not pretend the live checks passed.
+- If `/start` cannot start the app, relay what it reported in plain words. Do not pretend the live checks passed.
 
 ## 2. Look at it in a browser
 
