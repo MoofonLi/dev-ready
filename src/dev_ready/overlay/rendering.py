@@ -9,6 +9,7 @@ from dev_ready import __version__
 from dev_ready.errors import OverlayError
 from dev_ready.intent import Answers
 from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog
+from dev_ready.overlay.guide_map import render_guide_map
 from dev_ready.overlay.infrastructure import CANONICAL_SKILLS_ROOT
 
 TEMPLATE_SUFFIX = ".tmpl"
@@ -128,6 +129,7 @@ def template_values(
         "documentation_guidance": _DOCUMENTATION_GUIDANCE,
         "architecture_ownership": _ARCHITECTURE_OWNERSHIP,
         "issue_tracker_configuration": _issue_tracker_configuration(),
+        "guide_project_map": render_guide_map(answers, catalog),
     }
     # Pinned container images (ADR-039): `{{gitleaks_image}}`, `{{playwright_mcp_image}}`.
     for image_id, image in catalog.images.items():

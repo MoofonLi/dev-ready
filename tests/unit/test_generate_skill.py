@@ -815,8 +815,24 @@ def test_webapp_testing_is_removed_and_browsing_is_the_built_in_browser_tool() -
 def test_update_mode_delivers_verify_and_never_overwrites_project_rules() -> None:
     text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
     assert ".agents/skills/verify/" in text
-    assert "never overwrite `.agents/hooks/project-rules.json`" in text
+    assert "`.agents/hooks/project-rules.json`, `.gitleaksignore`, and `.ast-grep/rules/`" in text
+    assert "never overwrite them" in text
     assert "Never add `.agents/hooks/` to a project that lacks it" in text
+
+
+def test_update_mode_delivers_start_guide_and_the_browser_tool() -> None:
+    text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
+    assert "`start` and `guide`" in text
+    assert "project-map.json" in text
+    for path in (
+        ".agents/browser/playwright_mcp.py",
+        ".mcp.json",
+        ".codex/config.toml",
+        ".agents/mcp_config.json",
+        ".bob/mcp.json",
+    ):
+        assert f"`{path}`" in text, path
+    assert "webapp-testing" in text and "no longer offers" in text
 
 
 def test_generation_skill_states_the_unconditional_stack_skills() -> None:

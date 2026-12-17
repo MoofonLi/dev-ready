@@ -976,6 +976,7 @@
       "items": [
         {
           "id": "react-doctor",
+          "title": "Automatic screen health check",
           "mount": "review",
           "description": "Wrapper skill teaching the agent when to run react-doctor on the frontend and how to act on its findings.",
           "mode": "pinned-dependency",
@@ -998,6 +999,7 @@
         },
         {
           "id": "knip",
+          "title": "Find leftover code",
           "mount": "review",
           "description": "Wrapper skill teaching the agent to find and remove leftover frontend code (unused files, exports, and dependencies) with knip, plus a knip configuration that ignores generated and starter-library files. Needs Bun on the host.",
           "mode": "pinned-dependency",
@@ -1024,6 +1026,7 @@
         },
         {
           "id": "security-audit",
+          "title": "Security check on every code review",
           "mount": "review",
           "description": "Multi-phase security auditing skill for vulnerability scanning and risk assessment.",
           "mode": "vendor",
@@ -1422,6 +1425,7 @@
         },
         {
           "id": "frontend-design",
+          "title": "Distinctive, polished look",
           "mount": "build",
           "description": "Methodology skill for how to build high-quality frontend UI \u2014 layout, spacing, visual hierarchy, and interaction polish. Distinct from the awesome-design-md DESIGN.md reference templates in the docs component (which show what good design systems like Stripe and Linear look like): this is the how-to process, those are the what-good-looks-like references. Vendored from anthropics/skills (Apache-2.0).",
           "mode": "vendor",
@@ -1436,6 +1440,7 @@
         },
         {
           "id": "caveman",
+          "title": "Brief answers on demand",
           "description": "Reply skill that makes the agent answer briefly, keeping every technical fact; switched on with /caveman and off with \"normal mode\".",
           "mode": "vendor",
           "license": "Apache-2.0",
@@ -1449,6 +1454,7 @@
         },
         {
           "id": "i-have-adhd",
+          "title": "Structured, skimmable answers on demand",
           "description": "Reply skill that makes answers structured and easy to skim, leading with the next action; switched on with /i-have-adhd and off with \"normal mode\".",
           "mode": "vendor",
           "license": "MIT",
@@ -1462,6 +1468,7 @@
         },
         {
           "id": "graphify",
+          "title": "Code map for large projects",
           "description": "Local code-map skill: builds a knowledge graph of the project the agent can query to find things faster. Needs the graphifyy CLI at the pinned version.",
           "mode": "vendor",
           "license": "Apache-2.0",
@@ -1479,6 +1486,7 @@
         },
         {
           "id": "ast-grep",
+          "title": "Structural code rules",
           "mount": "review",
           "description": "Wrapper skill teaching the agent to turn recurring code-shape mistakes into structural ast-grep rules, with an sgconfig.yml and a user-owned rule folder. Runs the pinned ast-grep-cli through uvx; nothing is installed.",
           "mode": "builtin",
@@ -1504,6 +1512,7 @@
         },
         {
           "id": "prek",
+          "title": "Checks on every commit",
           "description": "Wrapper skill and prek.toml that run ruff on the backend, Biome on the frontend, and the Secret Scan before every commit. Needs the prek CLI at the pinned version.",
           "mode": "builtin",
           "license": "MIT",

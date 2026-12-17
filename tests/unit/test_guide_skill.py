@@ -1,0 +1,214 @@
+"""Black-box seam for the generated Guide Skill (FR-83, ADR-039).
+
+Renders the overlay into ``tmp_path`` and runs
+``.agents/skills/guide/scripts/guide.py`` as a subprocess against the project.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import pytest
+
+from dev_ready.intent import Answers, ProjectSelection
+from dev_ready.manifest import load_default_manifest
+from dev_ready.overlay import build_overlay_content
+
+CATALOG = load_default_manifest().components
+SCRIPT = Path(".agents", "skills", "guide", "scripts", "guide.py")
+MAP = Path(".agents", "skills", "guide", "project-map.json")
+SKILL = Path(".agents", "skills", "guide", "SKILL.md")
+CLOSED_URL = "http://127.0.0.1:9"
+
+
+def _project(tmp_path: Path, flow: str = "mattpocock", *items: str, docs: tuple = ()) -> Path:
+    root = tmp_path / f"app-{flow}"
+    selection = ProjectSelection.from_items(
+        CATALOG, skills=frozenset({flow, *items}), docs_items=frozenset(docs)
+    )
+    for relative, data in build_overlay_content(Answers("app", root, selection), CATALOG).items():
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    return root
+
+
+def _guide(root: Path, base_url: str = CLOSED_URL) -> str:
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    result = subprocess.run(
+        [sys.executable, str(root / SCRIPT), "--base-url", base_url],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    return result.stdout
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=root,
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture
+def healthy_app() -> Iterator[str]:
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802 - http.server naming
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"true")
+
+        def log_message(self, *args: object) -> None:
+            return
+
+    httpd = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}"
+    httpd.shutdown()
+
+
+# --- Skill and map ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("flow", ["mattpocock", "superpowers", "addyosmani"])
+def test_every_project_ships_the_guide_with_a_map_of_its_own_selection(
+    tmp_path: Path, flow: str
+) -> None:
+    root = _project(tmp_path, flow, "knip", docs=("design-stripe",))
+    loop = next(item for item in CATALOG.loops() if item.id == flow)
+    project_map = json.loads((root / MAP).read_text(encoding="utf-8"))
+
+    assert project_map["flow"]["id"] == flow
+    assert project_map["flow"]["title"] == loop.display_name
+    assert project_map["flow"]["user_types_steps"] is (loop.invocation == "user")
+    assert len(project_map["flow"]["chain"]) == len(loop.chain)
+    assert project_map["flow"]["work"]
+    labels = {item["id"]: item["label"] for item in project_map["enhancements"]}
+    assert labels["knip"] == "Find leftover code"
+    assert labels["design-stripe"] == "Design guide: Stripe"
+    names = [item["name"] for item in project_map["infrastructure"]]
+    for name in ("Start", "Verify", "Guide", "Deploy", "Browser Tool", "Secret Scan"):
+        assert name in names
+
+
+def test_the_guide_skill_runs_the_script_and_ends_with_one_next_step(tmp_path: Path) -> None:
+    text = (_project(tmp_path) / SKILL).read_text(encoding="utf-8")
+    frontmatter = text.split("---")[1]
+
+    assert "name: guide" in frontmatter
+    assert "disable-model-invocation" not in frontmatter
+    assert "python3 .agents/skills/guide/scripts/guide.py" in text
+    assert "Conversation Language" in text and "## Project context" in text
+    assert "single next step" in text
+
+
+# --- Script output ------------------------------------------------------------------
+
+
+def test_a_fresh_project_shows_its_flow_extras_and_grouped_skills(tmp_path: Path) -> None:
+    out = _guide(_project(tmp_path, "mattpocock", "knip", "prek"))
+
+    assert "Matt Pocock's skills (`mattpocock`)" in out
+    assert "You type each step yourself" in out
+    assert "1. `/grill-with-docs`" in out
+    assert "`/implement` or `/implement-spec`" in out
+    assert "- Git: not a Git repository yet" in out
+    assert "- App: not running (type /start)" in out
+    assert "- Specs: none yet" in out and "- Tickets: none yet" in out
+    assert "Browser Tool: configured for Claude, Codex, Antigravity, IBM Bob" in out
+    assert "**Find leftover code** (`knip`; also used in code-review)" in out
+    assert "**Checks on every commit** (`prek`)" in out
+    sections = out.split("### ")
+    flow_skills = next(s for s in sections if s.startswith("Engineering Flow skills"))
+    built_in = next(s for s in sections if s.startswith("Built in"))
+    extras = next(s for s in sections if s.startswith("Extras"))
+    assert "`to-spec` (you type /to-spec)" in flow_skills
+    assert "`tdd` (the agent uses it when needed" in flow_skills
+    assert "`deploy` (you type /deploy)" in built_in
+    for name in ("start", "verify", "guide"):
+        assert f"`{name}`" in built_in
+    assert "`knip`" in extras and "`prek`" in extras
+
+
+def test_model_invoked_flows_say_the_agent_picks_up_the_steps(tmp_path: Path) -> None:
+    out = _guide(_project(tmp_path, "superpowers"))
+
+    assert "The agent picks up these steps itself" in out
+    assert "1. `brainstorming`" in out
+
+
+def test_progress_signals_follow_the_project(tmp_path: Path, healthy_app: str) -> None:
+    root = _project(tmp_path)
+    (root / ".scratch" / "billing" / "issues").mkdir(parents=True)
+    (root / ".scratch" / "billing" / "spec.md").write_text("# Spec\n", encoding="utf-8")
+    (root / ".scratch" / "billing" / "issues" / "01-invoice.md").write_text("x", encoding="utf-8")
+    _git(root, "init", "-q")
+    no_commits = _guide(root)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "feat: billing spec")
+
+    out = _guide(root, base_url=healthy_app)
+
+    assert "- Git: a Git repository with no commits yet" in no_commits
+    assert "- Git: 1 commit(s); latest: feat: billing spec" in out
+    assert f"- App: running at {healthy_app}" in out
+    assert "- Specs: 1 (`.scratch/billing/spec.md`)" in out
+    assert "- Tickets: 1 (`.scratch/billing/issues/01-invoice.md`)" in out
+
+
+def test_user_added_skills_and_a_missing_browser_tool_are_reported(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    custom = root / ".agents" / "skills" / "release-notes"
+    custom.mkdir()
+    (custom / "SKILL.md").write_text(
+        "---\nname: release-notes\ndescription: >\n  Write release notes.\n  Use weekly.\n"
+        "disable-model-invocation: true\n---\n",
+        encoding="utf-8",
+    )
+    for config in (".mcp.json", ".codex/config.toml", ".agents/mcp_config.json", ".bob/mcp.json"):
+        (root / config).unlink()
+
+    out = _guide(root)
+
+    assert "### Other skills" in out
+    assert "`release-notes` (you type /release-notes) — Write release notes" in out
+    assert "Browser Tool: no agent is configured to start it" in out
+
+
+def test_without_its_map_the_guide_still_lists_what_is_there(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    (root / MAP).unlink()
+
+    out = _guide(root)
+
+    assert "The project map is missing" in out
+    assert "`verify`" in out
+
+
+def test_the_guide_changes_nothing(tmp_path: Path) -> None:
+    root = _project(tmp_path, "mattpocock", "knip")
+    before = sorted(
+        (path.relative_to(root).as_posix(), path.stat().st_mtime_ns)
+        for path in root.rglob("*")
+    )
+
+    _guide(root)
+
+    after = sorted(
+        (path.relative_to(root).as_posix(), path.stat().st_mtime_ns)
+        for path in root.rglob("*")
+    )
+    assert after == before
