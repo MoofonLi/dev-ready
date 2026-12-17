@@ -17,6 +17,7 @@ from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog, UpstreamPin
 from dev_ready.overlay.executable import apply_executable_modes
 from dev_ready.overlay.infrastructure import (
     agent_guard_hook_paths,
+    browser_tool_paths,
     documentation_scaffold_paths,
     infrastructure_skill_paths,
 )
@@ -74,6 +75,8 @@ def build_overlay_content(
     for source, destination in infrastructure_skill_paths():
         collect(templates_root.joinpath(*source.parts), destination)
     for source, destination in agent_guard_hook_paths():
+        add(templates_root.joinpath(*source.parts), destination)
+    for source, destination in browser_tool_paths():
         add(templates_root.joinpath(*source.parts), destination)
 
     selected_vendored_repos: set[str] = set()

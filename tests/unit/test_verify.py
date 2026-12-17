@@ -224,6 +224,11 @@ def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
         ".agents/skills/verify/scripts/verify_app.py",
         ".agents/skills/start/SKILL.md",
         ".agents/skills/start/scripts/start_app.py",
+        ".agents/browser/playwright_mcp.py",
+        ".mcp.json",
+        ".codex/config.toml",
+        ".agents/mcp_config.json",
+        ".bob/mcp.json",
     ],
 )
 def test_verify_requires_v1_4_overlay_files(tmp_path: Path, overlay_file: str) -> None:

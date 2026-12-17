@@ -57,7 +57,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 - License: Apache-2.0
 - Pinned Commit: 1f630fdf9259cec4a14913127dfd7c3b69ef72eb
 - Source: https://github.com/anthropics/skills
-- Subset: `skills/webapp-testing` and `skills/frontend-design` vendored into `src/dev_ready/templates/claude/skills/`. Each skill carries its own Apache-2.0 `LICENSE.txt` inside its snapshot, which ships into every generated project that selects the skill.
+- Subset: `skills/frontend-design` vendored into `src/dev_ready/templates/claude/skills/`. The skill carries its own Apache-2.0 `LICENSE.txt` inside its snapshot, which ships into every generated project that selects it.
 
 ## JuliusBrussee/caveman
 

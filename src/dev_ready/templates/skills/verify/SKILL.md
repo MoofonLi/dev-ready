@@ -25,13 +25,16 @@ Prove the change works in the real, running app and hand the user **Verification
 
 Required whenever routes, components, styling, forms, auth, emails, or any user flow changed.
 
-1. Prefer the agent's own browser tool or browser subagent: open `http://localhost:8000`, walk the changed flow like a user, and save a screenshot of each changed screen to `.scratch/evidence/<slug>.png`.
-2. Otherwise use upstream's Playwright from `frontend/`:
+1. **Prefer the Browser Tool**: the project's `playwright` MCP server, a pinned Playwright container started by `.agents/browser/playwright_mcp.py`. The browser runs inside Docker, so open `http://host.docker.internal:8000/<path>` (Mailpit: `http://host.docker.internal:8025`), **never** `localhost`. Walk the changed flow like a user and save a screenshot of each changed screen with the file name `<slug>.png`; it lands in `.scratch/evidence/<slug>.png`.
+   - Each agent reads it from its own project file: Claude from `.mcp.json` (approve the `playwright` server once), Codex from `.codex/config.toml` (trusted projects only), Antigravity from `.agents/mcp_config.json` (after the folder is trusted), and IBM Bob from `.bob/mcp.json`.
+   - If the tool is missing or fails, run `python3 .agents/browser/playwright_mcp.py --check`. When it says the image is not downloaded, **ask the user first** (several hundred MB), then run it with `--pull` and reconnect the server (or start a new session).
+2. Otherwise use the agent's own browser tool or browser subagent on `http://localhost:8000` and save screenshots to `.scratch/evidence/<slug>.png`.
+3. Otherwise use upstream's Playwright from `frontend/`:
    - Screenshot one page: `bunx playwright screenshot http://localhost:8000/<path> ../.scratch/evidence/<slug>.png`.
    - Run the end-to-end suite against the running stack: `PLAYWRIGHT_BASE_URL=http://localhost:8000 bunx playwright test`. Add or update a test in `frontend/tests/` when the flow is new.
-3. If Playwright's browser binaries are missing, **ask the user before downloading them** (`bunx playwright install chromium`, roughly 100 MB or more). Never install them silently.
+   - If Playwright's browser binaries are missing, **ask the user before downloading them** (`bunx playwright install chromium`, roughly 100 MB or more). Never install them silently.
 4. Check the browser console and failed network requests and report errors in a line or two. **Never** paste raw page HTML or DOM dumps into the chat.
-5. For email flows (sign-up, password recovery), open Mailpit at `http://localhost:8025` and screenshot the received email.
+5. For email flows (sign-up, password recovery), open Mailpit (`http://host.docker.internal:8025` in the Browser Tool, `http://localhost:8025` elsewhere) and screenshot the received email.
 
 ## 3. Run the checks
 

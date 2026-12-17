@@ -523,10 +523,6 @@
       "license": "Apache-2.0",
       "paths": [
         {
-          "src": "skills/webapp-testing",
-          "dest": "src/dev_ready/templates/claude/skills/webapp-testing"
-        },
-        {
           "src": "skills/frontend-design",
           "dest": "src/dev_ready/templates/claude/skills/frontend-design"
         }
@@ -1397,20 +1393,6 @@
             ]
           },
           "convention": "flows/addyosmani/convention.md"
-        },
-        {
-          "id": "webapp-testing",
-          "mount": "test",
-          "description": "Browser-automation skill for testing web apps end-to-end \u2014 drives a headless browser to exercise UI flows, capture console logs, and discover elements. Vendored from anthropics/skills (Apache-2.0).",
-          "mode": "vendor",
-          "license": "Apache-2.0",
-          "vendored_repo": "anthropics/skills",
-          "paths": [
-            {
-              "src": "claude/skills/webapp-testing",
-              "dest": ".agents/skills/webapp-testing"
-            }
-          ]
         },
         {
           "id": "frontend-design",

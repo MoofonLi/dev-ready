@@ -640,6 +640,7 @@ def test_flow_selection_failures_are_mutually_distinguishable(
         "project-orientation",
         "code-memory",
         "headroom",
+        "webapp-testing",
         "bogus",
     ],
 )

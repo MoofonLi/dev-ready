@@ -96,7 +96,7 @@ def test_happy_path_writes_every_component_with_substitution(tmp_path: Path) -> 
     assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
     assert not (project_dir / ".windsurf").exists()
     assert not (project_dir / ".claude" / "skills" / "security-audit" / "SKILL.md").exists()
-    assert not (project_dir / ".mcp.json").exists()
+    assert (project_dir / ".mcp.json").is_file()
     assert (project_dir / "docs" / "architecture.md").exists()
     assert (project_dir / "docs" / "requirements.md").exists()
     assert not (project_dir / "docs" / "handoffs").exists()
@@ -137,7 +137,7 @@ def test_default_set_tree_contains_structure_and_no_enhancements(tmp_path: Path)
     assert (project_dir / "docs" / "architecture.md").is_file()
     assert (project_dir / "docs" / "requirements.md").is_file()
     assert not (project_dir / ".agents" / "skills" / "security-audit").exists()
-    assert not (project_dir / ".mcp.json").exists()
+    assert (project_dir / ".mcp.json").is_file()
     assert not (project_dir / "docs" / "design-stripe.md").exists()
     assert not (project_dir / "docs" / "design-linear.md").exists()
 
@@ -404,7 +404,7 @@ def test_mandatory_loop_is_present_with_all_enhancements_disabled(tmp_path: Path
     assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
     assert not (project_dir / ".claude" / "skills" / "implement" / "SKILL.md").exists()
     assert (project_dir / ".agents" / "skills" / "implement" / "SKILL.md").is_file()
-    assert not (project_dir / ".mcp.json").exists()
+    assert (project_dir / ".mcp.json").is_file()
     assert (project_dir / "docs" / "architecture.md").is_file()
     assert (project_dir / "docs" / "requirements.md").is_file()
     assert "docs/architecture.md" in (project_dir / "AGENTS.md").read_text(
@@ -1035,27 +1035,25 @@ def test_frontend_design_alone_renders_no_pairing_line(tmp_path: Path) -> None:
     )
 
 
-def test_browser_testing_mounts_on_the_test_writing_step(tmp_path: Path) -> None:
+def test_webapp_testing_is_gone_and_the_browser_tool_ships_instead(tmp_path: Path) -> None:
+    every_extra = frozenset(
+        item.id for item in CATALOG["skills"] if item.kind != "development-loop"
+    )
     content = build_overlay_content(
-        _answers(
-            tmp_path,
-            skills_items=frozenset({"webapp-testing"}),
-            include_docs=False,
-        ),
-        CATALOG,
+        _answers(tmp_path, skills_items=every_extra, include_docs=False), CATALOG
     )
 
-    tdd = content[".agents/skills/tdd/SKILL.md"].decode("utf-8")
-    assert tdd.endswith(
-        "\n\n<!-- dev-ready:mounted-enhancements:start -->\n"
-        "## Mounted enhancements\n\n"
-        "When running this skill, also apply the enhancements selected for this project.\n\n"
-        "- **webapp-testing** — Browser-automation skill for testing web apps "
-        "end-to-end — drives a headless browser to exercise UI flows, capture "
-        "console logs, and discover elements. Vendored from anthropics/skills "
-        "(Apache-2.0). See `.agents/skills/webapp-testing`.\n"
-        "<!-- dev-ready:mounted-enhancements:end -->\n"
-    )
+    assert "webapp-testing" not in CATALOG.item_ids("skills")
+    assert not any("webapp-testing" in path for path in content)
+    assert "mounted-enhancements" not in content[".agents/skills/tdd/SKILL.md"].decode("utf-8")
+    for path in (
+        ".agents/browser/playwright_mcp.py",
+        ".mcp.json",
+        ".codex/config.toml",
+        ".agents/mcp_config.json",
+        ".bob/mcp.json",
+    ):
+        assert path in content, path
 
 
 def test_unmounted_enhancements_do_not_change_loop_skills(tmp_path: Path) -> None:
@@ -1262,7 +1260,6 @@ def test_apply_overlay_writes_vendored_skills_and_docs(tmp_path: Path) -> None:
     selected_items = frozenset(
         {
             "security-audit",
-            "webapp-testing",
             "frontend-design",
         }
     )
@@ -1401,7 +1398,6 @@ def test_apply_overlay_deselected_vendored_skills_are_absent(tmp_path: Path) -> 
 
     optional_vendored_skills = {
         "security-audit",
-        "webapp-testing",
         "frontend-design",
     }
     for skill in optional_vendored_skills:
@@ -1650,7 +1646,6 @@ def test_apply_overlay_mixed_vendored_skills_selection(tmp_path: Path) -> None:
     assert Path(".claude/skills/.gitignore") not in written
 
     deselected_vendored = {
-        "webapp-testing",
         "frontend-design",
     }
     for skill in deselected_vendored:
@@ -1665,16 +1660,12 @@ def test_anthropics_skills_selection_and_license_propagation(tmp_path: Path) -> 
 
     answers = _answers(
         tmp_path,
-        skills_items=frozenset({"webapp-testing", "frontend-design"}),
+        skills_items=frozenset({"frontend-design"}),
     )
 
     written = apply_overlay(answers, project_dir, manifest.components, PIN, manifest.vendored)
 
     expected_files = [
-        ".agents/skills/webapp-testing/SKILL.md",
-        ".agents/skills/webapp-testing/LICENSE.txt",
-        ".agents/skills/webapp-testing/scripts/with_server.py",
-        ".agents/skills/webapp-testing/examples/console_logging.py",
         ".agents/skills/frontend-design/SKILL.md",
         ".agents/skills/frontend-design/LICENSE.txt",
     ]
@@ -1695,17 +1686,16 @@ def test_anthropics_skills_deselected_not_written(tmp_path: Path) -> None:
 
     apply_overlay(answers, project_dir, manifest.components, PIN, manifest.vendored)
 
-    assert not (project_dir / ".claude" / "skills" / "webapp-testing").exists()
     assert not (project_dir / ".claude" / "skills" / "frontend-design").exists()
 
 
 def test_render_stamp_records_selected_optional_skills_and_docs(tmp_path: Path) -> None:
-    answers = _answers(tmp_path, skills_items=frozenset({"webapp-testing"}))
+    answers = _answers(tmp_path, skills_items=frozenset({"react-doctor"}))
     raw = render_stamp(answers, PIN)
     data = json.loads(raw)
     assert data["stamp_version"] == 6
     assert data["flow"] == "mattpocock"
-    assert "webapp-testing" in data["with"]
+    assert "react-doctor" in data["with"]
 
 
 def test_claude_md_contains_karpathy_guardrails(tmp_path: Path) -> None:

@@ -805,14 +805,11 @@ def test_fixed_facts_and_hand_off_name_verify_and_project_guard_rules() -> None:
     assert "webapp-testing" not in _skill_text()
 
 
-def test_webapp_testing_stays_an_optional_non_default_extra() -> None:
-    assert "webapp-testing" in CATALOG.item_ids("skills")
+def test_webapp_testing_is_removed_and_browsing_is_the_built_in_browser_tool() -> None:
+    assert "webapp-testing" not in CATALOG.item_ids("skills")
     text = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
-    entry = text.split("- `webapp-testing`:", 1)[1].split(" - `", 1)[0]
-    assert "Not recommended by default" in entry
-    assert "Part of the Scenario Bundle's default recommendation" not in entry
-    assert "`--with webapp-testing`" in text
-    assert "Update Mode" in text
+    assert "webapp-testing" not in text
+    assert "Browser Tool" in text
 
 
 def test_update_mode_delivers_verify_and_never_overwrites_project_rules() -> None:

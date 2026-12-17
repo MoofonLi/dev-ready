@@ -385,13 +385,12 @@ def test_default_manifest_declares_flat_enhancement_ids_without_token_optimize()
     assert {
         "security-audit",
         "react-doctor",
-        "webapp-testing",
         "frontend-design",
         "caveman",
         "i-have-adhd",
         "graphify",
     }.issubset(items)
-    assert {"code-memory", "headroom"}.isdisjoint(items)
+    assert {"code-memory", "headroom", "webapp-testing"}.isdisjoint(items)
     assert all(
         items[item_id].mount is None and items[item_id].mode == "vendor"
         for item_id in ("caveman", "i-have-adhd", "graphify")
@@ -410,7 +409,6 @@ def test_default_manifest_mounts_every_design_reference_and_keeps_skill_mounts()
         "frontend-design": "build",
         "react-doctor": "review",
         "security-audit": "review",
-        "webapp-testing": "test",
     }
     assert len(docs_mounts) == 74
     assert set(docs_mounts.values()) == {"build"}
@@ -597,7 +595,7 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
     manifest = load_default_manifest()
     skills = {item.id: item for item in manifest.components["skills"]}
 
-    assert len(skills) == 10
+    assert len(skills) == 9
     assert {"caveman", "i-have-adhd", "graphify"}.issubset(skills)
     assert "project-orientation" not in skills
     assert {"tdd", "diagnosing-bugs", "code-review", "setup-all"}.isdisjoint(skills)
