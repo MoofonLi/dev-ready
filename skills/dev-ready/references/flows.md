@@ -5,7 +5,7 @@ Every generated project includes one Engineering Flow (`mattpocock` by default).
 How to use this file:
 
 - **Comparison** is what the user hears when choosing. Convey it in the Conversation Language, in your own words. Refer to each flow by its title, and explain any technical word you keep (such as a branch or a spec) in everyday words. Never say a skill id, flag, or the field names behind it.
-- **How to start** is what the user hears at hand-off (procedure step 10), for the chosen flow only.
+- **How to start** is what the user hears at hand-off (procedure step 11), for the chosen flow only. Its **First prompt** line is what the Session Launch types into the new session, written in the Conversation Language.
 - **Reference** is for you. Do not read it aloud.
 
 ## Comparison
@@ -40,6 +40,7 @@ Give the chosen flow's block in the Conversation Language, then link the Flow Gu
 
 Describe what you want to build or change in plain words, then type `/grill-with-docs`, and the agent questions you until the details are clear. For work that fits one session, type `/implement` next. For bigger work, type `/to-spec` and then `/to-tickets`; then either run `/implement` once per ticket, or type `/implement-spec` once and the agent builds the tickets that do not depend on each other in parallel. For a bug, start with `/diagnosing-bugs` instead. Type `/handoff` before switching to a new session or another coding tool, and `/wizard` when a setup step needs you in an outside dashboard.
 
+- **First prompt:** `/grill-with-docs` followed by the user's own description of what they are building.
 - English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md>
 - Français: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md>
 - 简体中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-CN.md>
@@ -49,6 +50,7 @@ Describe what you want to build or change in plain words, then type `/grill-with
 
 Describe what you want to build or change in plain words, and the agent starts brainstorming with you on its own. If it does not, type `/brainstorming`. Answer its questions, and approve the design and the written plan when they look right. After that, it works on a separate branch, builds in fresh helper sessions, and checks the result before it reports back. You step in when it asks for a decision.
 
+- **First prompt:** the user's own description of what they are building.
 - English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md>
 - Français: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md>
 - 简体中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md>
@@ -58,6 +60,7 @@ Describe what you want to build or change in plain words, and the agent starts b
 
 Describe what you want to build or change in plain words, and the agent writes a short spec first and asks you to confirm it. If the idea is still rough, type `/interview-me` or `/idea-refine` before that. Once you approve the spec, the agent plans small tasks and builds and tests them one at a time. When the app is ready for real users, it walks you through a launch checklist, and you type `/deploy` to go live.
 
+- **First prompt:** the user's own description of what they are building.
 - English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md>
 - Français: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md>
 - 简体中文: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md>
@@ -66,6 +69,16 @@ Describe what you want to build or change in plain words, and the agent writes a
 ## Reference
 
 Skill ids and Flow Chains, for your own use. Do not read this section aloud.
+
+Recommendation rules for Must-Ask 4, applied to the answer to question 2; the first match wins:
+
+1. The idea is still fuzzy, or this is the user's first project → `mattpocock`.
+2. Real customers, payments, or going live soon → `addyosmani`.
+3. Large multi-part work the user wants the agent to drive → `superpowers`.
+4. Otherwise → `mattpocock`.
+
+Give the reason in one everyday sentence, by the flow's title.
+
 
 - `mattpocock` (user-invoked) — A user-driven Engineering Flow that builds in one working session or across parallel worktrees. Chain: `grill-with-docs` → `to-spec` → `to-tickets` → (`implement` or `implement-spec`) → `improve-codebase-architecture`. Also ships `grilling`, `domain-modeling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `setup-matt-pocock-skills`, `wayfinder`, `research`, `prototype`, `wizard`, and `handoff`.
 - `superpowers` (model-invoked) — A model-driven Engineering Flow whose implementation can fan out across fresh subagents. Chain: `brainstorming` → `using-git-worktrees` → `writing-plans` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`.
