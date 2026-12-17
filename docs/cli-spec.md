@@ -21,10 +21,10 @@ Scaffolds a FastAPI + React + PostgreSQL + Docker Compose project at the manifes
 | `PROJECT_NAME` | Directory basename when `--dir` names an existing directory; otherwise required | Project identifier (`[A-Za-z0-9][A-Za-z0-9_-]*`). Missing or invalid names exit `2`. |
 | `--dir PATH` | `./PROJECT_NAME` | Destination directory (`.` targets the current working directory). |
 | `--flow ID` | `mattpocock` | Engineering Flow single-select: `mattpocock`, `superpowers`, or `addyosmani`. |
-| `--with IDS` | *(none)* | Comma-separated optional Catalog Item ids (`security-audit`, `react-doctor`, `caveman`, `i-have-adhd`, `graphify`, `frontend-design`, `design-<slug>`). `all`, `none`, empty items, and unknown ids exit `2` and list valid ids. |
+| `--with IDS` | *(none)* | Comma-separated optional Catalog Item ids (`security-audit`, `react-doctor`, `knip`, `ast-grep`, `prek`, `caveman`, `i-have-adhd`, `graphify`, `frontend-design`, `design-<slug>`). `all`, `none`, empty items, and unknown ids exit `2` and list valid ids. |
 | `-y`, `--yes` | `false` | Accepted as a compatibility no-op (`init` is always non-interactive). |
 
-Running `dev-ready init my-app` with no optional flags generates the **Default Set** (`mattpocock` and no `--with` items) plus the unconditional `docs/architecture.md` and `docs/requirements.md` skeletons.
+Running `dev-ready init my-app` with no optional flags generates the **Default Set** (`mattpocock` and no `--with` items) plus the unconditional `docs/architecture.md` and `docs/requirements.md` skeletons, the built-in `deploy`, `verify`, `start`, and `guide` skills, the six Stack Skills, and the Browser Tool configuration.
 
 ### Removed Commands and Flags
 
@@ -46,7 +46,7 @@ Former selectable loop step ids (`spec-loop` in `--with`, `tdd`, `diagnosing-bug
 
 When `stderr` is a TTY, an inline spinner updates in place; when redirected, plain start/completion lines with elapsed seconds are written without ANSI escapes.
 
-On success (`exit 0`), `stdout` prints the `rich`-rendered generation report (`NO_COLOR` and non-TTY aware) covering location, upstream pin, Next Steps (`prestart.sh` and `docker compose watch`), selected Engineering Flow and enhancements, `.claude/skills -> ../.agents/skills`, First Login (`admin@example.com` / `changethis` in `.env`), and Overlay Summary.
+On success (`exit 0`), `stdout` prints the `rich`-rendered generation report (`NO_COLOR` and non-TTY aware) covering location, upstream pin, Next Steps (`python3 .agents/skills/start/scripts/start_app.py`, or `/start` in the agent), selected Engineering Flow and enhancements, `.claude/skills -> ../.agents/skills`, First Login (`admin@example.com` / `changethis` in `.env`), and Overlay Summary.
 
 ### Destination Atomicity, Symlink, and `.env` Rules
 

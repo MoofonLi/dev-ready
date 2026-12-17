@@ -1,14 +1,15 @@
 # Pin Maintenance — pinned tool integrations
 
-All version pins live in `src/dev_ready/manifest.json` only (ADR-002). Two kinds exist:
+All version pins live in `src/dev_ready/manifest.json` only (ADR-002). These kinds exist:
 
 | Pin | Auto-bumped? | How it updates |
 |---|---|---|
 | `base_template` (upstream FastAPI template commit) | Yes — `upstream-bump.yml` opens a weekly PR | CI-gated, no manual action |
-| Catalog item pins (`components.*.items[].pin`, e.g. `react-doctor`) | **No** | Manual review, checklist below |
-| Install requirements (`components.*.items[].install_requirement`, e.g. `graphify` → `graphifyy`) | **No** | Manual review, checklist below, bumped together with the item's vendored commit |
+| Catalog item pins (`components.*.items[].pin`, e.g. `react-doctor`, `knip`) | **No** | Manual review, checklist below |
+| Install requirements (`components.*.items[].install_requirement`, e.g. `graphify` → `graphifyy`, `ast-grep` → `ast-grep-cli`, `prek` → `prek`) | **No** | Manual review, checklist below; `graphify` is bumped together with its vendored commit |
+| Container images (`images`, `gitleaks` and `playwright-mcp`, ADR-039) | **No** | Manual review, [Container images](#container-images-images) below |
 
-Catalog item pins are NOT covered by `upstream-bump.yml`. They rot silently: when the
+Catalog item pins, install requirements, and container images are NOT covered by `upstream-bump.yml`. They rot silently: when the
 pinned tool publishes a new release (feature, compatibility, or security fix), dev-ready
 keeps shipping the old pin until a human updates the manifest.
 
@@ -46,3 +47,27 @@ The `graphify` skill is vendored from `Graphify-Labs/graphify` at the commit of 
 1. Find the latest release on `https://pypi.org/pypi/graphifyy/json` and its `vX.Y.Z` tag's commit.
 2. Confirm `graphify agents install --project` still writes `graphify/skill-agents.md` and `graphify/skills/agents/references/` to `.agents/skills/graphify/`.
 3. Update the `Graphify-Labs/graphify` vendored `commit`, `install_requirement.version`, the `uv tool install graphifyy==X.Y.Z` line in `skills/dev-ready/references/setup.md`, and `THIRD_PARTY_NOTICES.md` in one commit; run `scripts/sync_vendored.py`, then the verification suite.
+
+### `ast-grep` and `prek` (install requirements without a vendored skill)
+
+Both wrapper skills are dev-ready-authored, so only the PyPI version moves.
+
+1. Find the latest release on `https://pypi.org/pypi/ast-grep-cli/json` or `https://pypi.org/pypi/prek/json` and read its changelog.
+2. Update `install_requirement.version` in `src/dev_ready/manifest.json`; for `prek`, also the `uv tool install prek==X.Y.Z` line in `skills/dev-ready/references/setup.md`. Templates receive the pin through `{{ast_grep_requirement}}` and `{{prek_requirement}}`.
+3. Run the verification suite, then in a generated project: `uvx --from ast-grep-cli==X.Y.Z ast-grep scan` with one test rule, and `prek run --all-files` with `prek.toml` (ruff, Biome, and the Secret Scan hooks).
+
+### `knip` (npm pin)
+
+Follow the checklist above on the npm channel, then run `bun install` and `bun run knip` in `frontend/` of a generated project: the untouched template must stay clean, so adjust `src/dev_ready/templates/tools/knip/knip.json` if a new release flags upstream files.
+
+### Container images (`images`)
+
+`gitleaks` (`ghcr.io/gitleaks/gitleaks`) runs the Secret Scan in `/verify`, `/deploy`, and the `prek` hook; `playwright-mcp` (`mcr.microsoft.com/playwright/mcp`) is the Browser Tool. Each pin is a `vX.Y.Z` tag plus the image index `sha256` digest, and templates receive `repository:tag@digest` through `{{gitleaks_image}}` and `{{playwright_mcp_image}}`.
+
+1. Find the newest release tag (GitHub releases of `gitleaks/gitleaks` and `microsoft/playwright-mcp`) and read its changelog, watching for changed flags: gitleaks `dir`, `git`, `--redact`, `--report-format json`, `--pre-commit --staged`; Playwright MCP `--isolated`, `--ignore-roots`, `--output-dir`, `--headless`.
+2. Read the multi-architecture digest with `docker buildx imagetools inspect <repository>:<tag>` (the top-level `Digest:`).
+3. Update `tag` and `digest` under `images` in `src/dev_ready/manifest.json`, then run the verification suite.
+4. Real-run check in a generated project with the app started (`python3 .agents/skills/start/scripts/start_app.py`):
+   - `python3 .agents/skills/verify/scripts/verify_app.py` reports `secret_scan` PASS on the fresh project, and FAIL with the value redacted after planting a fake key.
+   - `python3 .agents/browser/playwright_mcp.py --pull`, then `--check`, then an MCP session that opens `http://host.docker.internal:8000` and saves a screenshot into `.scratch/evidence/`.
+5. Commit with `chore: bump <image> image to vX.Y.Z`.

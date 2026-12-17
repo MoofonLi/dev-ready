@@ -47,26 +47,27 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 > « Utilise dev-ready pour créer un portail de facturation client pour petits studios. »
 
-3. Lancez les deux commandes que l'IA vous donne (`prestart.sh` et `docker compose watch`), puis ouvrez `http://localhost:8000`.
+3. Répondez oui quand l'IA propose de lancer l'application : elle ouvre `http://localhost:8000` dans votre navigateur. Plus tard, tapez `/start` pour la relancer.
 
 ## Ce que fait la compétence pour vous
 
-- Vous parle dans la langue de votre choix et vérifie que `uv`, Docker et `git` sont installés avant de toucher à quoi que ce soit.
-- Pose sept questions courtes, une à la fois, chacune avec une réponse suggérée : ce que vous construisez (et s'il y a des connexions, des paiements ou des données personnelles), où va le dossier, à quel point vous voulez piloter, à quoi l'application doit ressembler, quels extras ajouter et où elle sera mise en ligne. Puis elle vous montre la commande et attend votre accord.
+- Vous parle dans la langue de votre choix et vérifie que votre ordinateur a `uv`, Docker, `git` et Python avant de toucher à quoi que ce soit. Avec votre accord, elle installe ce qui manque ou ouvre Docker pour vous.
+- Pose sept questions courtes, une à la fois, chacune avec une réponse suggérée : ce que vous construisez (et s'il y a des connexions, des paiements ou des données personnelles), où va le dossier, à quel point vous voulez piloter (elle suggère un flux adapté à ce que vous construisez), à quoi l'application doit ressembler, quels extras ajouter et où elle sera mise en ligne. Puis elle vous montre la commande et attend votre accord.
 - Crée le projet à partir d'un modèle testé et figé, et note vos choix dans `AGENTS.md` pour que l'IA s'en souvienne la prochaine fois. Mots de passe et clés n'y vont jamais.
-- Crée votre premier compte administrateur, finit de configurer votre flux et propose d'enregistrer une première version avec Git.
-- Vous donne les deux commandes pour lancer l'application, le guide de votre flux dans votre langue, et vous rappelle de taper `/deploy` quand vous serez prêt à mettre en ligne.
+- Crée votre premier compte administrateur, finit de configurer votre flux et propose d'enregistrer une première version avec Git. Puis elle lance l'application et vous dit clairement que ce que vous voyez est encore le modèle de départ.
+- Vous montre la carte de votre projet : les étapes de votre flux dans l'ordre, et chaque compétence classée selon ce que vous tapez, ce que l'IA utilise d'elle-même et ce qui est toujours actif (tapez `/guide` pour la revoir, avec l'avancement de votre travail). Elle donne le guide de votre flux dans votre langue et vous rappelle de taper `/deploy` quand vous serez prêt à mettre en ligne. Dans Claude Desktop sur Mac, elle peut ouvrir votre prochaine session dans le dossier du projet avec le premier message déjà écrit.
 
 ## Ce que vous obtenez
 
 - **Une application qui marche** : FastAPI, React, PostgreSQL et Docker Compose, à partir d'un commit figé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template). Elle tourne sur `http://localhost:8000`, et Mailpit intercepte ses e-mails pendant vos tests.
+- **Démarrer et s'orienter** : tapez `/start` pour lancer l'application (si un autre projet occupe déjà ses ports, l'IA vous dit lequel et demande avant de le mettre en pause ; ses données restent intactes), et `/guide` pour voir ce que contient votre projet, où en est votre travail et la prochaine étape.
 - **Compatible avec tous les outils de code IA** : Claude, Codex, Antigravity et IBM Bob partagent les mêmes instructions (`AGENTS.md`) et les mêmes compétences (`.agents/skills/`, aussi liées en `.claude/skills` et `.bob/skills`).
 - **Des garde-fous** : `.agents/hooks/guard.py` bloque les erreurs fréquentes de l'IA : modifier à la main du code généré ; vider votre base avec `docker compose down -v` ou jeter du travail avec des commandes Git comme `git push --force` et `git reset --hard` (Claude et Antigravity vous demandent d'abord ; Codex et IBM Bob refusent) ; les rustines qui cachent un problème au lieu de le régler, comme `@ts-ignore` ou un nouveau `useEffect` dans une page ; et finir sans vérifier les fichiers modifiés, même si tout tourne dans Docker. Ajoutez vos propres règles dans `.agents/hooks/project-rules.json` dès que l'IA répète une erreur.
 - **Le savoir-faire officiel des frameworks** : chaque projet inclut les compétences officielles de FastAPI, SQLModel, shadcn/ui et TanStack Router (avec TanStack Query), pour que l'IA suive les recommandations actuelles de chaque framework au lieu de se fier à sa mémoire.
-- **Des preuves avant « terminé »** : avant d'annoncer qu'un changement est fini, l'IA lance `/verify` : elle teste l'application en marche, enregistre des captures des écrans modifiés, lance les tests et vous dit exactement ce qui a réussi, ce qui a échoué et ce qu'elle a dû sauter. Tapez `/verify` vous-même quand vous voulez.
+- **Des preuves avant « terminé »** : avant d'annoncer qu'un changement est fini, l'IA lance `/verify` : elle teste l'application en marche, parcourt les écrans modifiés dans un vrai navigateur et en enregistre des captures, lance les tests, cherche les mots de passe et clés oubliés dans le code, et vous dit exactement ce qui a réussi, ce qui a échoué et ce qu'elle a dû sauter. Le navigateur tourne dans Docker : rien d'autre à installer. Tapez `/verify` vous-même quand vous voulez.
 - **Une façon de travailler avec l'IA** : l'un des trois flux d'ingénierie (ci-dessous), des documents de départ sur ce que vous construisez (`docs/requirements.md`) et comment (`docs/architecture.md`), et un tableau dans le `README.md` du projet qui dit quelle compétence utiliser quand.
-- **Des extras au choix** : contrôles de sécurité, vérification automatique des écrans, réponses plus courtes ou plus faciles à survoler, carte du code, et un look soigné ou inspiré d'un produit connu (compétences de design incluses). L'entretien propose ceux qui vous conviennent.
-- **Mise en ligne en une commande** : tapez `/deploy`, et l'IA configure GitHub pour votre serveur, lance les vérifications, confirme que le site répond et date chaque version.
+- **Des extras au choix** : contrôles de sécurité, vérification automatique des écrans, détection du code laissé à l'abandon, règles de structure du code, vérifications à chaque commit, réponses plus courtes ou plus faciles à survoler, carte du code, et un look soigné ou inspiré d'un produit connu (compétences de design incluses). L'entretien propose ceux qui vous conviennent.
+- **Mise en ligne en une commande** : tapez `/deploy`, et l'IA configure GitHub pour votre serveur, lance les vérifications (dont une recherche de clés divulguées dans l'historique), confirme que le site répond et date chaque version.
 
 ## Flux d'ingénierie
 
@@ -91,7 +92,8 @@ Ensuite, dans votre projet, demandez à l'IA de mettre à jour les compétences 
 ## Prérequis
 
 - [uv](https://docs.astral.sh/uv/) pour créer le projet (il installe Python 3.12+ si besoin), et un accès à `github.com`.
-- Docker pour lancer l'application.
+- Docker pour lancer l'application. Il fait aussi tourner le navigateur de l'IA et la recherche de secrets : rien d'autre à installer pour eux.
+- Python 3 (`python3`) pour les commandes `/start`, `/verify` et `/guide` du projet ; sur Mac, il vient avec les Command Line Tools d'Apple.
 - `git` pour enregistrer des versions, mettre à jour les compétences et utiliser `/deploy` ; `/deploy` demande aussi l'outil `gh` de GitHub.
 - macOS, Linux ou Windows (dans WSL).
 
