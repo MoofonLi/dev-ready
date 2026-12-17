@@ -304,11 +304,11 @@ def test_mounted_enhancement_must_declare_one_content_path() -> None:
         "scripts": {"doctor": "sample-package"},
     }
 
-    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*exactly one path"):
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*at least one path"):
         parse_manifest(json.dumps(data))
 
 
-def test_mounted_enhancement_cannot_declare_two_content_paths() -> None:
+def test_mounted_enhancement_cannot_declare_two_skills() -> None:
     data = json.loads(json.dumps(VALID))
     data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
     item = data["components"]["skills"]["items"][1]
@@ -317,7 +317,31 @@ def test_mounted_enhancement_cannot_declare_two_content_paths() -> None:
         {"src": "claude/skills/other", "dest": ".agents/skills/other"}
     )
 
-    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*exactly one path"):
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*at most one skill"):
+        parse_manifest(json.dumps(data))
+
+
+def test_mounted_enhancement_may_ship_configuration_after_its_skill() -> None:
+    data = json.loads(json.dumps(VALID))
+    data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
+    item = data["components"]["skills"]["items"][1]
+    item["mount"] = "build"
+    item["paths"].append({"src": "tools/sample/config.json", "dest": "frontend/config.json"})
+
+    parsed = parse_manifest(json.dumps(data))
+
+    addon = next(i for i in parsed.components["skills"] if i.id == "sample-addon")
+    assert [path.dest for path in addon.paths][1] == "frontend/config.json"
+
+
+def test_a_mounted_skill_must_come_first() -> None:
+    data = json.loads(json.dumps(VALID))
+    data["components"]["skills"]["items"][0]["roles"] = {"build": ["sample-step"]}
+    item = data["components"]["skills"]["items"][1]
+    item["mount"] = "build"
+    item["paths"].insert(0, {"src": "tools/sample/config.json", "dest": "frontend/config.json"})
+
+    with pytest.raises(ManifestError, match="item 'sample-addon'.*mount.*listed first"):
         parse_manifest(json.dumps(data))
 
 
@@ -385,13 +409,12 @@ def test_default_manifest_declares_flat_enhancement_ids_without_token_optimize()
     assert {
         "security-audit",
         "react-doctor",
-        "webapp-testing",
         "frontend-design",
         "caveman",
         "i-have-adhd",
         "graphify",
     }.issubset(items)
-    assert {"code-memory", "headroom"}.isdisjoint(items)
+    assert {"code-memory", "headroom", "webapp-testing"}.isdisjoint(items)
     assert all(
         items[item_id].mount is None and items[item_id].mode == "vendor"
         for item_id in ("caveman", "i-have-adhd", "graphify")
@@ -410,7 +433,8 @@ def test_default_manifest_mounts_every_design_reference_and_keeps_skill_mounts()
         "frontend-design": "build",
         "react-doctor": "review",
         "security-audit": "review",
-        "webapp-testing": "test",
+        "knip": "review",
+        "ast-grep": "review",
     }
     assert len(docs_mounts) == 74
     assert set(docs_mounts.values()) == {"build"}
@@ -597,7 +621,7 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
     manifest = load_default_manifest()
     skills = {item.id: item for item in manifest.components["skills"]}
 
-    assert len(skills) == 10
+    assert len(skills) == 12
     assert {"caveman", "i-have-adhd", "graphify"}.issubset(skills)
     assert "project-orientation" not in skills
     assert {"tdd", "diagnosing-bugs", "code-review", "setup-all"}.isdisjoint(skills)
@@ -621,12 +645,16 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
         ".agents/skills/wizard",
         ".agents/skills/implement-spec",
         ".agents/skills/handoff",
+        ".agents/skills/wait-what",
         "docs/agents",
     }
-    assert len(skills["mattpocock"].steps) == 18
+    assert len(skills["mattpocock"].steps) == 19
+    assert "wait-what" not in {
+        step for entry in skills["mattpocock"].chain for step in ([entry] if isinstance(entry, str) else entry)
+    }
 
     mattpocock = next(pin for pin in manifest.vendored if pin.repo == "mattpocock/skills")
-    assert mattpocock.commit == "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
+    assert re.fullmatch(r"[0-9a-f]{40}", mattpocock.commit)
     assert mattpocock.executable == ()
     assert {path.src for path in mattpocock.paths} >= {
         "skills/engineering/grill-with-docs",
@@ -842,7 +870,9 @@ def test_bundled_manifest_is_valid() -> None:
     manifest = load_default_manifest()
     assert "base_template" in manifest.upstream
     pin = manifest.upstream["base_template"]
-    assert pin.commit == "77e550a73bb49dd2967622c5ed11bf7a49603c93"
+    # Shape only: automated upstream bumps must pass unit tests (FR-87.2).
+    assert re.fullmatch(r"[0-9a-f]{40}", pin.commit)
+    assert pin.ref
     assert pin.exclude != ()
     assert pin.prune != ()
     assert ".github/workflows/test-backend.yml" not in pin.prune
@@ -1544,7 +1574,7 @@ def test_default_manifest_loads_mattpocock_declarations() -> None:
     mattpocock = next(item for item in manifest.components.loops() if item.id == "mattpocock")
     assert mattpocock.invocation == "user"
     assert mattpocock.choose_when == (
-        "You start every step yourself, and nothing moves on until you say so.",
+        "You begin every step yourself, and nothing moves on until you say so.",
         "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build in one session or across parallel tasks.",
         "Ends when the code is built, tested, and reviewed.",
     )
@@ -1712,13 +1742,78 @@ def test_default_manifest_pins_the_graphify_cli() -> None:
     assert items["graphify"].install_requirement == InstallRequirement(
         package="graphifyy", version="0.9.124"
     )
+    assert items["prek"].install_requirement.package == "prek"
+    assert items["ast-grep"].install_requirement.package == "ast-grep-cli"
+    for item_id in ("prek", "ast-grep"):
+        assert re.fullmatch(r"\d+\.\d+\.\d+", items[item_id].install_requirement.version)
+    assert items["knip"].pin and items["knip"].effect is not None
     assert all(
         item.install_requirement is None
         for item in items.values()
-        if item.id != "graphify"
+        if item.id not in {"graphify", "prek", "ast-grep"}
     )
 
 
 def test_default_manifest_prunes_upstream_pre_commit_config() -> None:
     prune = load_default_manifest().upstream["base_template"].prune
     assert ".pre-commit-config.yaml" in prune
+
+
+# --- Container image pins (ADR-039) -------------------------------------------------
+
+VALID_IMAGE = {
+    "repository": "ghcr.io/gitleaks/gitleaks",
+    "tag": "v8.30.1",
+    "digest": "sha256:" + "c" * 64,
+}
+
+
+def test_bundled_manifest_pins_the_secret_scan_and_browser_tool_images() -> None:
+    images = load_default_manifest().images
+
+    assert set(images) == {"gitleaks", "playwright-mcp"}
+    for image in images.values():
+        assert re.fullmatch(r"v\d+\.\d+\.\d+", image.tag)
+        assert re.fullmatch(r"sha256:[0-9a-f]{64}", image.digest)
+        assert image.reference == f"{image.repository}:{image.tag}@{image.digest}"
+    assert images["gitleaks"].repository == "ghcr.io/gitleaks/gitleaks"
+    assert images["playwright-mcp"].repository == "mcr.microsoft.com/playwright/mcp"
+
+
+def test_parse_manifest_with_absent_images_key() -> None:
+    data = json.loads(json.dumps(VALID))
+    data.pop("images", None)
+    assert dict(parse_manifest(json.dumps(data)).images) == {}
+
+
+def test_parse_manifest_with_a_valid_image() -> None:
+    data = json.loads(json.dumps(VALID))
+    data["images"] = {"gitleaks": VALID_IMAGE}
+    image = parse_manifest(json.dumps(data)).images["gitleaks"]
+    assert image.reference == "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:" + "c" * 64
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        ({"tag": "latest"}, "tag"),
+        ({"tag": "main"}, "tag"),
+        ({"digest": "sha256:" + "c" * 63}, "digest"),
+        ({"digest": "c" * 64}, "digest"),
+        ({"repository": "Not A Repo"}, "repository"),
+        ({"extra": "x"}, "exactly"),
+    ],
+)
+def test_image_pins_reject_floating_or_malformed_values(change: dict, match: str) -> None:
+    data = json.loads(json.dumps(VALID))
+    data["images"] = {"gitleaks": {**VALID_IMAGE, **change}}
+    with pytest.raises(ManifestError, match=match):
+        parse_manifest(json.dumps(data))
+
+
+@pytest.mark.parametrize("images", [[], "gitleaks", {"Bad Id": VALID_IMAGE}])
+def test_images_section_must_be_an_object_of_catalog_ids(images: object) -> None:
+    data = json.loads(json.dumps(VALID))
+    data["images"] = images
+    with pytest.raises(ManifestError, match="image"):
+        parse_manifest(json.dumps(data))

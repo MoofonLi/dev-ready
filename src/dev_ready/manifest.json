@@ -7,8 +7,8 @@
     "base_template": {
       "repo": "fastapi/full-stack-fastapi-template",
       "ref": "master",
-      "commit": "77e550a73bb49dd2967622c5ed11bf7a49603c93",
-      "verified_at": "2026-12-01",
+      "commit": "a79cf1cd4c4b3884b24a9361844726736ae423fb",
+      "verified_at": "2026-12-17",
       "license": "MIT",
       "exclude": [
         ".git",
@@ -122,6 +122,10 @@
           "dest": "src/dev_ready/templates/claude/skills/handoff"
         },
         {
+          "src": "skills/productivity/wait-what",
+          "dest": "src/dev_ready/templates/claude/skills/wait-what"
+        },
+        {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/tdd/LICENSE"
         },
@@ -192,6 +196,10 @@
         {
           "src": "LICENSE",
           "dest": "src/dev_ready/templates/claude/skills/handoff/LICENSE"
+        },
+        {
+          "src": "LICENSE",
+          "dest": "src/dev_ready/templates/claude/skills/wait-what/LICENSE"
         }
       ]
     },
@@ -522,10 +530,6 @@
       "commit": "1f630fdf9259cec4a14913127dfd7c3b69ef72eb",
       "license": "Apache-2.0",
       "paths": [
-        {
-          "src": "skills/webapp-testing",
-          "dest": "src/dev_ready/templates/claude/skills/webapp-testing"
-        },
         {
           "src": "skills/frontend-design",
           "dest": "src/dev_ready/templates/claude/skills/frontend-design"
@@ -963,11 +967,24 @@
       ]
     }
   ],
+  "images": {
+    "playwright-mcp": {
+      "repository": "mcr.microsoft.com/playwright/mcp",
+      "tag": "v0.0.87",
+      "digest": "sha256:34a09f5634672531a7955a6a9ae5a4934aa014ec7afc91606c91a8c060d30c14"
+    },
+    "gitleaks": {
+      "repository": "ghcr.io/gitleaks/gitleaks",
+      "tag": "v8.30.1",
+      "digest": "sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f"
+    }
+  },
   "components": {
     "skills": {
       "items": [
         {
           "id": "react-doctor",
+          "title": "Automatic screen health check",
           "mount": "review",
           "description": "Wrapper skill teaching the agent when to run react-doctor on the frontend and how to act on its findings.",
           "mode": "pinned-dependency",
@@ -989,7 +1006,35 @@
           }
         },
         {
+          "id": "knip",
+          "title": "Find leftover code",
+          "mount": "review",
+          "description": "Wrapper skill teaching the agent to find and remove leftover frontend code (unused files, exports, and dependencies) with knip, plus a knip configuration that ignores generated and starter-library files. Needs Bun on the host.",
+          "mode": "pinned-dependency",
+          "license": "ISC",
+          "pin": "6.56.2",
+          "paths": [
+            {
+              "src": "claude/skills/knip",
+              "dest": ".agents/skills/knip"
+            },
+            {
+              "src": "tools/knip/knip.json",
+              "dest": "frontend/knip.json"
+            }
+          ],
+          "inject": {
+            "kind": "npm-dev-dependency",
+            "target": "frontend/package.json",
+            "package": "knip",
+            "scripts": {
+              "knip": "knip"
+            }
+          }
+        },
+        {
           "id": "security-audit",
+          "title": "Security check on every code review",
           "mount": "review",
           "description": "Multi-phase security auditing skill for vulnerability scanning and risk assessment.",
           "mode": "vendor",
@@ -1008,7 +1053,7 @@
           "kind": "development-loop",
           "description": "A user-driven Engineering Flow that builds in one working session or across parallel worktrees.",
           "choose_when": [
-            "You start every step yourself, and nothing moves on until you say so.",
+            "You begin every step yourself, and nothing moves on until you say so.",
             "Best when the idea is still fuzzy and you want the agent to question you until the details are clear, then build in one session or across parallel tasks.",
             "Ends when the code is built, tested, and reviewed."
           ],
@@ -1033,7 +1078,8 @@
             "prototype",
             "wizard",
             "implement-spec",
-            "handoff"
+            "handoff",
+            "wait-what"
           ],
           "paths": [
             {
@@ -1107,6 +1153,10 @@
             {
               "src": "claude/skills/handoff",
               "dest": ".agents/skills/handoff"
+            },
+            {
+              "src": "claude/skills/wait-what",
+              "dest": ".agents/skills/wait-what"
             },
             {
               "src": "claude/mattpocock",
@@ -1387,21 +1437,8 @@
           "convention": "flows/addyosmani/convention.md"
         },
         {
-          "id": "webapp-testing",
-          "mount": "test",
-          "description": "Browser-automation skill for testing web apps end-to-end \u2014 drives a headless browser to exercise UI flows, capture console logs, and discover elements. Vendored from anthropics/skills (Apache-2.0).",
-          "mode": "vendor",
-          "license": "Apache-2.0",
-          "vendored_repo": "anthropics/skills",
-          "paths": [
-            {
-              "src": "claude/skills/webapp-testing",
-              "dest": ".agents/skills/webapp-testing"
-            }
-          ]
-        },
-        {
           "id": "frontend-design",
+          "title": "Distinctive, polished look",
           "mount": "build",
           "description": "Methodology skill for how to build high-quality frontend UI \u2014 layout, spacing, visual hierarchy, and interaction polish. Distinct from the awesome-design-md DESIGN.md reference templates in the docs component (which show what good design systems like Stripe and Linear look like): this is the how-to process, those are the what-good-looks-like references. Vendored from anthropics/skills (Apache-2.0).",
           "mode": "vendor",
@@ -1416,6 +1453,7 @@
         },
         {
           "id": "caveman",
+          "title": "Brief answers on demand",
           "description": "Reply skill that makes the agent answer briefly, keeping every technical fact; switched on with /caveman and off with \"normal mode\".",
           "mode": "vendor",
           "license": "Apache-2.0",
@@ -1429,6 +1467,7 @@
         },
         {
           "id": "i-have-adhd",
+          "title": "Structured, skimmable answers on demand",
           "description": "Reply skill that makes answers structured and easy to skim, leading with the next action; switched on with /i-have-adhd and off with \"normal mode\".",
           "mode": "vendor",
           "license": "MIT",
@@ -1442,6 +1481,7 @@
         },
         {
           "id": "graphify",
+          "title": "Code map for large projects",
           "description": "Local code-map skill: builds a knowledge graph of the project the agent can query to find things faster. Needs the graphifyy CLI at the pinned version.",
           "mode": "vendor",
           "license": "Apache-2.0",
@@ -1455,6 +1495,53 @@
           "install_requirement": {
             "package": "graphifyy",
             "version": "0.9.124"
+          }
+        },
+        {
+          "id": "ast-grep",
+          "title": "Structural code rules",
+          "mount": "review",
+          "description": "Wrapper skill teaching the agent to turn recurring code-shape mistakes into structural ast-grep rules, with an sgconfig.yml and a user-owned rule folder. Runs the pinned ast-grep-cli through uvx; nothing is installed.",
+          "mode": "builtin",
+          "license": "MIT",
+          "paths": [
+            {
+              "src": "claude/skills/ast-grep",
+              "dest": ".agents/skills/ast-grep"
+            },
+            {
+              "src": "tools/ast-grep/sgconfig.yml",
+              "dest": "sgconfig.yml"
+            },
+            {
+              "src": "tools/ast-grep/rules",
+              "dest": ".ast-grep/rules"
+            }
+          ],
+          "install_requirement": {
+            "package": "ast-grep-cli",
+            "version": "0.51.4"
+          }
+        },
+        {
+          "id": "prek",
+          "title": "Checks on every commit",
+          "description": "Wrapper skill and prek.toml that run ruff on the backend, Biome on the frontend, and the Secret Scan before every commit. Needs the prek CLI at the pinned version.",
+          "mode": "builtin",
+          "license": "MIT",
+          "paths": [
+            {
+              "src": "claude/skills/prek",
+              "dest": ".agents/skills/prek"
+            },
+            {
+              "src": "tools/prek/prek.toml.tmpl",
+              "dest": "prek.toml"
+            }
+          ],
+          "install_requirement": {
+            "package": "prek",
+            "version": "0.6.1"
           }
         }
       ]

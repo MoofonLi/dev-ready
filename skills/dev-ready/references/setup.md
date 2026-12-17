@@ -18,7 +18,11 @@ Run these steps right after filling `## Project context` in `AGENTS.md` and befo
 - **`superpowers`**: No additional flow setup is needed.
 - **`addyosmani`**: No additional flow setup is needed.
 
-## 3. Code map program (Step 8, only when `graphify` was selected)
+## 3. Extra programs (Step 8, only for the selected items)
+
+Install nothing without explicit consent, and only at the version shown here.
+
+### Code map (`graphify`)
 
 The `graphify` skill drives a separate program, `graphifyy`, pinned in dev-ready's manifest.
 
@@ -30,17 +34,38 @@ The `graphify` skill drives a separate program, `graphifyy`, pinned in dev-ready
    Install it before the first map is built: the skill would otherwise install the newest, unpinned version on its own. If the user declines, say that the code map will not work until the program is installed.
 3. Tell the user to build the first map once the project has code of their own, by typing `/graphify .` in the agent session, and that the agent then uses the map to find things faster.
 
-## 4. Initial Git setup, FastAPI Cloud branch alignment, and hand-off (Steps 9–10)
+### Leftover-code finder (`knip`): Bun
+
+`knip` runs with Bun on this computer. Check `bun --version`. If Bun is missing, explain that finding leftover code needs Bun and ask for consent; only then install it from `https://bun.sh` (`curl -fsSL https://bun.sh/install | bash` on macOS and Linux). Then run `bun install` once inside `frontend/` so the pinned `knip` is installed. If the user declines, say that `/verify` will skip the leftover-code check.
+
+### Checks on every commit (`prek`)
+
+Check `prek --version`. If the pinned version is missing, explain that commit checks need one small program and ask for consent; only then install it:
+
+```bash
+uv tool install prek==0.6.1
+```
+
+Once the directory is a Git repository (Section 4), ask before turning the checks on with `prek install`.
+
+## 4. Initial Git setup, FastAPI Cloud branch alignment, first start, and hand-off (Steps 9–11)
 
 1. Check whether `<target_dir>/.git` exists. If absent, ask whether to run `git init`; run it only with explicit user consent.
 2. **FastAPI Cloud branch alignment**: If the chosen Deployment Route is **FastAPI Cloud** and the directory is a Git repository, inspect `<target_dir>/.github/workflows/deploy.yml` (`on.push.branches`, which upstream sets to `master`) and compare it with the repository's actual default branch (`git symbolic-ref --short HEAD`, typically `main`). If they differ, explain that pushes to `main` will not deploy until `deploy.yml` matches, and offer to update `deploy.yml`'s push branch to the actual default branch — modify `deploy.yml` **only with the user's explicit consent**.
 3. If the user wanted Git initialized (or modified setup files), offer to create the initial commit; run `git commit` only after explicit confirmation.
-4. Share the first-start commands:
+4. **First start (Step 10).** Ask once whether to start the app now. On yes, run from `<target_dir>`:
    ```bash
-   docker compose run --rm backend bash scripts/prestart.sh
-   docker compose watch
+   python3 .agents/start/start_app.py
    ```
-5. Tell the user to open a **new agent session** rooted at `<target_dir>` so the generated skills load.
-6. Give the chosen flow's How to start from `references/flows.md` in the Conversation Language, and link the Flow Guide whose language matches (English when none matches).
-7. If `caveman` or `i-have-adhd` was installed, say in one or two sentences how to use them: type `/caveman` for brief answers or `/i-have-adhd` for structured, skimmable ones, and say "normal mode" to stop. They do not conflict, so the user switches each on when the moment calls for it.
-8. Add: when you are ready to go live, type `/deploy`.
+   It checks Docker, starts the database setup and the app, proves `http://localhost:8000` answers, and opens the browser. It exits `0` when the app answers, `1` when a step failed, `3` when a port is taken (nothing changed), and `4` when Docker is unavailable. On a port conflict (exit `3`), name each holder in plain words; rerun with `--stop-conflicting <project>` only after the user agrees, and never stop a program outside Docker. On success, say in one sentence that this is still the starting template (a login page and a sample items list), and that it becomes the user's app as they build it through the chosen flow.
+5. **Map (Step 11).** Run `python3 .agents/skills/guide/scripts/guide.py` in `<target_dir>`. Present its map in the Conversation Language: the flow's steps in order, then every skill and tool grouped as "you type", "the agent uses", and "always on", one line each, including `/verify`, `/guide`, and `/deploy`; say that asking the agent to start the app runs the start script.
+6. If `caveman` or `i-have-adhd` was installed, say in one or two sentences how to use them: type `/caveman` for brief answers or `/i-have-adhd` for structured, skimmable ones, and say "normal mode" to stop. They do not conflict, so the user switches each on when the moment calls for it.
+7. Give the chosen flow's How to start from `references/flows.md` in the Conversation Language, and link the Flow Guide whose language matches (English when none matches).
+8. **Next session.** The generated skills load only in a **new agent session** rooted at `<target_dir>`.
+   - **Session Launch**, only when the Environment Check reported `os=macos` and `host_app=claude-desktop`: offer once to open the new Claude Code session for the user. On yes, build the link with the absolute Project Folder and the flow's **First prompt** from `references/flows.md`, written in the Conversation Language:
+     ```bash
+     python3 -c 'import sys, urllib.parse as u; print("claude://code/new?folder=" + u.quote(sys.argv[1], safe="") + "&q=" + u.quote(sys.argv[2], safe=""))' "<target_dir>" "<first prompt>"
+     ```
+     Then run `open "<printed link>"`. A new Code session opens in the Project Folder with the first prompt filled in; tell the user to press send there.
+   - Otherwise, or if the user declines, tell them to open a new agent session in `<target_dir>` themselves.
+9. Add: type `/guide` any time to see where the work stands, and when you are ready to go live, type `/deploy`.

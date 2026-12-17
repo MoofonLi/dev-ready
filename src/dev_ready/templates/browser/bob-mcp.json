@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "python3",
+      "args": [".agents/browser/playwright_mcp.py"]
+    }
+  }
+}

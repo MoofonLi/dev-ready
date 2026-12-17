@@ -2,6 +2,28 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+### Removed
+
+- **`webapp-testing`.** Checking the app in a real browser is now built into every project (see the Browser Tool below), so `--with webapp-testing` is no longer accepted. Updating an older project tells you it was dropped.
+
+### Added
+
+- **Ask the AI to start your app.** Every new project ships a start script (`.agents/start/start_app.py`) that the AI runs when you ask it to start the app. It opens Docker Desktop on a Mac if needed, reads which ports the app uses, and tells you by name when another project or program already holds one. It stops another dev-ready project only after you agree, and never deletes its data. Then it prepares the database, starts everything, checks that `http://localhost:8000` answers, and opens it in your browser.
+- **`/guide` shows where you are.** Type `/guide` any time to see your flow's steps in order, every skill grouped by what you type, what the AI uses on its own, and what is always on, plus where your work stands and the single next step, in your language.
+- **The AI can use a real browser with only Docker.** Every project is set up with Microsoft's Playwright browser tool, run from a pinned Docker image, for Claude, Codex, Antigravity, and IBM Bob. The AI clicks through your app and saves screenshots for `/verify` without Node.js or Chrome on your computer.
+- **Leaked passwords and keys are caught.** `/verify` scans your code for secrets with gitleaks (from a pinned Docker image), and `/deploy` scans your Git history before anything is pushed. Findings are shown with the value hidden. Add a wrongly flagged value to `.gitleaksignore` to accept it.
+- **Three new extras.** A leftover-code finder (`knip`, now recommended by default) that spots unused files and packages; structural code rules (`ast-grep`) that turn a repeated code-shape mistake into a rule; and checks on every commit (`prek`), which runs lint and the secret scan before each commit. `/verify` runs the first two when you choose them.
+- **`/wait-what`** (`mattpocock` flow) asks the AI to explain its last message again, more simply.
+
+### Changed
+
+- **Setup checks your computer first.** dev-ready now runs a quick check for `uv`, Docker, `git`, and Python before the interview. With your OK, it installs what is missing, opens Docker Desktop when it is closed, or walks you through installing Docker.
+- **The flow suggestion matches what you are building.** A fuzzy idea or first project gets Matt Pocock's skills; an app for real customers, payments, or an upcoming launch gets Addy Osmani's; large work the AI should drive gets Superpowers.
+- **Setup ends with your app running.** dev-ready offers to start the app, tells you plainly that what you see is still the starting template, and shows the `/guide` map. In Claude Desktop on a Mac, it can open your next session in the project folder with the first message already typed.
+- **The FastAPI template is updated** to its latest commit.
+
 ## [1.5.0] — 2026-12-16
 
 ### Added

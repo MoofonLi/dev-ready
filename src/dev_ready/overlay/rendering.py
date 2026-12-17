@@ -9,6 +9,7 @@ from dev_ready import __version__
 from dev_ready.errors import OverlayError
 from dev_ready.intent import Answers
 from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog
+from dev_ready.overlay.guide_map import render_guide_map
 from dev_ready.overlay.infrastructure import CANONICAL_SKILLS_ROOT
 
 TEMPLATE_SUFFIX = ".tmpl"
@@ -120,7 +121,7 @@ def template_values(
     """Return every supported template token for one resolved selection."""
     flow_guidance = _selected_flow_guidance(answers, catalog)
     readme_snippet = f"\n\n{flow_guidance.readme}" if flow_guidance.readme else ""
-    return {
+    values = {
         "project_name": answers.project_name,
         "dev_ready_version": __version__,
         "engineering_flow_guidance": flow_guidance.rules,
@@ -128,7 +129,21 @@ def template_values(
         "documentation_guidance": _DOCUMENTATION_GUIDANCE,
         "architecture_ownership": _ARCHITECTURE_OWNERSHIP,
         "issue_tracker_configuration": _issue_tracker_configuration(),
+        "guide_project_map": render_guide_map(answers, catalog),
     }
+    # Pinned container images (ADR-039): `{{gitleaks_image}}`, `{{playwright_mcp_image}}`.
+    for image_id, image in catalog.images.items():
+        values[f"{image_id.replace('-', '_')}_image"] = image.reference
+    # Exact pins of programs items run (ADR-039): `{{ast_grep_requirement}}` is
+    # `ast-grep-cli==<version>`, `{{prek_requirement}}` is `prek==<version>`.
+    for items in catalog.values():
+        for item in items:
+            if item.install_requirement is not None:
+                requirement = item.install_requirement
+                values[f"{item.id.replace('-', '_')}_requirement"] = (
+                    f"{requirement.package}=={requirement.version}"
+                )
+    return values
 
 
 def render_asset(

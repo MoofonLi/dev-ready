@@ -7,7 +7,8 @@ from dev_ready.manifest.models import BUILTIN_SKILL_NAMES, STACK_SKILL_NAMES
 CANONICAL_SKILLS_ROOT: tuple[str, ...] = (".agents", "skills")
 
 _INFRASTRUCTURE_SKILL_PATHS = (
-    # Authored skills: `deploy` (ADR-034) and the Verify Skill (ADR-037).
+    # Authored skills: `deploy` (ADR-034), the Verify Skill (ADR-037), and the
+    # Guide Skill (ADR-039).
     *(
         (Path("skills", name), Path(*CANONICAL_SKILLS_ROOT, name))
         for name in BUILTIN_SKILL_NAMES
@@ -31,6 +32,22 @@ _AGENT_GUARD_HOOK_PATHS = (
     (Path("hooks", "project-rules.json"), Path(".agents", "hooks", "project-rules.json")),
 )
 
+# Start script (ADR-039): a plain script, not a skill, that starts the app and
+# proves it answers; AGENTS.md and the Generation Skill point agents to it.
+_START_SCRIPT_PATHS = (
+    (Path("start", "start_app.py"), Path(".agents", "start", "start_app.py")),
+)
+
+# Browser Tool (ADR-039): one launcher for the pinned Playwright MCP image and
+# one project-scoped MCP configuration per agent.
+_BROWSER_TOOL_PATHS = (
+    (Path("browser", "playwright_mcp.py.tmpl"), Path(".agents", "browser", "playwright_mcp.py")),
+    (Path("browser", "claude-mcp.json"), Path(".mcp.json")),
+    (Path("browser", "codex-config.toml"), Path(".codex", "config.toml")),
+    (Path("browser", "antigravity-mcp.json"), Path(".agents", "mcp_config.json")),
+    (Path("browser", "bob-mcp.json"), Path(".bob", "mcp.json")),
+)
+
 _DOCUMENTATION_SCAFFOLD_PATHS = (
     (Path("docs", "architecture.md.tmpl"), Path("docs", "architecture.md")),
     (Path("docs", "requirements.md.tmpl"), Path("docs", "requirements.md")),
@@ -45,6 +62,16 @@ def infrastructure_skill_paths() -> tuple[tuple[Path, Path], ...]:
 def agent_guard_hook_paths() -> tuple[tuple[Path, Path], ...]:
     """Return the Agent Guard Hook script and per-agent configs shipped in every project."""
     return _AGENT_GUARD_HOOK_PATHS
+
+
+def start_script_paths() -> tuple[tuple[Path, Path], ...]:
+    """Return the start script shipped in every project."""
+    return _START_SCRIPT_PATHS
+
+
+def browser_tool_paths() -> tuple[tuple[Path, Path], ...]:
+    """Return the Browser Tool launcher and per-agent MCP configs shipped in every project."""
+    return _BROWSER_TOOL_PATHS
 
 
 def documentation_scaffold_paths() -> tuple[tuple[Path, Path], ...]:

@@ -8,7 +8,7 @@
 
 Conventions: pytest, files named `test_*.py`, no network in unit tests. Network tests are deselected by default and invoked explicitly with `uv run pytest -m network`. The test suite never calls Git from inside `src/dev_ready`.
 
-CI (`.github/workflows/ci.yml`) has three jobs: `test` (offline suite and lint), `vendored-drift` (FR-16 byte equality, Design Reference list, and NOTICES sync), and `generate-and-verify` (a real generation, the stack-facts check, and a Docker Compose build, `prestart.sh`, start, and health poll).
+CI (`.github/workflows/ci.yml`) has three jobs: `test` (offline suite and lint), `vendored-drift` (FR-16 byte equality, Design Reference list, and NOTICES sync), and `generate-and-verify` (a real generation, the stack-facts check, and a start through the generated project's Start Script, which builds, runs `prestart.sh`, starts the stack, and polls its health).
 
 ## Adapters to third-party libraries are tested against the real library
 

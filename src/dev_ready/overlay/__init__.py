@@ -17,8 +17,10 @@ from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog, UpstreamPin
 from dev_ready.overlay.executable import apply_executable_modes
 from dev_ready.overlay.infrastructure import (
     agent_guard_hook_paths,
+    browser_tool_paths,
     documentation_scaffold_paths,
     infrastructure_skill_paths,
+    start_script_paths,
 )
 from dev_ready.overlay.rendering import TEMPLATE_SUFFIX as _TEMPLATE_SUFFIX
 from dev_ready.overlay.rendering import inject_mounted_enhancements as _inject_mounts
@@ -74,6 +76,8 @@ def build_overlay_content(
     for source, destination in infrastructure_skill_paths():
         collect(templates_root.joinpath(*source.parts), destination)
     for source, destination in agent_guard_hook_paths():
+        add(templates_root.joinpath(*source.parts), destination)
+    for source, destination in (*start_script_paths(), *browser_tool_paths()):
         add(templates_root.joinpath(*source.parts), destination)
 
     selected_vendored_repos: set[str] = set()

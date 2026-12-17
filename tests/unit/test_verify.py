@@ -222,6 +222,15 @@ def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
         ".agents/hooks/project-rules.json",
         ".agents/skills/verify/SKILL.md",
         ".agents/skills/verify/scripts/verify_app.py",
+        ".agents/start/start_app.py",
+        ".agents/skills/guide/SKILL.md",
+        ".agents/skills/guide/scripts/guide.py",
+        ".agents/skills/guide/project-map.json",
+        ".agents/browser/playwright_mcp.py",
+        ".mcp.json",
+        ".codex/config.toml",
+        ".agents/mcp_config.json",
+        ".bob/mcp.json",
     ],
 )
 def test_verify_requires_v1_4_overlay_files(tmp_path: Path, overlay_file: str) -> None:

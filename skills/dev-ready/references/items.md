@@ -2,16 +2,18 @@
 
 Each skill item gives the id for the step 4 command, then a bold plain label and the consequence-first sentence to use in the interview. Use the label, never the id, in any message or choice picker. Pass selected ids as a comma-separated list to `--with IDS` (omit `--with` when none are wanted; `all` and `none` are not valid ids).
 
-The Scenario Bundle (Must-Ask 6) maps to the skill items: `react-doctor` (screen health checks), `caveman` and `i-have-adhd` (the two reply helpers), `security-audit` (when the app handles logins, payments, or personal data), and `graphify` (only when the user asks for the code map). Real-browser verification is the built-in `verify` skill in every project, so `webapp-testing` is never recommended by default; it stays an optional extra so `--with webapp-testing` and Update Mode keep working for projects that chose it. Look and design language (Must-Ask 5) maps to the design items. Any `design-<slug>` automatically adds `frontend-design` through the catalog, so a product look always pairs the brand's design guide with polished frontend design craft; listing `frontend-design` as well is harmless.
+The Scenario Bundle (Must-Ask 6) maps to the skill items. Recommend by default `react-doctor` (screen health checks), `knip` (finding leftover code), and `caveman` and `i-have-adhd` (the two reply helpers), plus `security-audit` when the app handles logins, payments, or personal data. Add `graphify`, `ast-grep`, or `prek` only when the user asks for a code map, structural code rules, or checks on every commit. Real-browser verification needs no item: every project's built-in `verify` skill drives the Browser Tool. Look and design language (Must-Ask 5) maps to the design items. Any `design-<slug>` automatically adds `frontend-design` through the catalog, so a product look always pairs the brand's design guide with polished frontend design craft; listing `frontend-design` as well is harmless.
 
 ### skill items
 
 - `security-audit`: **Security check on every code review.** The app handles logins, payments, or personal data, so every code review also runs a security check.
 - `react-doctor`: **Automatic screen health check.** The agent can run an automatic health check on the app's screens and fix what it finds. Part of the Scenario Bundle's default recommendation.
-- `webapp-testing`: **Extra browser-testing scripts.** The agent gets an extra set of browser-testing helper scripts. Not recommended by default: every project already checks its screens in a real browser with the built-in `/verify`, and these scripts assume a separate dev server on port `5173` instead of the app at `http://localhost:8000`.
+- `knip`: **Find leftover code.** The agent finds and removes code the app no longer uses, so the project stays tidy as it changes. It needs Bun on this computer, which setup offers to install. Part of the Scenario Bundle's default recommendation.
 - `caveman`: **Brief answers on demand.** The agent answers briefly when switched on, which helps while implementing. The user types `/caveman` to start it and says "normal mode" to stop.
 - `i-have-adhd`: **Structured, skimmable answers on demand.** The agent makes answers structured and easy to skim, leading with the next action, when switched on. It helps while learning or thinking a problem through. The user types `/i-have-adhd` to start it and says "normal mode" to stop.
 - `graphify`: **Code map for large projects.** The agent keeps a map of the code, so it finds things faster as the project grows. It installs one small extra program (`graphifyy`), so it helps most once a codebase is large.
+- `ast-grep`: **Structural code rules.** When a coding mistake keeps coming back, the agent turns it into a rule that checks the shape of the code, so it cannot return. Nothing extra is installed.
+- `prek`: **Checks on every commit.** Before each commit, the code style is fixed and the changes are checked for passwords or keys. It installs one small extra program (`prek`) and needs Docker running when committing.
 
 ### design items
 

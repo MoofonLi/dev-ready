@@ -150,9 +150,13 @@ def test_generate_happy_path_merges_upstream_and_overlay(
         ".claude/settings.json",
         ".codex/hooks.json",
         ".bob/settings.json",
+        ".agents/browser/playwright_mcp.py",
+        ".mcp.json",
+        ".codex/config.toml",
+        ".agents/mcp_config.json",
+        ".bob/mcp.json",
     ):
         assert (target_dir / hook_file).is_file(), hook_file
-    assert not (target_dir / ".mcp.json").exists()
     assert Path("AGENTS.md") in written
     assert Path("CLAUDE.md") in written
 

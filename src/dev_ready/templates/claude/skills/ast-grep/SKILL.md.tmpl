@@ -1,0 +1,37 @@
+---
+name: ast-grep
+description: Turn a recurring code-shape mistake into a structural ast-grep rule so it cannot come back. Use after the user corrects the same pattern twice, after fixing a bug a code pattern caused, and when /verify reports an ast_grep FAIL.
+---
+
+# Structural code rules (ast-grep)
+
+`ast-grep` matches code by its structure (its syntax tree), not its text, so one rule catches a mistake however it is formatted. It runs through `uvx` at the version dev-ready pins, so nothing is installed; the first run downloads the small pinned package once.
+
+```bash
+uvx --from {{ast_grep_requirement}} ast-grep scan
+```
+
+## When to add a rule
+
+Follow the Guardrail Ratchet: when a code-shape mistake recurs (the user corrected it, a bug came from it, or review keeps finding it), add one rule for it instead of prose in `AGENTS.md`. When a plain regular expression on changed lines is enough, a `.agents/hooks/project-rules.json` rule is simpler.
+
+## Writing a rule
+
+Put one rule per file in `.ast-grep/rules/<rule-id>.yml` (`sgconfig.yml` points there):
+
+```yaml
+id: no-print-in-backend
+language: python
+severity: error
+message: Use logging instead of print() in backend code.
+files:
+  - backend/app/**/*.py
+rule:
+  pattern: print($$$ARGS)
+```
+
+1. Use `severity: error` for a rule that must block, `warning` for advice. Languages include `python`, `typescript`, and `tsx`.
+2. Prove the rule: run `uvx --from {{ast_grep_requirement}} ast-grep scan --rule .ast-grep/rules/<rule-id>.yml`, confirm it reports the bad code, fix the code, and confirm it reports nothing.
+3. Tell the user in one line what the rule now prevents.
+
+`/verify` runs every rule as its `ast_grep` layer, and an `error` match fails it. The rules belong to the user: Update Mode never changes them.

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 import shlex
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Literal, NamedTuple
@@ -26,6 +28,8 @@ ITEMS_REF_PATH = REFERENCES_DIR / "items.md"
 PROJECT_CONTEXT_REF_PATH = REFERENCES_DIR / "project-context.md"
 SETUP_REF_PATH = REFERENCES_DIR / "setup.md"
 UPDATE_REF_PATH = REFERENCES_DIR / "update.md"
+ENVIRONMENT_REF_PATH = REFERENCES_DIR / "environment.md"
+ENVIRONMENT_CHECK_PATH = SKILL_DIR / "scripts" / "environment_check.sh"
 README_PATH = REPO_ROOT / "README.md"
 INSTALL_COMMAND = "npx skills add MoofonLi/dev-ready --skill dev-ready"
 ISSUES_URL = "https://github.com/MoofonLi/dev-ready/issues"
@@ -74,6 +78,8 @@ def _all_skill_files() -> tuple[Path, ...]:
         PROJECT_CONTEXT_REF_PATH,
         SETUP_REF_PATH,
         UPDATE_REF_PATH,
+        ENVIRONMENT_REF_PATH,
+        ENVIRONMENT_CHECK_PATH,
     )
 
 
@@ -112,6 +118,7 @@ def test_skill_package_layout_and_line_budget() -> None:
 
     ref_files = sorted(p.name for p in REFERENCES_DIR.iterdir() if not p.name.startswith("."))
     assert ref_files == [
+        "environment.md",
         "flows.md",
         "items.md",
         "project-context.md",
@@ -151,7 +158,7 @@ def test_skill_examples_parse_cleanly_through_real_cli_parser() -> None:
         build_answers(args, CATALOG)
 
 
-def test_skill_procedure_covers_all_ten_steps_and_fixed_stack_facts() -> None:
+def test_skill_procedure_covers_all_eleven_steps_and_fixed_stack_facts() -> None:
     text = SKILL_PATH.read_text(encoding="utf-8")
     normalized = " ".join(text.split())
 
@@ -170,6 +177,7 @@ def test_skill_procedure_covers_all_ten_steps_and_fixed_stack_facts() -> None:
         "references/project-context.md",
         "references/setup.md",
         "references/update.md",
+        "references/environment.md",
     ):
         assert must_ask_topic in text
     assert "Project context" in text
@@ -178,8 +186,13 @@ def test_skill_procedure_covers_all_ten_steps_and_fixed_stack_facts() -> None:
     assert "undecided" in normalized.casefold()
     assert "FIRST_SUPERUSER" in text
     assert "git init" in text
-    assert "docker compose run --rm backend bash scripts/prestart.sh" in text
-    assert "docker compose watch" in text
+    assert "python3 .agents/start/start_app.py" in text
+    assert "/start" not in text.replace(".agents/start/", "")
+    assert "prestart" not in text
+    assert "docker compose watch" not in text
+    assert re.findall(r"^(\d+)\. \*\*", _section(text, "Create mode procedure", 2), re.M) == [
+        str(n) for n in range(1, 12)
+    ]
     assert "new agent session" in normalized.casefold()
     assert "/deploy" in text
 
@@ -596,7 +609,7 @@ def test_project_folder_recommends_ascii_because_docker_cannot_build_elsewhere()
 
 
 def test_hand_off_teaches_the_flow_and_the_reply_skills() -> None:
-    step = _procedure_step(10)
+    step = _procedure_step(11)
     assert "How to start" in step
     assert "references/flows.md" in step
     assert "Flow Guide" in step and "matches the Conversation Language" in step
@@ -793,7 +806,8 @@ def test_scenario_bundle_builds_in_real_browser_verification() -> None:
     recommend = bundle.split("Recommend by default:", 1)[1].split(" - ", 1)[0]
     assert "real browser" not in recommend
     assert "always built in" in bundle
-    assert "never an extra" in bundle
+    assert "never extras to pick" in bundle
+    assert "leaked passwords and keys" in bundle
 
 
 def test_fixed_facts_and_hand_off_name_verify_and_project_guard_rules() -> None:
@@ -801,25 +815,39 @@ def test_fixed_facts_and_hand_off_name_verify_and_project_guard_rules() -> None:
     assert "`verify` skill" in facts
     assert "Verification Evidence" in facts
     assert "`.agents/hooks/project-rules.json`" in facts
-    assert "/verify" in _procedure_step(10)
+    assert "/verify" in _procedure_step(11)
     assert "webapp-testing" not in _skill_text()
 
 
-def test_webapp_testing_stays_an_optional_non_default_extra() -> None:
-    assert "webapp-testing" in CATALOG.item_ids("skills")
+def test_webapp_testing_is_removed_and_browsing_is_the_built_in_browser_tool() -> None:
+    assert "webapp-testing" not in CATALOG.item_ids("skills")
     text = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
-    entry = text.split("- `webapp-testing`:", 1)[1].split(" - `", 1)[0]
-    assert "Not recommended by default" in entry
-    assert "Part of the Scenario Bundle's default recommendation" not in entry
-    assert "`--with webapp-testing`" in text
-    assert "Update Mode" in text
+    assert "webapp-testing" not in text
+    assert "Browser Tool" in text
 
 
 def test_update_mode_delivers_verify_and_never_overwrites_project_rules() -> None:
     text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
     assert ".agents/skills/verify/" in text
-    assert "never overwrite `.agents/hooks/project-rules.json`" in text
+    assert "`.agents/hooks/project-rules.json`, `.gitleaksignore`, and `.ast-grep/rules/`" in text
+    assert "never overwrite them" in text
     assert "Never add `.agents/hooks/` to a project that lacks it" in text
+
+
+def test_update_mode_delivers_guide_the_start_script_and_the_browser_tool() -> None:
+    text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
+    assert "built-in `guide` skill" in text
+    assert "project-map.json" in text
+    for path in (
+        ".agents/start/start_app.py",
+        ".agents/browser/playwright_mcp.py",
+        ".mcp.json",
+        ".codex/config.toml",
+        ".agents/mcp_config.json",
+        ".bob/mcp.json",
+    ):
+        assert f"`{path}`" in text, path
+    assert "webapp-testing" in text and "no longer offers" in text
 
 
 def test_generation_skill_states_the_unconditional_stack_skills() -> None:
@@ -849,3 +877,164 @@ def test_flows_and_update_references_cover_the_v1_5_mattpocock_skills() -> None:
     for name in ("wizard", "implement-spec", "handoff"):
         assert f"`{name}`" in update
     assert "GLOSSARY.md" in update
+
+
+def test_tool_backed_enhancements_are_offered_with_their_pins_and_consent() -> None:
+    items = {item.id: item for item in CATALOG["skills"]}
+    prek = items["prek"].install_requirement
+    setup = " ".join(SETUP_REF_PATH.read_text(encoding="utf-8").split())
+    text = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
+
+    assert f"uv tool install {prek.package}=={prek.version}" in setup
+    assert "prek install" in setup
+    assert "https://bun.sh" in setup and "consent" in setup.split("https://bun.sh", 1)[0]
+    for label in ("**Find leftover code.**", "**Structural code rules.**", "**Checks on every commit.**"):
+        assert label in text, label
+    knip = text.split("- `knip`:", 1)[1].split(" - `", 1)[0]
+    assert "Part of the Scenario Bundle's default recommendation" in knip
+    for listed_only in ("ast-grep", "prek"):
+        entry = text.split(f"- `{listed_only}`:", 1)[1].split(" - `", 1)[0]
+        assert "default recommendation" not in entry, listed_only
+
+
+# FR-82 — deterministic onboarding (ADR-039)
+
+
+def test_environment_check_runs_before_the_interview() -> None:
+    step = _procedure_step(2)
+    assert "sh scripts/environment_check.sh" in step
+    assert "references/environment.md" in step
+    for tool in ("`uv`", "`git`", "`python3`", "Docker"):
+        assert tool in step
+    assert "ask before each install" in step
+    assert "open an installed Docker Desktop" in step
+    assert "re-run the check" in step
+    assert "Never install anything silently" in step
+    assert ENVIRONMENT_CHECK_PATH.is_file()
+    assert ENVIRONMENT_CHECK_PATH.stat().st_mode & 0o111, "Environment Check is not executable"
+
+
+def test_environment_reference_installs_only_with_consent() -> None:
+    text = " ".join(ENVIRONMENT_REF_PATH.read_text(encoding="utf-8").split())
+    assert "sh scripts/environment_check.sh" in text
+    for key in ("os", "uv", "git", "python3", "docker", "docker_running", "docker_compose",
+                "docker_desktop_app", "host_app"):
+        assert f"`{key}" in text, key
+    assert "ask before each install" in text
+    assert "Install only after an explicit yes" in text
+    assert "Never ask for the password" in text
+    assert "curl -LsSf https://astral.sh/uv/install.sh | sh" in text
+    assert "xcode-select --install" in text
+    assert "open -a Docker" in text
+    assert "<https://docs.docker.com/desktop/setup/install/mac-install/>" in text
+    assert "<https://docs.docker.com/engine/install/>" in text
+    assert "run the Environment Check again" in text
+    assert "WSL" in text
+
+
+FLOW_RECOMMENDATION_ORDER = (
+    ("still fuzzy or this is the user's first project", "the Matt Pocock flow"),
+    ("Real customers, payments, or going live soon", "Addy Osmani's flow"),
+    ("Large multi-part work the user wants the agent to drive", "Superpowers"),
+    ("otherwise", "the Matt Pocock flow"),
+)
+
+
+def test_flow_recommendation_follows_fixed_rules_first_match_wins() -> None:
+    ask = _must_ask("How much to steer", "Look and design language")
+    assert "first match wins" in ask
+    assert "question 2" in ask
+    assert "one everyday sentence" in ask
+    position = 0
+    for signal, flow in FLOW_RECOMMENDATION_ORDER:
+        rule = f"{signal} → {flow}"
+        found = ask.casefold().find(rule.casefold(), position)
+        assert found >= 0, rule
+        position = found + len(rule)
+
+    reference = " ".join(_section(FLOWS_REF_PATH.read_text(encoding="utf-8"), "Reference", 2).split())
+    assert "first match wins" in reference
+    rules = re.findall(r"\d\. ([^→]+) → `([a-z]+)`", reference)
+    assert [flow for _signal, flow in rules] == [
+        "mattpocock", "addyosmani", "superpowers", "mattpocock"
+    ]
+    assert CATALOG.default_set is not None
+    assert CATALOG.default_set.development_loop == "mattpocock"
+
+
+def test_start_offer_follows_git_setup_and_names_the_starting_template() -> None:
+    step = _procedure_step(10)
+    assert step.startswith("**Offer to start the app.**")
+    assert "Ask once" in step
+    assert "python3 .agents/start/start_app.py" in step
+    assert "exit `3`" in step and "name each holder" in step
+    assert "--stop-conflicting <project>" in step and "only after the user agrees" in step
+    assert "never stop a program outside Docker" in step
+    assert "still the starting template" in step
+    assert "ask the agent to start the app any time" in step
+    assert "git init" in _procedure_step(9)
+
+    setup = " ".join(SETUP_REF_PATH.read_text(encoding="utf-8").split())
+    assert "python3 .agents/start/start_app.py" in setup
+    assert "/start" not in setup.replace(".agents/start/", "")
+    assert "still the starting template" in setup
+    assert "prestart" not in setup.split("## 4.", 1)[1]
+    assert "docker compose watch" not in setup
+
+
+def test_hand_off_presents_the_guide_map_in_three_groups() -> None:
+    step = _procedure_step(11)
+    assert "python3 .agents/skills/guide/scripts/guide.py" in step
+    assert '"you type", "the agent uses", and "always on"' in step
+    for command in ("`/verify`", "`/guide`", "`/deploy`"):
+        assert command in step
+    assert "asking the agent to start the app runs the start script" in step
+    assert "flow's steps in order" in step
+
+
+def test_session_launch_is_offered_only_on_macos_claude_desktop() -> None:
+    step = _procedure_step(11)
+    assert "Only when the Environment Check reported `os=macos` and `host_app=claude-desktop`" in step
+    assert 'open "claude://code/new?folder=<percent-encoded absolute Project Folder>' in step
+    assert "&q=<percent-encoded first prompt>" in step
+    assert "Otherwise, or if the user declines" in step
+    assert "new agent session" in step
+
+
+def test_session_launch_link_builder_percent_encodes_folder_and_prompt() -> None:
+    setup = SETUP_REF_PATH.read_text(encoding="utf-8")
+    match = re.search(r"python3 -c '([^']+)' \"<target_dir>\" \"<first prompt>\"", setup)
+    assert match is not None
+    result = subprocess.run(
+        [sys.executable, "-c", match.group(1), "/Users/me/Desktop/bakery shop", "/grill-with-docs 一間麵包店 & café"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == (
+        "claude://code/new?folder=%2FUsers%2Fme%2FDesktop%2Fbakery%20shop"
+        "&q=%2Fgrill-with-docs%20%E4%B8%80%E9%96%93%E9%BA%B5%E5%8C%85%E5%BA%97%20%26%20caf%C3%A9"
+    )
+
+
+@pytest.mark.parametrize("flow_id", FLOW_IDS)
+def test_each_flow_has_a_first_prompt_for_the_session_launch(flow_id: str) -> None:
+    how_to_start = _section(FLOWS_REF_PATH.read_text(encoding="utf-8"), "How to start", 2)
+    block = _section(how_to_start, f"`{flow_id}`", 3)
+    (first_prompt,) = re.findall(r"^- \*\*First prompt:\*\* (.+)$", block, flags=re.MULTILINE)
+    assert "the user's own description" in first_prompt
+    commands = re.findall(r"`/([a-z0-9-]+)`", first_prompt)
+    assert commands == (["grill-with-docs"] if flow_id == "mattpocock" else [])
+
+
+def test_fixed_facts_name_start_script_guide_browser_tool_and_secret_scan() -> None:
+    facts = " ".join(_section(_skill_text(), "Fixed project facts", 2).split())
+    assert "`start` skill" not in facts
+    for fact in ("start script (`.agents/start/start_app.py`", "`guide` skill", "Browser Tool", "Secret Scan"):
+        assert fact in facts
+
+
+def test_scenario_bundle_recommends_the_leftover_code_finder() -> None:
+    bundle = _must_ask("Scenario Bundle", "Deployment Route")
+    recommend = bundle.split("Recommend by default:", 1)[1].split(" - ", 1)[0]
+    assert "leftover code" in recommend

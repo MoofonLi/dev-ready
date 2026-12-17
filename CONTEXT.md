@@ -208,12 +208,14 @@ live local stack, runs deterministic checks and database-migration alignment,
 captures visual and check proof, and produces [[Verification Evidence]].
 _Avoid_: webapp-testing (the third-party toolkit removed in v1.6), manual QA checklist, test reminder
 
-**Start Skill**:
-The dev-ready-authored, built-in `start` skill shipped in every generated
-project (ADR-039), invoked by the agent or by the user via `/start`, that
-brings the local stack up and proves `http://localhost:8000` answers. It owns
-first start and port-conflict diagnosis; the [[Verify Skill]] only observes.
-_Avoid_: launcher, run script, `dev-ready start`, first-start commands
+**Start Script**:
+The dev-ready-authored `.agents/start/start_app.py` shipped in every generated
+project (ADR-039, as amended), deliberately a plain script rather than a skill.
+The agent runs it when the user asks to start the app, at the end of setup, and
+when the [[Verify Skill]] finds the stack down; `AGENTS.md` names it. It brings
+the local stack up and proves `http://localhost:8000` answers, owning first
+start and port-conflict diagnosis; the [[Verify Skill]] only observes.
+_Avoid_: Start Skill, `/start`, launcher, `dev-ready start`, first-start commands
 
 **Guide Skill**:
 The dev-ready-authored, built-in `guide` skill shipped in every generated
@@ -309,7 +311,7 @@ _Avoid_: default selection, baseline, starter set, the cap
 Overlay content every generated project receives unconditionally: `AGENTS.md`,
 `CLAUDE.md` (`@AGENTS.md`), `.claude/skills -> ../.agents/skills`,
 `.bob/skills -> ../.agents/skills`, the [[Agent Guard Hooks]], [[Project Guard Rules]],
-the [[Deploy Skill]], the [[Verify Skill]], the [[Start Skill]], the [[Guide Skill]],
+the [[Deploy Skill]], the [[Verify Skill]], the [[Start Script]], the [[Guide Skill]],
 the [[Browser Tool]] configuration, the [[Stack Skills]], `README.md`, `docs/architecture.md`,
 `docs/requirements.md`, and `.dev-ready.json` (v6) (ADR-032, ADR-034, ADR-036,
 ADR-037, ADR-038, ADR-039).

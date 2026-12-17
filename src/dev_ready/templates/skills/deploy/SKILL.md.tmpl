@@ -77,13 +77,20 @@ The two supported Deployment Routes match upstream's workflows:
 
 ## 3. Pre-Flight Checks (Every Deployment)
 
-Run all four checks before deploying. Stop immediately and report if any check fails:
+Run all five checks before deploying. Stop immediately and report if any check fails:
 
 1. **Clean working tree**: `git status --porcelain` must be empty.
-2. **Backend and frontend tests and lint pass**: run the backend tests, backend checks, frontend checks, and type-check commands listed in `AGENTS.md`. Run the frontend Playwright tests too when the stack and browsers are available locally; CI must run them green in any case (check 4).
-3. **Alembic migrations accounted for**:
+2. **Secret Scan of the git history**, before anything is pushed or triggered. From the project root, with Docker running:
+   ```bash
+   docker run --rm -v "$PWD:/repo:ro" -w /repo {{gitleaks_image}} git . --redact --no-banner --verbose
+   ```
+   - Exit `0`: no secret in any commit; continue.
+   - Exit `1`: **stop; do not push, open a pull request, or trigger a deployment.** Tell the user in plain words which `File`, `Line`, and `Commit` hold a possible secret (the value is redacted) and that anyone who can read the repository can read every past commit. Then guide them: first rotate the key at its provider so the leaked value stops working; then move the value out of tracked files (production values belong in GitHub Secrets, Section 2) and commit; and rewrite history only with their explicit agreement. Only when the user confirms a finding is a false alarm, add its `Fingerprint` (`<commit>:<file>:<rule>:<line>`) as a line in `.gitleaksignore`, commit it, and scan again.
+   - If Docker is not running, ask the user to start Docker Desktop and scan again. Never push unscanned commits.
+3. **Backend and frontend tests and lint pass**: run the backend tests, backend checks, frontend checks, and type-check commands listed in `AGENTS.md`. Run the frontend Playwright tests too when the stack and browsers are available locally; CI must run them green in any case (check 5).
+4. **Alembic migrations accounted for**:
    - Confirm any SQLModel change in `backend/app/models.py` has a corresponding migration under `backend/app/alembic/versions/`, and verify single-head consistency (`cd backend && uv run alembic heads`).
-4. **CI is green for the commit being deployed**, before anything reaches the deploy branch:
+5. **CI is green for the commit being deployed**, before anything reaches the deploy branch:
    - **FastAPI Cloud**: a push to the branch listed in `deploy.yml` deploys at once, so never push an unverified commit there. If `HEAD` is not yet on the remote deploy branch, push it to a separate branch and open a pull request (`gh pr create`), with consent; the test workflows run on pull requests. Wait for those checks (`gh pr checks --watch`). Only when all are green, merge or push to the deploy branch (Section 4).
    - **Docker Compose on a Linux VM**: deploying is a manual dispatch, so push `HEAD` to its branch (ask first if unpushed) and inspect its runs (`gh run list --commit $(git rev-parse HEAD)`).
    - Wait while CI is still running; refuse to deploy if any check failed.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import http.client
 import io
 import shutil
 import tarfile
@@ -65,7 +66,13 @@ def _download_tarball(url: str) -> bytes:
             request, timeout=_DOWNLOAD_TIMEOUT_SECONDS
         ) as response:
             return response.read()
-    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError) as error:
+    except (
+        urllib.error.HTTPError,
+        urllib.error.URLError,
+        http.client.HTTPException,
+        TimeoutError,
+        OSError,
+    ) as error:
         raise FetchError(f"failed to download upstream tarball from {url}: {error}") from error
 
 

@@ -61,8 +61,8 @@ def _render_next_steps(answers: Answers) -> ScreenBlock:
     actions.extend(
         (
             (
-                "docker compose run --rm backend bash scripts/prestart.sh",
-                "docker compose watch   (see AGENTS.md for other commands)",
+                "python3 .agents/start/start_app.py",
+                "(or ask your agent to start the app; see AGENTS.md for other commands)",
             ),
             ("read AGENTS.md for the full picture",),
         )

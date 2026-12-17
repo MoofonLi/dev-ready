@@ -8,6 +8,7 @@ from dataclasses import replace
 import pytest
 
 import json
+import tomllib
 
 from catalog_helpers import FLOW_IDS
 from dev_ready import __version__
@@ -96,7 +97,7 @@ def test_happy_path_writes_every_component_with_substitution(tmp_path: Path) -> 
     assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
     assert not (project_dir / ".windsurf").exists()
     assert not (project_dir / ".claude" / "skills" / "security-audit" / "SKILL.md").exists()
-    assert not (project_dir / ".mcp.json").exists()
+    assert (project_dir / ".mcp.json").is_file()
     assert (project_dir / "docs" / "architecture.md").exists()
     assert (project_dir / "docs" / "requirements.md").exists()
     assert not (project_dir / "docs" / "handoffs").exists()
@@ -137,7 +138,7 @@ def test_default_set_tree_contains_structure_and_no_enhancements(tmp_path: Path)
     assert (project_dir / "docs" / "architecture.md").is_file()
     assert (project_dir / "docs" / "requirements.md").is_file()
     assert not (project_dir / ".agents" / "skills" / "security-audit").exists()
-    assert not (project_dir / ".mcp.json").exists()
+    assert (project_dir / ".mcp.json").is_file()
     assert not (project_dir / "docs" / "design-stripe.md").exists()
     assert not (project_dir / "docs" / "design-linear.md").exists()
 
@@ -163,6 +164,7 @@ def test_overlay_still_rejects_a_genuine_duplicate_destination(tmp_path: Path) -
             "docs": CATALOG["docs"],
         },
         CATALOG.default_set,
+        images=CATALOG.images,
     )
     selection = ProjectSelection.from_items(
         catalog,
@@ -403,7 +405,7 @@ def test_mandatory_loop_is_present_with_all_enhancements_disabled(tmp_path: Path
     assert not (project_dir / ".claude" / "skills" / ".gitignore").exists()
     assert not (project_dir / ".claude" / "skills" / "implement" / "SKILL.md").exists()
     assert (project_dir / ".agents" / "skills" / "implement" / "SKILL.md").is_file()
-    assert not (project_dir / ".mcp.json").exists()
+    assert (project_dir / ".mcp.json").is_file()
     assert (project_dir / "docs" / "architecture.md").is_file()
     assert (project_dir / "docs" / "requirements.md").is_file()
     assert "docs/architecture.md" in (project_dir / "AGENTS.md").read_text(
@@ -477,6 +479,7 @@ def test_flow_without_extras_renders_chain_sentence_only(
         },
         replace(CATALOG.default_set, development_loop="fixture-flow"),
         CATALOG.announced_loops,
+        images=CATALOG.images,
     )
     selection = ProjectSelection.from_items(
         catalog,
@@ -1033,27 +1036,25 @@ def test_frontend_design_alone_renders_no_pairing_line(tmp_path: Path) -> None:
     )
 
 
-def test_browser_testing_mounts_on_the_test_writing_step(tmp_path: Path) -> None:
+def test_webapp_testing_is_gone_and_the_browser_tool_ships_instead(tmp_path: Path) -> None:
+    every_extra = frozenset(
+        item.id for item in CATALOG["skills"] if item.kind != "development-loop"
+    )
     content = build_overlay_content(
-        _answers(
-            tmp_path,
-            skills_items=frozenset({"webapp-testing"}),
-            include_docs=False,
-        ),
-        CATALOG,
+        _answers(tmp_path, skills_items=every_extra, include_docs=False), CATALOG
     )
 
-    tdd = content[".agents/skills/tdd/SKILL.md"].decode("utf-8")
-    assert tdd.endswith(
-        "\n\n<!-- dev-ready:mounted-enhancements:start -->\n"
-        "## Mounted enhancements\n\n"
-        "When running this skill, also apply the enhancements selected for this project.\n\n"
-        "- **webapp-testing** — Browser-automation skill for testing web apps "
-        "end-to-end — drives a headless browser to exercise UI flows, capture "
-        "console logs, and discover elements. Vendored from anthropics/skills "
-        "(Apache-2.0). See `.agents/skills/webapp-testing`.\n"
-        "<!-- dev-ready:mounted-enhancements:end -->\n"
-    )
+    assert "webapp-testing" not in CATALOG.item_ids("skills")
+    assert not any("webapp-testing" in path for path in content)
+    assert "mounted-enhancements" not in content[".agents/skills/tdd/SKILL.md"].decode("utf-8")
+    for path in (
+        ".agents/browser/playwright_mcp.py",
+        ".mcp.json",
+        ".codex/config.toml",
+        ".agents/mcp_config.json",
+        ".bob/mcp.json",
+    ):
+        assert path in content, path
 
 
 def test_unmounted_enhancements_do_not_change_loop_skills(tmp_path: Path) -> None:
@@ -1074,6 +1075,7 @@ def test_unmounted_enhancements_do_not_change_loop_skills(tmp_path: Path) -> Non
             "docs": CATALOG["docs"],
         },
         CATALOG.default_set,
+        images=CATALOG.images,
     )
     baseline = build_overlay_content(
         Answers(
@@ -1259,7 +1261,6 @@ def test_apply_overlay_writes_vendored_skills_and_docs(tmp_path: Path) -> None:
     selected_items = frozenset(
         {
             "security-audit",
-            "webapp-testing",
             "frontend-design",
         }
     )
@@ -1398,7 +1399,6 @@ def test_apply_overlay_deselected_vendored_skills_are_absent(tmp_path: Path) -> 
 
     optional_vendored_skills = {
         "security-audit",
-        "webapp-testing",
         "frontend-design",
     }
     for skill in optional_vendored_skills:
@@ -1493,6 +1493,33 @@ def test_flow_gap_fill_skills_ship_only_with_their_flow(
 
 
 @pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+def test_start_script_ships_in_every_flow_and_every_first_start_points_to_it(
+    tmp_path: Path, flow_id: str
+) -> None:
+    """FR-81 (amended): a plain start script, not a skill, owns the first start."""
+    selection = ProjectSelection.from_items(
+        CATALOG, skills=frozenset({flow_id}), docs_items=frozenset()
+    )
+    content = build_overlay_content(
+        Answers("my-app", tmp_path / flow_id, selection), CATALOG
+    )
+    assert ".agents/start/start_app.py" in content
+    assert not any(path.startswith(".agents/skills/start/") for path in content)
+
+    for document in (
+        "AGENTS.md",
+        "README.md",
+        ".agents/skills/verify/SKILL.md",
+        ".agents/skills/verify/scripts/verify_app.py",
+    ):
+        text = content[document].decode("utf-8")
+        assert ".agents/start/start_app.py" in text, document
+        assert "/start" not in text.replace(".agents/start/", ""), document
+        assert "First start:" not in text, document
+    assert "docker compose run --rm backend" not in content["README.md"].decode("utf-8")
+
+
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
 def test_deploy_skill_ships_in_every_flow_and_disables_model_invocation(
     tmp_path: Path, flow_id: str
 ) -> None:
@@ -1525,6 +1552,80 @@ def test_deploy_skill_ships_in_every_flow_and_disables_model_invocation(
     assert "changelog" in lower
     assert "vercel" in lower
     assert "architecture" in lower
+
+
+def test_secret_scan_runs_the_pinned_gitleaks_image_in_verify_and_before_any_deploy_push(
+    tmp_path: Path,
+) -> None:
+    image = load_default_manifest().images["gitleaks"].reference
+    content = build_overlay_content(_answers(tmp_path), CATALOG)
+    runner = content[".agents/skills/verify/scripts/verify_app.py"].decode("utf-8")
+    deploy = content[".agents/skills/deploy/SKILL.md"].decode("utf-8")
+    verify = content[".agents/skills/verify/SKILL.md"].decode("utf-8")
+    agents = content["AGENTS.md"].decode("utf-8")
+
+    assert f'GITLEAKS_IMAGE = "{image}"' in runner
+    assert "{{" not in runner and "{{" not in deploy
+    assert "| `secret_scan` |" in verify
+    assert ".gitleaksignore" in verify
+    assert "Secret Scan" in agents and "/deploy" in agents
+
+    preflight = deploy.split("## 3. Pre-Flight Checks", 1)[1].split("## 4.", 1)[0]
+    scan = preflight.index(f"{image} git . --redact --no-banner --verbose")
+    assert scan < preflight.index("gh pr create")
+    assert scan < preflight.index("push `HEAD`")
+    for needle in ("rotate", ".gitleaksignore", "Never push unscanned", "Docker is not running"):
+        assert needle in preflight, needle
+
+
+def test_tool_backed_enhancements_ship_their_pinned_configuration(tmp_path: Path) -> None:
+    manifest = load_default_manifest()
+    items = {item.id: item for item in manifest.components["skills"]}
+    content = build_overlay_content(
+        _answers(tmp_path, skills_items=frozenset({"knip", "ast-grep", "prek"})), CATALOG
+    )
+    text = {
+        path: data.decode("utf-8")
+        for path, data in content.items()
+        if not path.endswith((".png", ".jpg", ".gif", ".ico", ".webp"))
+    }
+
+    knip = json.loads(text["frontend/knip.json"])
+    assert "src/client/**" in knip["ignore"]
+    assert "sgconfig.yml" in text and ".ast-grep/rules/README.md" in text
+    ast_grep = items["ast-grep"].install_requirement
+    assert f"uvx --from {ast_grep.package}=={ast_grep.version} ast-grep scan" in text[
+        ".agents/skills/ast-grep/SKILL.md"
+    ]
+    prek = items["prek"].install_requirement
+    assert f"uv tool install {prek.package}=={prek.version}" in text[".agents/skills/prek/SKILL.md"]
+    hooks = tomllib.loads(text["prek.toml"])["repos"][0]["hooks"]
+    assert [hook["id"] for hook in hooks] == ["ruff", "ruff-format", "biome", "secret-scan"]
+    assert manifest.images["gitleaks"].reference in hooks[-1]["entry"]
+    for path in (".agents/skills/ast-grep/SKILL.md", ".agents/skills/prek/SKILL.md", "prek.toml"):
+        assert "{{" not in text[path], path
+    assert ".pre-commit-config.yaml" not in content
+
+    review = text[".agents/skills/code-review/SKILL.md"]
+    assert "See `.agents/skills/knip`." in review
+    assert "See `.agents/skills/ast-grep`." in review
+
+
+def test_knip_injects_its_pinned_package_and_script(tmp_path: Path) -> None:
+    manifest = load_default_manifest()
+    project_dir = tmp_path / "project"
+    (project_dir / "frontend").mkdir(parents=True)
+    (project_dir / "frontend" / "package.json").write_text(
+        '{"name": "frontend", "scripts": {}, "devDependencies": {}}', encoding="utf-8"
+    )
+    answers = _answers(tmp_path, skills_items=frozenset({"knip"}))
+
+    apply_overlay(answers, project_dir, manifest.components, PIN, manifest.vendored)
+
+    package = json.loads((project_dir / "frontend" / "package.json").read_text(encoding="utf-8"))
+    knip = next(item for item in manifest.components["skills"] if item.id == "knip")
+    assert package["devDependencies"]["knip"] == knip.pin
+    assert package["scripts"]["knip"] == "knip"
 
 
 @pytest.mark.parametrize("skill", ["security-audit"])
@@ -1596,7 +1697,6 @@ def test_apply_overlay_mixed_vendored_skills_selection(tmp_path: Path) -> None:
     assert Path(".claude/skills/.gitignore") not in written
 
     deselected_vendored = {
-        "webapp-testing",
         "frontend-design",
     }
     for skill in deselected_vendored:
@@ -1611,16 +1711,12 @@ def test_anthropics_skills_selection_and_license_propagation(tmp_path: Path) -> 
 
     answers = _answers(
         tmp_path,
-        skills_items=frozenset({"webapp-testing", "frontend-design"}),
+        skills_items=frozenset({"frontend-design"}),
     )
 
     written = apply_overlay(answers, project_dir, manifest.components, PIN, manifest.vendored)
 
     expected_files = [
-        ".agents/skills/webapp-testing/SKILL.md",
-        ".agents/skills/webapp-testing/LICENSE.txt",
-        ".agents/skills/webapp-testing/scripts/with_server.py",
-        ".agents/skills/webapp-testing/examples/console_logging.py",
         ".agents/skills/frontend-design/SKILL.md",
         ".agents/skills/frontend-design/LICENSE.txt",
     ]
@@ -1641,17 +1737,16 @@ def test_anthropics_skills_deselected_not_written(tmp_path: Path) -> None:
 
     apply_overlay(answers, project_dir, manifest.components, PIN, manifest.vendored)
 
-    assert not (project_dir / ".claude" / "skills" / "webapp-testing").exists()
     assert not (project_dir / ".claude" / "skills" / "frontend-design").exists()
 
 
 def test_render_stamp_records_selected_optional_skills_and_docs(tmp_path: Path) -> None:
-    answers = _answers(tmp_path, skills_items=frozenset({"webapp-testing"}))
+    answers = _answers(tmp_path, skills_items=frozenset({"react-doctor"}))
     raw = render_stamp(answers, PIN)
     data = json.loads(raw)
     assert data["stamp_version"] == 6
     assert data["flow"] == "mattpocock"
-    assert "webapp-testing" in data["with"]
+    assert "react-doctor" in data["with"]
 
 
 def test_claude_md_contains_karpathy_guardrails(tmp_path: Path) -> None:
@@ -1711,7 +1806,7 @@ def test_generated_agents_md_describes_stack_commands_and_standards_source(
         assert fact in agents_md
 
     for command in (
-        "docker compose run --rm backend bash scripts/prestart.sh",
+        "python3 .agents/start/start_app.py",
         "docker compose watch",
         "docker compose down",
         "cd backend && uv run fastapi dev app/main.py",
@@ -2043,6 +2138,7 @@ def test_declared_convention_with_missing_asset_is_overlay_error(
         },
         replace(CATALOG.default_set, development_loop="fixture-flow"),
         CATALOG.announced_loops,
+        images=CATALOG.images,
     )
     selection = ProjectSelection.from_items(
         catalog,

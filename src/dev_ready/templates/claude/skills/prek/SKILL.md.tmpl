@@ -1,0 +1,29 @@
+---
+name: prek
+description: Run checks before every commit with prek - ruff on the backend, Biome on the frontend, and the Secret Scan. Use when setting up commit checks, when a hook blocks a commit, or when the user asks to change what runs on commit.
+---
+
+# Checks on every commit (prek)
+
+`prek` runs the hooks in `prek.toml` before each `git commit`:
+
+| Hook | What it does |
+|---|---|
+| `ruff`, `ruff-format` | `ruff check --fix` and `ruff format` on changed backend Python files, with the backend's own locked ruff (`uv run --project backend`) |
+| `biome` | `bun run lint` (Biome) on the frontend; skipped with a message when Bun or the frontend packages are missing |
+| `secret-scan` | The Secret Scan: the pinned gitleaks image over the staged changes. It needs Docker running |
+
+## Install (once, with consent)
+
+1. Check `prek --version`. If prek is missing or not the pinned version, explain that commit checks need one small program and **ask before installing** it:
+   ```bash
+   uv tool install {{prek_requirement}}
+   ```
+2. Only in a Git repository (`git rev-parse --git-dir` succeeds), ask before turning the checks on, then run `prek install`. From then on every commit runs them.
+
+## When a hook blocks a commit
+
+- Read the hook's output (or run `prek run --all-files`), fix what it reports, stage, and commit again. Hooks that fix files (`ruff`, `biome`) leave their fixes unstaged: review and stage them.
+- **A Secret Scan finding**: never commit it. Move the value out of tracked files and tell the user to rotate the key. Only for a false alarm the user confirms, add its fingerprint to `.gitleaksignore`.
+- **Docker is not running**: start Docker Desktop and commit again.
+- Never run `git commit --no-verify` unless the user explicitly asks for it.

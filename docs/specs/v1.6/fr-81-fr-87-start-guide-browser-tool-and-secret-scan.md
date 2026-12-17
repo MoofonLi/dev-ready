@@ -1,6 +1,6 @@
 # FR-81 – FR-87 — v1.6: Start Skill, Guide Skill, Browser Tool, Secret Scan, deterministic onboarding, and tool-backed Enhancements
 
-Status: **Accepted** by Moofon (2026-12-17) after the `grill-with-docs` session that produced ADR-039.
+Status: **Accepted** by Moofon (2026-12-17) after the `grill-with-docs` session that produced ADR-039. **Amended** 2026-12-17 by Moofon during implementation: FR-81's Start Skill is a Start Script (see FR-81 and ADR-039's amendment).
 
 Version: v1.6.0 · Branch: `v1.6` · Review base: the commit that adds this accepted spec.
 
@@ -65,6 +65,8 @@ Moofon built a bookstore shop ("新舊書屋") with v1.5.0 from Claude Desktop's
 ## Requirements
 
 ### FR-81 — Start Skill (ADR-039)
+
+> **Amendment (2026-12-17).** The start logic ships as the **Start Script** `.agents/start/start_app.py`, not as a skill: no `.agents/skills/start/`, no `/start`, and `start` is not reserved. Items 1, 3, and 4 below read accordingly — Overlay Infrastructure ships and inspects the script; the generated `AGENTS.md` Commands line names it, and the script's `ACTION` lines carry the `--stop-conflicting` consent rule; and every first-start instruction tells the user to ask the agent to start the app, or names the script. Item 2's contract and item 5's CI dogfooding are unchanged. Elsewhere in this spec, read "Start Skill" as the Start Script and "`/start`" as asking the agent to start the app.
 
 1. **Overlay Infrastructure.** Add `start` to the built-in skill names (alongside `deploy` and `verify`), materialized unconditionally into `.agents/skills/start/`, verified by inspection, and reserved against Catalog Item id and flow-step collisions. Keep its executable script mode declared like `verify_app.py`.
 2. **Script contract** (standard library only, never installs anything, run from the project root as `python3 .agents/skills/start/scripts/start_app.py`):
@@ -183,12 +185,12 @@ Each step ends with `uv run pytest` and `uv run ruff check .` green and is one C
 
 ## Review checklist (for the reviewing session)
 
-- [ ] `start` and `guide` ship unconditionally, are inspected, and are collision-guarded; `/start` resolves ports from Compose, reports holders, stops only with `--stop-conflicting`, never runs `down` or `-v`, repairs half-broken containers, proves health, and opens the browser; CI starts generated projects through it.
-- [ ] Every first-start instruction (generated `AGENTS.md` and README, `setup.md`, Verify Skill, root READMEs, Flow Guides) points to `/start`.
-- [ ] The Environment Check script reports every key, never changes anything, and the Generation Skill installs only with consent, applies the flow recommendation rules, offers the start, states the template notice, shows the Guide map, and gates the Session Launch on macOS plus Claude Desktop with a confirmed real-machine result or the manual fallback.
-- [ ] The Browser Tool runs the pinned Playwright MCP image through the project launcher for Claude and Codex (and Antigravity and IBM Bob only where confirmed); `webapp-testing` is gone everywhere.
-- [ ] The Secret Scan pin runs in `/verify` (fresh projects clean, `.gitleaksignore` honoured, SKIP without Docker) and in `/deploy` before any push.
-- [ ] `knip` (default-recommended), `ast-grep`, and `prek` are pinned Catalog Items with wrapper skills and, for knip and ast-grep, Verify layers; `items.md` and the Scenario Bundle match.
-- [ ] `mattpocock` has 19 skills including byte-identical `wait-what`; bundled-manifest tests assert pin shape; the base template is bumped through the full gate.
-- [ ] `AGENTS.md <= 75` lines across all flows and selections, `SKILL.md < 150`, `roadmap.md < 60`; four-language READMEs and Flow Guides in lockstep.
-- [ ] `uv run pytest`, `uv run ruff check .`, `sync_vendored.py --check`, `sync_design_references.py --check`, `check_notices_sync.py`, `uv run pytest -m network`, and real generation + `check_stack_facts.py` all pass.
+- [x] The Start Script (`.agents/start/start_app.py`, not a skill) and the `guide` skill ship unconditionally and are inspected; `guide` is collision-guarded; the Start Script resolves ports from Compose, reports holders, stops only with `--stop-conflicting`, never runs `down` or `-v`, repairs half-broken containers, proves health, and opens the browser; CI starts generated projects through it.
+- [x] Every first-start instruction (generated `AGENTS.md` and README, `setup.md`, Verify Skill, root READMEs, Flow Guides) points to the Start Script or to asking the agent to start the app, and no `/start` remains.
+- [x] The Environment Check script reports every key, never changes anything, and the Generation Skill installs only with consent, applies the flow recommendation rules, offers the start, states the template notice, shows the Guide map, and gates the Session Launch on macOS plus Claude Desktop with a confirmed real-machine result or the manual fallback.
+- [x] The Browser Tool runs the pinned Playwright MCP image through the project launcher for Claude and Codex (and Antigravity and IBM Bob only where confirmed); `webapp-testing` is gone everywhere.
+- [x] The Secret Scan pin runs in `/verify` (fresh projects clean, `.gitleaksignore` honoured, SKIP without Docker) and in `/deploy` before any push.
+- [x] `knip` (default-recommended), `ast-grep`, and `prek` are pinned Catalog Items with wrapper skills and, for knip and ast-grep, Verify layers; `items.md` and the Scenario Bundle match.
+- [x] `mattpocock` has 19 skills including byte-identical `wait-what`; bundled-manifest tests assert pin shape; the base template is bumped through the full gate.
+- [x] `AGENTS.md <= 75` lines across all flows and selections, `SKILL.md < 150`, `roadmap.md < 60`; four-language READMEs and Flow Guides in lockstep.
+- [x] `uv run pytest`, `uv run ruff check .`, `sync_vendored.py --check`, `sync_design_references.py --check`, `check_notices_sync.py`, `uv run pytest -m network`, and real generation + `check_stack_facts.py` all pass.

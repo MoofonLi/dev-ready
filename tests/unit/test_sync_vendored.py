@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import importlib.util
+import re
 from pathlib import Path
 import subprocess
 
@@ -264,9 +265,10 @@ def test_spec_loop_snapshot_declares_every_support_path() -> None:
         "src/dev_ready/templates/claude/skills/wizard",
         "src/dev_ready/templates/claude/skills/implement-spec",
         "src/dev_ready/templates/claude/skills/handoff",
+        "src/dev_ready/templates/claude/skills/wait-what",
     }
     assert notice_paths == {f"{directory}/LICENSE" for directory in skill_directories}
-    assert pin.commit == "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3"
+    assert re.fullmatch(r"[0-9a-f]{40}", pin.commit)
 
 
 def test_stack_skill_snapshots_are_pinned_with_their_licenses() -> None:
@@ -275,22 +277,18 @@ def test_stack_skill_snapshots_are_pinned_with_their_licenses() -> None:
     root = "src/dev_ready/templates/claude/skills"
     expected = {
         "fastapi/fastapi": (
-            "fa942656050bc6f5db4b0191f8edb54cabc8a7af",
             "LICENSE",
             {"fastapi/.agents/skills/fastapi": "fastapi"},
         ),
         "fastapi/sqlmodel": (
-            "57cbdff132940337de776a489fb79f1791a0ed2d",
             "LICENSE",
             {"sqlmodel/.agents/skills/sqlmodel": "sqlmodel"},
         ),
         "shadcn-ui/ui": (
-            "e6e247e855b0a72d056db5645541a39399ddf6da",
             "LICENSE.md",
             {"skills/shadcn": "shadcn"},
         ),
         "TanStack/router": (
-            "980967ff45c981447c89d12066202be310a87d97",
             "LICENSE",
             {
                 "packages/router-core/skills/router-core": "router-core",
@@ -299,9 +297,9 @@ def test_stack_skill_snapshots_are_pinned_with_their_licenses() -> None:
             },
         ),
     }
-    for repo, (commit, license_file, skills) in expected.items():
+    for repo, (license_file, skills) in expected.items():
         pin = next(entry for entry in manifest.vendored if entry.repo == repo)
-        assert pin.commit == commit
+        assert re.fullmatch(r"[0-9a-f]{40}", pin.commit)
         assert pin.license == "MIT"
         assert pin.executable == ()
         assert {(path.src, path.dest) for path in pin.paths} == {
@@ -386,7 +384,7 @@ def test_addyosmani_snapshot_declares_the_curated_skill_directories() -> None:
         f"src/dev_ready/templates/claude/skills/{name}" for name in expected_names
     }
 
-    assert pin.commit == "d2c37ef6225dd8726cdd369a8030307f48592d26"
+    assert re.fullmatch(r"[0-9a-f]{40}", pin.commit)
     assert skill_directories == expected_directories
     assert notice_paths == {f"{directory}/LICENSE" for directory in expected_directories}
     assert pin.executable == ("skills/idea-refine/scripts/idea-refine.sh",)

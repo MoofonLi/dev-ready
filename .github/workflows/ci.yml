@@ -57,9 +57,10 @@ jobs:
 
   # FR-5 lives here, not on the user's machine (docs/architecture.md,
   # Deployment Architecture): generate a real project against the
-  # manifest-pinned commit, then build and boot it with Docker Compose and
-  # poll the backend health endpoint. This is the verification gate every
-  # PR — including upstream-bump PRs (ADR-002) — must pass.
+  # manifest-pinned commit, then build and boot it with the generated Start
+  # Script and prove the backend health endpoint answers. This is the
+  # verification gate every PR — including upstream-bump PRs (ADR-002) — must
+  # pass.
   generate-and-verify:
     needs: test
     runs-on: ubuntu-latest
@@ -76,36 +77,12 @@ jobs:
       - name: Check generated stack facts
         run: uv run python scripts/check_stack_facts.py demo-app
 
-      - name: Build containers
+      # Dogfood the start script (ADR-039): users start their app with the same
+      # script, so CI proves it resolves the ports, runs prestart, brings the
+      # stack up, and gets `true` from the health check on port 8000.
+      - name: Start the app with the start script
         working-directory: demo-app
-        run: docker compose build
-
-      - name: Prepare database and initial data
-        working-directory: demo-app
-        run: docker compose run --rm backend bash scripts/prestart.sh
-
-      - name: Start containers
-        working-directory: demo-app
-        run: docker compose up -d
-
-      - name: Wait for backend health check
-        working-directory: demo-app
-        run: |
-          # GET /api/v1/utils/health-check/ on port 8000, confirmed against
-          # the manifest-pinned snapshot's compose.yml healthcheck and
-          # backend/app/api/routes/utils.py. Bounded retries, ~120s budget
-          # total — never an unbounded loop.
-          attempts=24
-          for i in $(seq 1 "$attempts"); do
-            if curl -fsS http://localhost:8000/api/v1/utils/health-check/; then
-              echo "backend is healthy"
-              exit 0
-            fi
-            echo "waiting for backend (attempt $i/$attempts)..."
-            sleep 5
-          done
-          echo "backend did not become healthy within the time budget"
-          exit 1
+        run: python3 .agents/start/start_app.py --no-browser
 
       - name: Show container logs on failure
         # Guarded on the generate step: if setup or generation failed there is

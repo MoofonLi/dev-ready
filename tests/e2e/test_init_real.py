@@ -45,7 +45,15 @@ def test_init_real_end_to_end(
     assert (target_dir / "docs/architecture.md").is_file()
     assert (target_dir / "docs/requirements.md").is_file()
     assert not (target_dir / ".agents/skills/caveman").exists()
-    assert not (target_dir / ".mcp.json").exists()
+    # The Browser Tool is the only MCP server a project configures (ADR-039).
+    mcp = json.loads((target_dir / ".mcp.json").read_text(encoding="utf-8"))
+    assert mcp == {
+        "mcpServers": {
+            "playwright": {"command": "python3", "args": [".agents/browser/playwright_mcp.py"]}
+        }
+    }
+    for path in (".agents/start/start_app.py", ".agents/skills/guide/project-map.json"):
+        assert (target_dir / path).is_file(), path
     stamp = json.loads((target_dir / ".dev-ready.json").read_text(encoding="utf-8"))
     assert stamp["stamp_version"] == 6
     assert stamp["flow"] == "mattpocock"
