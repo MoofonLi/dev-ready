@@ -1,6 +1,6 @@
 # FR-88 – FR-91 — v1.7: Second Review, coding-tools question, motion, and IBM Bob wording
 
-Status: **Proposed** (2026-12-22). Do not implement until Moofon accepts it and this line reads **Accepted**.
+Status: **Accepted** by Moofon (2026-12-22).
 
 Version: v1.7.0 · Branch: `v1.7` · Review base: the commit that marks this spec Accepted.
 

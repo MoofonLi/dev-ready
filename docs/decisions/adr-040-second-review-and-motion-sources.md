@@ -1,6 +1,6 @@
 # ADR-040: Second Review, the coding-tools question, and Motion Sources
 
-- Status: **Proposed** (2026-12-22), awaiting Moofon's acceptance of the v1.7 spec. Targets v1.7.0.
+- Status: **Accepted** (2026-12-22, CEO Moofon). Targets v1.7.0.
 - Amends: ADR-020 (one narrow two-party review returns; the Handoff Protocol stays retired), ADR-035 and ADR-036 (the interview gains one Must-Ask, making eight, and the look question also settles movement), ADR-036 and ADR-037 (one folder is exempt from the `useEffect` guard; IBM Bob stays supported but is no longer named in the READMEs or the interview), and ADR-039 (Overlay Infrastructure gains the Second Review Skill).
 - Binding: ADR-002, ADR-003, ADR-008/ADR-009/FR-16 (vendored flow skills stay byte-identical), ADR-016/ADR-033, ADR-022, ADR-031, and ADR-032 (no new CLI subcommand).
 

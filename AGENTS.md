@@ -12,7 +12,6 @@ Current phase: **v1.6.0 released** (governed by [ADR-039](docs/decisions/adr-039
 
 Moofon does not read code. Report progress to him in plain Traditional Chinese.
 
-- **Accepting:** the v1.7 spec is **Proposed**. When Moofon accepts it, set the Status lines of the spec and ADR-040 to **Accepted** with the date and commit that.
 - **Implementing (triggered by `"實作 v1.7"`):**
   - Read [ADR-040](docs/decisions/adr-040-second-review-and-motion-sources.md) and [docs/specs/v1.7/fr-88-fr-91-second-review-and-motion.md](docs/specs/v1.7/fr-88-fr-91-second-review-and-motion.md) first.
   - Start only when the spec's Status line reads **Accepted**. If it does not, stop and tell Moofon.
