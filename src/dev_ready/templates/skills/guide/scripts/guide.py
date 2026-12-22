@@ -31,7 +31,6 @@ BROWSER_TOOL_FILES = (
     ("Claude", ".mcp.json"),
     ("Codex", ".codex/config.toml"),
     ("Antigravity", ".agents/mcp_config.json"),
-    ("IBM Bob", ".bob/mcp.json"),
 )
 WORK_LABELS = {"specs": "Specs", "tickets": "Tickets", "plans": "Plans"}
 

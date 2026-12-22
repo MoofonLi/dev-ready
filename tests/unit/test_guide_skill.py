@@ -128,7 +128,7 @@ def test_a_fresh_project_shows_its_flow_extras_and_grouped_skills(tmp_path: Path
     assert "- Git: not a Git repository yet" in out
     assert "- App: not running (ask the agent to start the app)" in out
     assert "- Specs: none yet" in out and "- Tickets: none yet" in out
-    assert "Browser Tool: configured for Claude, Codex, Antigravity, IBM Bob" in out
+    assert "Browser Tool: configured for Claude, Codex, Antigravity" in out
     assert "**Find leftover code** (`knip`; also used in code-review)" in out
     assert "**Checks on every commit** (`prek`)" in out
     sections = out.split("### ")

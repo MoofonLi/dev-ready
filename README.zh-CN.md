@@ -35,8 +35,6 @@ codex plugin marketplace add MoofonLi/dev-ready
 agy plugin install https://github.com/MoofonLi/dev-ready
 ```
 
-**IBM Bob**：把 `MoofonLi/dev-ready` 添加为插件来源，再安装 `dev-ready`。
-
 **其他工具**（在终端里运行；要先装 [Node.js](https://nodejs.org/) 才有 `npx`）
 
 ```bash
@@ -61,8 +59,8 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 - **一个能跑的应用**：FastAPI、React、PostgreSQL 加 Docker Compose，用的是 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定版本。打开 `http://localhost:8000` 就能看到；测试时发出的邮件，会被 Mailpit 拦下来给你看。
 - **启动和导览**：请 AI 启动应用（如果另一个项目已经占用它要的端口，AI 会告诉你是哪一个，先问过你才暂停它，数据都会保留）；输入 `/guide` 看项目里有什么、做到哪里、下一步做什么。
-- **哪个 AI 编程工具都能用**：Claude、Codex、Antigravity 和 IBM Bob 读的是同一份说明（`AGENTS.md`）和同一套技能（`.agents/skills/`，也链接到 `.claude/skills` 和 `.bob/skills`）。
-- **给 AI 加上护栏**：`.agents/hooks/guard.py` 会拦住 AI 常犯的错：手动改本该自动生成的代码；用 `docker compose down -v` 把数据库清空，或用 `git push --force`、`git reset --hard` 这类 Git 命令把成果丢掉（Claude 和 Antigravity 会先问你，Codex 和 IBM Bob 直接拒绝）；用 `@ts-ignore`、在页面里新加 `useEffect` 这类把问题藏起来的偷懒写法；以及改完文件没检查就收工，就算你全程只用 Docker 也一样。发现 AI 一再犯同一个错时，把你自己的规则加进 `.agents/hooks/project-rules.json`。
+- **哪个 AI 编程工具都能用**：Claude、Codex 和 Antigravity 读的是同一份说明（`AGENTS.md`）和同一套技能（`.agents/skills/`，也链接到 `.claude/skills`）。
+- **给 AI 加上护栏**：`.agents/hooks/guard.py` 会拦住 AI 常犯的错：手动改本该自动生成的代码；用 `docker compose down -v` 把数据库清空，或用 `git push --force`、`git reset --hard` 这类 Git 命令把成果丢掉（Claude 和 Antigravity 会先问你，Codex 直接拒绝）；用 `@ts-ignore`、在页面里新加 `useEffect` 这类把问题藏起来的偷懒写法；以及改完文件没检查就收工，就算你全程只用 Docker 也一样。发现 AI 一再犯同一个错时，把你自己的规则加进 `.agents/hooks/project-rules.json`。
 - **官方框架知识**：每个项目都附带 FastAPI、SQLModel、shadcn/ui 和 TanStack Router（搭配 TanStack Query）的官方技能，AI 会照着各框架自己当前的建议写代码，而不是凭记忆猜。
 - **说「做好了」之前先拿出证据**：AI 在说改动完成之前，会先运行 `/verify`：检查运行中的应用、用真正的浏览器点过改过的页面并截图存下来、跑测试、找出不小心留在代码里的密码和密钥，再清楚告诉你哪些通过、哪些失败、哪些不得不跳过。浏览器跑在 Docker 里，不用另外安装。你也可以随时自己输入 `/verify`。
 - **一套和 AI 协作的方法**：三种开发流程任选一种（见下面）；两份起步文档，记录你要做什么（`docs/requirements.md`）和怎么做（`docs/architecture.md`）；项目 `README.md` 里还有一张表，告诉你什么情况用哪个技能。

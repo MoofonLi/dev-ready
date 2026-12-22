@@ -539,12 +539,11 @@ def test_old_per_skill_must_asks_are_gone() -> None:
         assert label not in must_asks
 
 
-def test_fixed_facts_name_both_skill_links_and_the_guard_hooks() -> None:
+def test_fixed_facts_name_the_skill_link_and_the_guard_hooks() -> None:
     facts = " ".join(_section(_skill_text(), "Fixed project facts", 2).split())
     assert ".claude/skills -> ../.agents/skills" in facts
-    assert ".bob/skills -> ../.agents/skills" in facts
     assert "Agent Guard Hooks" in facts
-    for agent in ("Claude", "Codex", "Antigravity", "IBM Bob"):
+    for agent in ("Claude", "Codex", "Antigravity"):
         assert agent in facts
 
 
@@ -619,7 +618,6 @@ def test_hand_off_teaches_the_flow_and_the_reply_skills() -> None:
     assert "do not conflict" in step
     assert "/graphify ." in step
     assert "Codex" in step and "/hooks" in step
-    assert ".bob/skills" in step
 
 
 def test_every_graphify_install_matches_the_manifest_pin() -> None:
@@ -792,13 +790,31 @@ def test_readmes_document_both_install_channels_and_their_updates(suffix: str) -
     assert INSTALL_COMMAND in quick_start
     for line in PLUGIN_INSTALL_LINES:
         assert line in quick_start, (suffix, line)
-    for agent in ("Claude Desktop", "Claude Code", "Codex", "Antigravity", "IBM Bob"):
+    for agent in ("Claude Desktop", "Claude Code", "Codex", "Antigravity"):
         assert agent in quick_start, (suffix, agent)
     assert "MoofonLi/dev-ready" in quick_start
     assert "npx skills update dev-ready" in text
     assert "/plugin marketplace update dev-ready" in text
-    assert ".bob/skills" in text
     assert ".agents/hooks/guard.py" in text
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        *(f"README{suffix}.md" for suffix in ("", ".fr", ".zh-CN", ".zh-TW")),
+        "src/dev_ready/templates/readme/README.md.tmpl",
+        "src/dev_ready/templates/skills/guide/scripts/guide.py",
+        "skills/dev-ready/SKILL.md",
+        *(
+            f"skills/dev-ready/references/{name}.md"
+            for name in ("environment", "flows", "items", "project-context", "setup")
+        ),
+    ],
+)
+def test_readmes_and_interview_never_mention_ibm_bob(path: str) -> None:
+    """IBM Bob keeps working in generated projects, but is not advertised."""
+    text = (REPO_ROOT / path).read_text(encoding="utf-8")
+    assert not re.search(r"\bbob\b", text, re.IGNORECASE)
 
 
 def test_scenario_bundle_builds_in_real_browser_verification() -> None:

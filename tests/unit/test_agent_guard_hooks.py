@@ -1319,9 +1319,9 @@ def test_generated_agents_md_documents_four_agents_and_the_guard_hooks(project: 
     assert text.index("## Development guardrails") < text.index("**Agent Guard Hooks.**")
 
 
-def test_generated_readme_mentions_four_agents_and_the_guard_hooks(project: Path) -> None:
+def test_generated_readme_mentions_the_agents_and_the_guard_hooks(project: Path) -> None:
     text = (project / "README.md").read_text(encoding="utf-8")
-    for agent in ("Claude", "Codex", "Antigravity", "IBM Bob"):
+    for agent in ("Claude", "Codex", "Antigravity"):
         assert agent in text
     assert "Agent Guard Hooks" in text
     assert ".agents/hooks/guard.py" in text

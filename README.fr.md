@@ -35,8 +35,6 @@ Installez ensuite `dev-ready` depuis ce nouveau marketplace.
 agy plugin install https://github.com/MoofonLi/dev-ready
 ```
 
-**IBM Bob** : ajoutez le dépôt `MoofonLi/dev-ready` comme source de plugins, puis installez `dev-ready`.
-
 **Tout autre agent** (dans un terminal ; il faut [Node.js](https://nodejs.org/) pour `npx`)
 
 ```bash
@@ -61,8 +59,8 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 - **Une application qui marche** : FastAPI, React, PostgreSQL et Docker Compose, à partir d'un commit figé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template). Elle tourne sur `http://localhost:8000`, et Mailpit intercepte ses e-mails pendant vos tests.
 - **Démarrer et s'orienter** : demandez à l'IA de lancer l'application (si un autre projet occupe déjà ses ports, l'IA vous dit lequel et demande avant de le mettre en pause ; ses données restent intactes), et tapez `/guide` pour voir ce que contient votre projet, où en est votre travail et la prochaine étape.
-- **Compatible avec tous les outils de code IA** : Claude, Codex, Antigravity et IBM Bob partagent les mêmes instructions (`AGENTS.md`) et les mêmes compétences (`.agents/skills/`, aussi liées en `.claude/skills` et `.bob/skills`).
-- **Des garde-fous** : `.agents/hooks/guard.py` bloque les erreurs fréquentes de l'IA : modifier à la main du code généré ; vider votre base avec `docker compose down -v` ou jeter du travail avec des commandes Git comme `git push --force` et `git reset --hard` (Claude et Antigravity vous demandent d'abord ; Codex et IBM Bob refusent) ; les rustines qui cachent un problème au lieu de le régler, comme `@ts-ignore` ou un nouveau `useEffect` dans une page ; et finir sans vérifier les fichiers modifiés, même si tout tourne dans Docker. Ajoutez vos propres règles dans `.agents/hooks/project-rules.json` dès que l'IA répète une erreur.
+- **Compatible avec tous les outils de code IA** : Claude, Codex et Antigravity partagent les mêmes instructions (`AGENTS.md`) et les mêmes compétences (`.agents/skills/`, aussi liées en `.claude/skills`).
+- **Des garde-fous** : `.agents/hooks/guard.py` bloque les erreurs fréquentes de l'IA : modifier à la main du code généré ; vider votre base avec `docker compose down -v` ou jeter du travail avec des commandes Git comme `git push --force` et `git reset --hard` (Claude et Antigravity vous demandent d'abord ; Codex refuse) ; les rustines qui cachent un problème au lieu de le régler, comme `@ts-ignore` ou un nouveau `useEffect` dans une page ; et finir sans vérifier les fichiers modifiés, même si tout tourne dans Docker. Ajoutez vos propres règles dans `.agents/hooks/project-rules.json` dès que l'IA répète une erreur.
 - **Le savoir-faire officiel des frameworks** : chaque projet inclut les compétences officielles de FastAPI, SQLModel, shadcn/ui et TanStack Router (avec TanStack Query), pour que l'IA suive les recommandations actuelles de chaque framework au lieu de se fier à sa mémoire.
 - **Des preuves avant « terminé »** : avant d'annoncer qu'un changement est fini, l'IA lance `/verify` : elle teste l'application en marche, parcourt les écrans modifiés dans un vrai navigateur et en enregistre des captures, lance les tests, cherche les mots de passe et clés oubliés dans le code, et vous dit exactement ce qui a réussi, ce qui a échoué et ce qu'elle a dû sauter. Le navigateur tourne dans Docker : rien d'autre à installer. Tapez `/verify` vous-même quand vous voulez.
 - **Une façon de travailler avec l'IA** : l'un des trois flux d'ingénierie (ci-dessous), des documents de départ sur ce que vous construisez (`docs/requirements.md`) et comment (`docs/architecture.md`), et un tableau dans le `README.md` du projet qui dit quelle compétence utiliser quand.
