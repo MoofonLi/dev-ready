@@ -57,6 +57,9 @@ def test_knip_ignores_installed_motion_components(tmp_path: Path) -> None:
     content = build_overlay_content(Answers("app", tmp_path / "app", selection), CATALOG)
     ignored = json.loads(content["frontend/knip.json"])["ignore"]
     assert "src/components/motion/**" in ignored
+    # Biome checks this file in the project and wraps lines at 80 columns.
+    lines = content["frontend/knip.json"].decode("utf-8").splitlines()
+    assert max(map(len, lines)) <= 80
 
 
 def test_second_review_checks_the_exempt_folder(tmp_path: Path) -> None:
