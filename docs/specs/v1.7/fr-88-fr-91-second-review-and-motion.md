@@ -118,12 +118,12 @@ Governing decision: **[ADR-040](../../decisions/adr-040-second-review-and-motion
 
 ## Review checklist
 
-- [ ] `second-review` ships in every project, changes no code when reviewing, and works with one tool and with two.
-- [ ] The interview asks which tools the user has, never how many agents, and records the Review Setup.
-- [ ] The look question settles movement, and `motion-ui` is selected only for some movement or lively.
-- [ ] Each Motion Source was installed for real into `components/motion/` and passed the checks.
-- [ ] The guard exemption covers only `useEffect` in that one folder.
-- [ ] No IBM Bob in the READMEs, the interview, or the `/guide` map; its project files still ship.
-- [ ] READMEs and translations match, and the question count is eight everywhere.
+- [x] `second-review` ships in every project, changes no code when reviewing, and works with one tool and with two.
+- [x] The interview asks which tools the user has, never how many agents, and records the Review Setup.
+- [x] The look question settles movement, and `motion-ui` is selected only for some movement or lively.
+- [x] Each Motion Source was installed for real into `components/motion/` and passed the checks.
+- [x] The guard exemption covers only `useEffect` in that one folder.
+- [x] No IBM Bob in the READMEs, the interview, or the `/guide` map; its project files still ship.
+- [x] READMEs and translations match, and the question count is eight everywhere.
 - [x] The two-tool check with a planted bug was run, and its result is recorded here.
   - **Result (2026-12-23):** Claude built a "duplicate an item" endpoint in a generated project with two planted bugs, a missing owner check and an overlong title, and a request that did not hint at them. Antigravity ran `/second-review`, answered **Fix first**, reported both as **must fix** with low fix risk, and added a fair finding about missing tests. It also listed the checks it could not run. A checksum of the tracked diff, untracked file list, `HEAD`, and spec was identical before and after, so it changed no project code; besides the report, it left only the ignored `.scratch/evidence/.gitignore`. `/guide` stopped listing the review as waiting.
