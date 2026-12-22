@@ -6,23 +6,9 @@ Rules for all AI agents working in this repository (`CLAUDE.md` imports this fil
 
 dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
 
-Current phase: **v1.6.0 released** (governed by [ADR-039](docs/decisions/adr-039-start-guide-browser-tool-and-secret-scan.md) and [docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md](docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md)).
-
-### v1.7 handoff note
+Current phase: **v1.7.0 released** (governed by [ADR-040](docs/decisions/adr-040-second-review-and-motion-sources.md) and [the v1.7 spec](docs/specs/v1.7/fr-88-fr-91-second-review-and-motion.md)).
 
 Moofon does not read code. Report progress to him in plain Traditional Chinese.
-
-- **Implementing (triggered by `"實作 v1.7"`):**
-  - Read [ADR-040](docs/decisions/adr-040-second-review-and-motion-sources.md) and [docs/specs/v1.7/fr-88-fr-91-second-review-and-motion.md](docs/specs/v1.7/fr-88-fr-91-second-review-and-motion.md) first.
-  - Start only when the spec's Status line reads **Accepted**. If it does not, stop and tell Moofon.
-  - Create branch `v1.7` from `main`, then follow the spec's Implementation order.
-  - Commit each step on `v1.7` without asking. Never push and never touch `main`.
-  - When done, tell Moofon to open a new agent session and say `"審查 v1.7"`.
-- **Reviewing (new agent session, triggered by `"審查 v1.7"`):**
-  - Run `code-review` on `v1.7` against the commit that marked the spec Accepted, checking the Spec axis against the spec and ADR-040.
-  - Tick every item of the spec's Review checklist.
-  - Fix and commit any issues, merge `v1.7` into `main`, push, and watch CI until it is green.
-  - Then ask Moofon once whether to publish `v1.7.0`. If yes, run the `release` skill.
 
 ## Read before writing code
 

@@ -67,19 +67,19 @@ Follow these 11 steps in order:
 1. **Ask the Conversation Language.** Ask it before anything else, as the Conversation Language section says.
 2. **Run the Environment Check and fill the gaps with consent.** Run `sh scripts/environment_check.sh` from this skill's own folder (beside this file) and keep its `key=value` report for later steps. For anything missing or stopped among `uv`, `git`, `python3`, and Docker, follow `references/environment.md`: ask before each install, open an installed Docker Desktop that is not running, walk the user through installing Docker when it is absent, and re-run the check until it passes. `git` is optional for generation itself but needed for commits, skill updates, and `/deploy`; on Windows, run everything inside WSL. Never install anything silently.
 3. **Interview the remaining Must-Asks.** Follow the Interview style and the Must-Asks order above.
-4. **Check the Project Folder, then propose one command and wait.** Run the Project Folder checks. Then summarize the choices with their ids from `references/items.md` and `references/flows.md`, and show the exact pinned CLI command (`uvx dev-ready==1.6.0 init ...`). Wait for explicit approval before executing it.
+4. **Check the Project Folder, then propose one command and wait.** Run the Project Folder checks. Then summarize the choices with their ids from `references/items.md` and `references/flows.md`, and show the exact pinned CLI command (`uvx dev-ready==1.7.0 init ...`). Wait for explicit approval before executing it.
 5. **Run the pinned CLI command.** Execute the approved command once:
 
 ```bash
-uvx dev-ready==1.6.0 init test-dev-ready --dir /Users/<user>/Desktop/test-dev-ready
+uvx dev-ready==1.7.0 init test-dev-ready --dir /Users/<user>/Desktop/test-dev-ready
 ```
 
 ```bash
-uvx dev-ready==1.6.0 init billing-portal --dir /Users/<user>/Desktop/billing-portal --flow mattpocock --with security-audit,react-doctor,knip,caveman,i-have-adhd
+uvx dev-ready==1.7.0 init billing-portal --dir /Users/<user>/Desktop/billing-portal --flow mattpocock --with security-audit,react-doctor,knip,caveman,i-have-adhd
 ```
 
 ```bash
-uvx dev-ready==1.6.0 init studio-web --dir /home/<user>/apps/studio-web --flow superpowers --with frontend-design,design-stripe,graphify
+uvx dev-ready==1.7.0 init studio-web --dir /home/<user>/apps/studio-web --flow superpowers --with frontend-design,design-stripe,graphify
 ```
 
    Treat only exit `0` as success (`2` invalid arguments, `3` tarball fetch failed, `4` destination collision, `5` verification/symlink failure). Never delete user files on failure.
