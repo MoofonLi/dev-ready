@@ -81,3 +81,15 @@ def test_it_covers_one_tool_two_tools_and_a_two_round_limit(tmp_path: Path) -> N
 def test_it_names_no_model(tmp_path: Path) -> None:
     text = _skill(tmp_path)
     assert not re.search(r"\b(opus|sonnet|haiku|fable|gpt|gemini)\b", text, re.IGNORECASE)
+
+
+def test_reviewer_preserves_round_one_and_limits_rechecks(tmp_path: Path) -> None:
+    text = _skill(tmp_path)
+    reviewer = text.split("## Reviewing (the reviewer)")[1].split("## After the report")[0]
+    assert "`request-2.md` → `report-2.md`" in reviewer
+    assert "never overwrite" in reviewer
+    assert "only the fixes" in reviewer
+    assert "uncommitted" in text
+    assert "read-only parts of `/verify`" in reviewer
+    for source in ("@motion-primitives", "@cult-ui", "@react-bits"):
+        assert source in reviewer

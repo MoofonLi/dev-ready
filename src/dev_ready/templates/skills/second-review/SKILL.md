@@ -18,8 +18,8 @@ Do this once per finished piece of work (a feature, a spec, or a bug fix), after
 
 1. Read **Review setup** under `## Project context` in `AGENTS.md`. When it is missing, treat the project as having one tool.
 2. **One tool**: check whether the code review led to fixes that nobody has reviewed since. If not, stop here; no Second Review is needed.
-3. Write the request to `.scratch/reviews/<slug>/request.md`. First create `.scratch/reviews/.gitignore` containing `*` if it is absent, so requests and reports stay out of Git. The request says:
-   - **Base**: the commit the review starts from (`git rev-parse` output). That is the commit before this work began. With one tool, it is the commit that was already reviewed.
+3. Write the request to `.scratch/reviews/<slug>/request.md`. Use a new slug for each piece of work. First create `.scratch/reviews/.gitignore` containing `*` if it is absent, so requests and reports stay out of Git. The request says:
+   - **Base**: the commit the review starts from (`git rev-parse` output). That is the commit before this work began. For a fixes-only review, use the last reviewed commit and list each finding and the exact files and hunks changed to address it. If the reviewed work was uncommitted, include the before-and-after patch for the fixes against that state. If unavailable, explain the uncertainty instead of guessing.
    - **Spec**: the path of the spec, plan, or ticket, or the user's own words when there is none.
    - **What changed**: two or three sentences.
    - **Verification Evidence**: links to the screenshots, and the check results including every `SKIP`.
@@ -32,11 +32,11 @@ Do this once per finished piece of work (a feature, a spec, or a bug fix), after
 
 **Never edit, fix, stage, or commit anything.** The only file you write is the report. If you wrote this code earlier in this same session, stop and say that a different tool or a new session has to review it.
 
-1. **Find the request.** Use the one the user names, otherwise the newest request that has no report. With no request at all, ask what to review and from which commit.
-2. **Read before judging**: the request, the spec, `AGENTS.md`, and the whole change: `git diff <base>` plus every file listed by `git ls-files --others --exclude-standard`. Open the surrounding code when a change depends on it.
-3. **Look for what would hurt the app**: behaviour the spec asked for that is missing or wrong, cases that break, lost or leaked data, missing permission checks, model changes without a migration, screens that fail on a phone, and complexity the change does not need. `frontend/src/components/motion/` may hold only components installed from a published source; report any hand-written component there. You may run read-only checks and `/verify`.
+1. **Find the request.** Use the one the user names, otherwise the newest request that has no report. Match each request to its own report in the same folder: `request.md` → `report.md`, `request-2.md` → `report-2.md`. If none is pending, say so and stop.
+2. **Read before judging**: the request, the spec, `AGENTS.md`, and the whole change: `git diff <base>` plus every file listed by `git ls-files --others --exclude-standard`. Open the surrounding code when a change depends on it. For one-tool reviews and round two, judge only the fixes identified in the request. If the scope is unclear, ask the builder for the missing patch before judging.
+3. **Look for what would hurt the app**: behaviour the spec asked for that is missing or wrong, cases that break, lost or leaked data, missing permission checks, model changes without a migration, screens that fail on a phone, and complexity the change does not need. `frontend/src/components/motion/` may hold only components installed from `@motion-primitives`, `@cult-ui`, or `@react-bits`. Report hand-written components and other sources. Flag uncertain provenance under **Not checked**. Read existing Verification Evidence first. Run only read-only checks, including read-only parts of `/verify`. Skip and report steps that write files, take screenshots, or apply fixes.
 4. **Prove each finding.** Point to the line and explain the input or step that goes wrong. Drop what you cannot support. No findings is a good result; never invent one.
-5. **Write the report** to `.scratch/reviews/<slug>/report.md`:
+5. **Write the report** to the matching path (`.scratch/reviews/<slug>/report.md` for round one). Create a new file and never overwrite an earlier report. Include:
    - **Reviewed by**: the coding tool you are running in. If it is the tool that built the work, say so.
    - **Verdict**: **Ready** when you would ship the change exactly as it is, otherwise **Fix first**. Passing tests alone never justify **Ready**.
    - **Findings**, most important first. For each: `file:line` and the evidence; what would happen to the app, in everyday words; how important it is (**must fix**, **should fix**, or **note**); and, judged separately, how risky the fix itself is (**low**, **medium**, or **high**).
@@ -47,5 +47,5 @@ Do this once per finished piece of work (a feature, a spec, or a bug fix), after
 
 1. Read the report. Check each finding against the code before acting: reviewers can be wrong. Fix what is right, and tell the user in one sentence each why you leave the rest.
 2. Run `/verify` again when a fix changed something a user can observe.
-3. If you fixed anything, ask for a check of the fixes only: write `request-2.md` in the same folder with the last reviewed state as its base and the findings you fixed or rejected. The reviewer answers in `report-2.md`.
+3. If you fixed anything, ask for a check of the fixes only: write `request-2.md` in the same folder with the last reviewed state as its base and the findings you fixed or rejected. Include the same fixes-only details as in step 3 of Asking for a review. Repeat the handover in step 4 with this request. The reviewer answers in `report-2.md`.
 4. Stop after two rounds. Put any remaining disagreement to the user in plain words, with what each choice means for the app, and let them decide.

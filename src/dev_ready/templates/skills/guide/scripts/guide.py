@@ -149,7 +149,9 @@ def waiting_review() -> list[str]:
     """The newest Second Review request without its report, if any."""
     waiting = [
         request
-        for request in REVIEWS_DIR.glob("*/request*.md")
+        for name in ("request.md", "request-2.md")
+        for request in REVIEWS_DIR.glob(f"*/{name}")
+        if request.is_file()
         if not request.with_name(request.name.replace("request", "report", 1)).is_file()
     ]
     if not waiting:

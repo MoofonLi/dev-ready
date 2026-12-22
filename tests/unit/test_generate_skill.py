@@ -512,6 +512,7 @@ def test_tools_question_sets_up_the_second_review_not_an_agent_count() -> None:
     assert "Never suggest buying or installing" in tools
     assert "one builds and" in tools and "checks" in tools
     assert "not tested" in tools
+    assert "supported tools in the generated `AGENTS.md`" in tools
     facts = " ".join(_section(_skill_text(), "Fixed project facts", 2).split())
     assert "never limits which tools" in facts
 

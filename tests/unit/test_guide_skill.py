@@ -234,3 +234,11 @@ def test_the_guide_changes_nothing(tmp_path: Path) -> None:
         for path in root.rglob("*")
     )
     assert after == before
+
+
+def test_review_notes_and_directories_are_not_requests(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    review = root / ".scratch" / "reviews" / "invoices"
+    (review / "request.md").mkdir(parents=True)
+    (review / "request-notes.md").touch()
+    assert "Second Review: " not in _guide(root)
