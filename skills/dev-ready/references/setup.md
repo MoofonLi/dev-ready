@@ -34,9 +34,9 @@ The `graphify` skill drives a separate program, `graphifyy`, pinned in dev-ready
    Install it before the first map is built: the skill would otherwise install the newest, unpinned version on its own. If the user declines, say that the code map will not work until the program is installed.
 3. Tell the user to build the first map once the project has code of their own, by typing `/graphify .` in the agent session, and that the agent then uses the map to find things faster.
 
-### Leftover-code finder (`knip`): Bun
+### Leftover-code finder (`knip`) and movement (`motion-ui`): Bun
 
-`knip` runs with Bun on this computer. Check `bun --version`. If Bun is missing, explain that finding leftover code needs Bun and ask for consent; only then install it from `https://bun.sh` (`curl -fsSL https://bun.sh/install | bash` on macOS and Linux). Then run `bun install` once inside `frontend/` so the pinned `knip` is installed. If the user declines, say that `/verify` will skip the leftover-code check.
+`knip` runs with Bun on this computer. Check `bun --version`. If Bun is missing, explain that finding leftover code needs Bun and ask for consent; only then install it from `https://bun.sh` (`curl -fsSL https://bun.sh/install | bash` on macOS and Linux). Then run `bun install` once inside `frontend/` so the pinned `knip` is installed. If the user declines, say that `/verify` will skip the leftover-code check. `motion-ui` needs the same Bun and `bun install` when the agent adds its first animated component; without Bun, the agent can still use plain CSS movement.
 
 ### Checks on every commit (`prek`)
 

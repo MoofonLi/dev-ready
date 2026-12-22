@@ -24,4 +24,4 @@ bun run knip
 3. **A finding the user wants to keep** (for example, a component kept for a planned screen): ask first, then add the narrowest entry to `frontend/knip.json` (`ignoreIssues` for one file, or `ignoreDependencies` for one package). Never ignore whole folders to make the report clean.
 4. **Never edit generated files** (`src/client/`, `src/routeTree.gen.ts`): regenerate them instead.
 
-The starting `knip.json` ignores the generated API client, the shadcn/ui library in `src/components/ui/`, and the starter template's unused packages, so a fresh project reports nothing.
+The starting `knip.json` ignores the generated API client, the shadcn/ui library in `src/components/ui/`, installed animated components in `src/components/motion/`, and the starter template's unused packages, so a fresh project reports nothing.

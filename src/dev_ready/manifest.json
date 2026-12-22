@@ -1452,6 +1452,23 @@
           ]
         },
         {
+          "id": "motion-ui",
+          "title": "Movement in the design",
+          "mount": "build",
+          "requires": [
+            "frontend-design"
+          ],
+          "description": "Skill for adding restrained, accessible movement from a short list of checked animated-component sources (Motion Primitives, Cult UI, React Bits). Bundles no components: the agent installs one into frontend/src/components/motion/ when a screen needs it.",
+          "mode": "builtin",
+          "license": "MIT",
+          "paths": [
+            {
+              "src": "claude/skills/motion-ui",
+              "dest": ".agents/skills/motion-ui"
+            }
+          ]
+        },
+        {
           "id": "caveman",
           "title": "Brief answers on demand",
           "description": "Reply skill that makes the agent answer briefly, keeping every technical fact; switched on with /caveman and off with \"normal mode\".",

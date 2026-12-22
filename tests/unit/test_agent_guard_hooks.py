@@ -801,6 +801,25 @@ def test_use_effect_in_routes_and_components_is_blocked(
 
 
 @pytest.mark.parametrize("agent", AGENTS)
+def test_installed_motion_components_may_use_effects_but_not_silence_checkers(
+    project: Path, agent: str
+) -> None:
+    """ADR-040: one folder is exempt from the `useEffect` rule, and only from that rule."""
+    motion = "frontend/src/components/motion/BlurText.tsx"
+    allowed = _write_payload(agent, project, motion, EFFECT)
+    silenced = _write_payload(agent, project, motion, EFFECT + "// @ts-ignore\n")
+    lookalike = "frontend/src/components/motion-cards/Card.tsx"
+
+    assert _is_pass_through(_run(project, agent, "PreToolUse", allowed))
+    reason = _blocked_reason(agent, _run(project, agent, "PreToolUse", silenced))
+    assert "@ts-ignore" in reason and "useEffect" not in reason
+    outside = _run(
+        project, agent, "PreToolUse", _write_payload(agent, project, lookalike, EFFECT)
+    )
+    assert "useEffect" in _blocked_reason(agent, outside)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
 def test_use_effect_in_an_edit_is_blocked(project: Path, agent: str) -> None:
     payload = _replace_payload(
         agent, project, "frontend/src/components/Card.tsx", "const a = 1", "useEffect(load, [])"

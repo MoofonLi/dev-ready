@@ -34,7 +34,7 @@ Do this once per finished piece of work (a feature, a spec, or a bug fix), after
 
 1. **Find the request.** Use the one the user names, otherwise the newest request that has no report. With no request at all, ask what to review and from which commit.
 2. **Read before judging**: the request, the spec, `AGENTS.md`, and the whole change: `git diff <base>` plus every file listed by `git ls-files --others --exclude-standard`. Open the surrounding code when a change depends on it.
-3. **Look for what would hurt the app**: behaviour the spec asked for that is missing or wrong, cases that break, lost or leaked data, missing permission checks, model changes without a migration, screens that fail on a phone, and complexity the change does not need. You may run read-only checks and `/verify`.
+3. **Look for what would hurt the app**: behaviour the spec asked for that is missing or wrong, cases that break, lost or leaked data, missing permission checks, model changes without a migration, screens that fail on a phone, and complexity the change does not need. `frontend/src/components/motion/` may hold only components installed from a published source; report any hand-written component there. You may run read-only checks and `/verify`.
 4. **Prove each finding.** Point to the line and explain the input or step that goes wrong. Drop what you cannot support. No findings is a good result; never invent one.
 5. **Write the report** to `.scratch/reviews/<slug>/report.md`:
    - **Reviewed by**: the coding tool you are running in. If it is the tool that built the work, say so.

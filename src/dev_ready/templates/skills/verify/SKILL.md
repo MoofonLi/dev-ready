@@ -48,7 +48,7 @@ Repeat `--screenshot` for each capture. Add `--skip-docker-build` only when the 
 
 | Layer | What it proves |
 |---|---|
-| `guard_rules` | No new `useEffect` in routes or components, no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in changed files |
+| `guard_rules` | No new `useEffect` in routes or components (installed ones in `components/motion/` excepted), no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in changed files |
 | `secret_scan` | The Secret Scan: the pinned gitleaks image finds no credential in tracked or untracked-but-not-ignored files, the tracked `.env` included. Values are redacted. `SKIP` when Docker is not running |
 | `live_health` | `http://localhost:8000/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit is reachable |
 | `alembic_migrations` | Exactly one Alembic head and `alembic check` finds no model change without a migration |

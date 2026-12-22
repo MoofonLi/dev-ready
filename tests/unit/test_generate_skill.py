@@ -547,6 +547,20 @@ def test_look_question_pairs_a_named_product_look_with_polished_craft() -> None:
     assert "Recommended: distinctive and polished." in look
 
 
+def test_look_question_also_settles_movement() -> None:
+    look = _must_ask("Look and design language", "Scenario Bundle")
+    for level in ("calm", "some movement", "lively"):
+        assert level in look, level
+    assert "same question" in look
+    assert "internal tools" in look and "customers see" in look
+    items = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
+    assert "Look and design language (Must-Ask 6)" in items
+    assert "Scenario Bundle (Must-Ask 7)" in items
+    assert "leave it out for calm" in items
+    context = PROJECT_CONTEXT_REF_PATH.read_text(encoding="utf-8")
+    assert "<calm | some movement | lively>" in context
+
+
 def test_scenario_bundle_is_one_consequence_first_message() -> None:
     bundle = _must_ask("Scenario Bundle", "Deployment Route")
     assert "one" in bundle and "message" in bundle
