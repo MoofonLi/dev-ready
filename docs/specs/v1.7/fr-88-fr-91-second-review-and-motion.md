@@ -125,4 +125,5 @@ Governing decision: **[ADR-040](../../decisions/adr-040-second-review-and-motion
 - [ ] The guard exemption covers only `useEffect` in that one folder.
 - [ ] No IBM Bob in the READMEs, the interview, or the `/guide` map; its project files still ship.
 - [ ] READMEs and translations match, and the question count is eight everywhere.
-- [ ] The two-tool check with a planted bug was run, and its result is recorded here.
+- [x] The two-tool check with a planted bug was run, and its result is recorded here.
+  - **Result (2026-12-23):** Claude built a "duplicate an item" endpoint in a generated project with two planted bugs, a missing owner check and an overlong title, and a request that did not hint at them. Antigravity ran `/second-review`, answered **Fix first**, reported both as **must fix** with low fix risk, and added a fair finding about missing tests. It also listed the checks it could not run. A checksum of the tracked diff, untracked file list, `HEAD`, and spec was identical before and after, so it changed no project code; besides the report, it left only the ignored `.scratch/evidence/.gitignore`. `/guide` stopped listing the review as waiting.
