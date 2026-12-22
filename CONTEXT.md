@@ -257,6 +257,25 @@ could not be run (ADR-037). Replaces unverified prose completion claims so a
 project owner can accept work without reading source code.
 _Avoid_: verbal sign-off, "should work" summary, diff walkthrough
 
+**Second Review**:
+A review of finished work by a reviewer that did not write it: a different
+coding tool when the user has one, otherwise a fresh sub-agent that checks the
+fixes made after the flow's own review. The reviewer reports and never edits
+(ADR-040, proposed for v1.7).
+_Avoid_: reviewer role, agent team, swarm, Handoff Protocol
+
+**Review Setup**:
+The line in [[Project Context]] naming which coding tool builds and which
+reviews, taken from the [[Generation Skill]]'s question about the tools the
+user has (ADR-040, proposed for v1.7).
+_Avoid_: agent count, role assignment, topology
+
+**Motion Source**:
+A third-party registry of animated components that the `motion-ui`
+[[Enhancement]] allows the user's agent to install from. dev-ready names these
+sources and bundles none of their components (ADR-040, proposed for v1.7).
+_Avoid_: animation library bundle, vendored components
+
 **Stack Skills**:
 The byte-identical third-party official framework skills (`fastapi`,
 `sqlmodel`, `shadcn`, `router-core`, `react-router`, and `router-query`)

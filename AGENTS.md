@@ -8,22 +8,22 @@ dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add 
 
 Current phase: **v1.6.0 released** (governed by [ADR-039](docs/decisions/adr-039-start-guide-browser-tool-and-secret-scan.md) and [docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md](docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md)).
 
-### v1.6 handoff note
+### v1.7 handoff note
 
 Moofon does not read code. Report progress to him in plain Traditional Chinese.
 
-- **Implementing (triggered by `"實作 v1.6"`):**
-  - Read [ADR-039](docs/decisions/adr-039-start-guide-browser-tool-and-secret-scan.md) and [docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md](docs/specs/v1.6/fr-81-fr-87-start-guide-browser-tool-and-secret-scan.md) first.
+- **Accepting:** the v1.7 spec is **Proposed**. When Moofon accepts it, set the Status lines of the spec and ADR-040 to **Accepted** with the date and commit that.
+- **Implementing (triggered by `"實作 v1.7"`):**
+  - Read [ADR-040](docs/decisions/adr-040-second-review-and-motion-sources.md) and [docs/specs/v1.7/fr-88-fr-91-second-review-and-motion.md](docs/specs/v1.7/fr-88-fr-91-second-review-and-motion.md) first.
   - Start only when the spec's Status line reads **Accepted**. If it does not, stop and tell Moofon.
-  - Create branch `v1.6` from `main`, then follow the spec's Implementation order.
-  - Commit each step on `v1.6` without asking. Never push and never touch `main`.
-  - Two checks need Moofon's Mac (the Session Launch in FR-82.6 and the Browser Tool's reach in FR-84.2). Tell him in one plain sentence exactly what to click or look at, wait for his answer, and ship the spec's fallback if the check fails.
-  - When done, tell Moofon to open a new agent session and say `"審查 v1.6"`.
-- **Reviewing (new agent session, triggered by `"審查 v1.6"`):**
-  - Run `code-review` on `v1.6` against the commit that added the accepted spec, checking the Spec axis against the spec and ADR-039.
+  - Create branch `v1.7` from `main`, then follow the spec's Implementation order.
+  - Commit each step on `v1.7` without asking. Never push and never touch `main`.
+  - When done, tell Moofon to open a new agent session and say `"審查 v1.7"`.
+- **Reviewing (new agent session, triggered by `"審查 v1.7"`):**
+  - Run `code-review` on `v1.7` against the commit that marked the spec Accepted, checking the Spec axis against the spec and ADR-040.
   - Tick every item of the spec's Review checklist.
-  - Fix and commit any issues, merge `v1.6` into `main`, push, and watch CI until it is green. Close PR #20 as superseded by the v1.6 base-template bump.
-  - Then ask Moofon once whether to publish `v1.6.0`. If yes, run the `release` skill.
+  - Fix and commit any issues, merge `v1.7` into `main`, push, and watch CI until it is green.
+  - Then ask Moofon once whether to publish `v1.7.0`. If yes, run the `release` skill.
 
 ## Read before writing code
 
