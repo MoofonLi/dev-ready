@@ -23,7 +23,7 @@ Checked on 2026-12-22: React Bits, Motion Primitives, Cult UI, Animate UI, and A
 - **Adapt it to the tools the user has.** With two or more tools, a different tool reviews each finished piece of work. With one tool, the flow's own review stands and a fresh sub-agent reviews only the fixes made after it.
 - **Keep the switch manual.** The user opens the other tool and types `/second-review`. dev-ready does not launch one vendor's agent from another.
 - **Ask which coding tools the user has, never how many agents to run.** The current tool is already known, so the question is only whether the user also has another one. Work never depends on the answer: every project still works in every supported tool.
-- **Add a `motion-ui` Enhancement that points at sources and bundles none.** It lists four allowed registries and rules for using them. The user's agent installs a component into the user's own project when a screen needs it.
+- **Add a `motion-ui` Enhancement that points at sources and bundles none.** It lists three allowed registries and rules for using them. The user's agent installs a component into the user's own project when a screen needs it.
 - **Exempt one folder from the `useEffect` rule.** `frontend/src/components/motion/` holds only components installed from a Motion Source. Every other guard still applies there.
 - **Stop naming IBM Bob in the READMEs and the interview.** Its project files, plugin manifests, and guard support stay.
 
@@ -33,8 +33,9 @@ Checked on 2026-12-22: React Bits, Motion Primitives, Cult UI, Animate UI, and A
 - **A swarm mode** — rejected. It suits many independent small tasks, costs a lot of tokens, and needs a mature verification setup; a new project has none of these.
 - **Launching the reviewing tool automatically from the builder** — deferred to the roadmap. It needs each vendor's non-interactive mode, sign-in, and read-only sandbox confirmed, and it sends the user's code to another company without them seeing it happen.
 - **Editing the vendored flow skills to re-review fixes** — rejected by FR-16.
-- **Bundling the components in dev-ready** — rejected. Two of the four licences forbid it, and it would add a large vendored surface.
+- **Bundling the components in dev-ready** — rejected. The React Bits licence forbids it, and it would add a large vendored surface.
 - **Including Aceternity UI, Skillry, or Libraries.dev** — rejected for now: licence terms and registry health for the first, paid plans and overlap with existing design guidance for the others.
+- **Including Animate UI** — planned at first, then rejected on 2026-12-23. Its files ignore the target folder, or overwrite each other when it is forced, so they cannot live in the one exempt folder.
 - **Allowing `useEffect` across `frontend/src/components/`** — rejected. It would remove a guard that matters for the app's own code.
 
 ## Consequences

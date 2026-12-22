@@ -2,6 +2,19 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+### Added
+
+- **A second AI can check the work.** Every project now has `/second-review`. If you use two AI coding tools, one builds and you type `/second-review` in the other when a piece of work is finished: it tells you in plain words what could go wrong in your app, and changes nothing. With one tool, a fresh helper checks the fixes made after the code review. `/guide` tells you when a review is waiting.
+- **The interview asks which AI coding tools you have**, so it can set up who builds and who checks. "Just this one" is a fine answer.
+- **Choose how much your app moves.** The look question now also settles calm, some movement, or lively. For the last two, the new `motion-ui` extra teaches the AI to add tasteful animations from three checked sources (Motion Primitives, Cult UI, and React Bits), keep them off forms and checkout, and respect visitors who turn animations off.
+
+### Changed
+
+- **The guard allows `useEffect` in one more place**: installed animated components in `frontend/src/components/motion/`. Everything else there is still checked.
+- **IBM Bob is no longer mentioned** in the READMEs, the interview, or `/guide`. Projects still work in it.
+
 ## [1.6.0] — 2026-12-17
 
 ### Removed
