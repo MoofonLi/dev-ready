@@ -19,6 +19,8 @@ It merges the project map written at setup (`.agents/skills/guide/project-map.js
 
 ## 2. Tell the user
 
+When the script reports a Second Review waiting for its report, that review is the next step.
+
 1. Translate the result into the Conversation Language recorded under `## Project context` in `AGENTS.md` (otherwise the language the user writes in). Keep commands and skill names exactly as printed.
 2. Say which Engineering Flow the project uses and mark where the work stands in its Flow Chain, using the progress signals: specs, tickets, and plans written, commits, and whether the app is running.
 3. Mention what is always on and the extras chosen at setup in one or two lines each; list every skill only when the user asks for it.

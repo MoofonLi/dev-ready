@@ -1,7 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["tests/**/*.setup.ts"],
-  "ignore": ["src/client/**", "src/components/ui/**", "src/routeTree.gen.ts"],
+  "ignore": [
+    "src/client/**",
+    "src/components/ui/**",
+    "src/components/motion/**",
+    "src/routeTree.gen.ts"
+  ],
   "ignoreDependencies": [
     "@radix-ui/react-radio-group",
     "@radix-ui/react-scroll-area",

@@ -85,6 +85,8 @@ HOOK_EFFECT_REASON = (
     "comment naming the external browser API it synchronises with. If there is no "
     "such API, derive the value during render or use TanStack Query instead."
 )
+# Installed Motion Source components (ADR-040): exempt from the `useEffect` rule only.
+MOTION_COMPONENTS = "frontend/src/components/motion/"
 EXTERNAL_SYNC_MARKER = re.compile(r"//\s*external-sync:[ \t]*\S")
 TAPE_REASON = "Fix the underlying type or lint error instead of silencing the checker."
 
@@ -372,7 +374,9 @@ def slop_findings(item: Written) -> list[str]:
     if is_generated(path):
         return findings
     if path.startswith("frontend/src/") and path.endswith((".ts", ".tsx")):
-        if USE_EFFECT.search(strip_js_comments(added)):
+        if not path.startswith(MOTION_COMPONENTS) and USE_EFFECT.search(
+            strip_js_comments(added)
+        ):
             if path.startswith(("frontend/src/routes/", "frontend/src/components/")):
                 findings.append(f"{path}: {USE_EFFECT_REASON}")
             elif path.startswith("frontend/src/hooks/") and not any(

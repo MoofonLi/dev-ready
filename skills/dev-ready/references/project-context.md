@@ -9,11 +9,14 @@ After `uvx dev-ready==1.6.0 init ...` succeeds, replace the placeholder line und
 - **Target users**: <who the application is for>
 - **Sensitive data**: <what accounts, payments, or personal data it handles, or "none beyond standard user login">
 - **Engineering Flow**: `<mattpocock|superpowers|addyosmani>` — <why this flow fits how the developer wants to work>
-- **Design direction**: <selected `frontend-design` / `design-*` reference, or "none selected">
+- **Review setup**: <tool> builds, <tool> reviews
+- **Design direction**: <selected `frontend-design` / `design-*` reference, or "none selected">; movement: <calm | some movement | lively>
 - **Deployment Route**: <`FastAPI Cloud` | `Docker Compose on a Linux VM` (plus provider if stated) | `unsupported: <platform>` | `undecided`>
 - **Production domain**: <public domain or URL, once known; omit until then>
 - **Communication**: Converse with the developer in <Conversation Language>, including technical explanations and errors<; optional response-style preference if stated>.
 ```
+
+With one coding tool, write **Review setup** as `<tool> builds; a fresh session of the same tool reviews fixes`. The `second-review` skill reads this line.
 
 ## Hard rules
 

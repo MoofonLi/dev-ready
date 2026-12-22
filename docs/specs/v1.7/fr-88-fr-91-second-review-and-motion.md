@@ -63,11 +63,12 @@ Governing decision: **[ADR-040](../../decisions/adr-040-second-review-and-motion
    |---|---|---|
    | `@motion-primitives` | small transitions and text | MIT |
    | `@cult-ui` | interactive pieces | MIT |
-   | `@animate-ui` | animated versions of standard controls | MIT + Commons Clause |
    | `@react-bits` | text effects and backgrounds | MIT + Commons Clause |
 
-   The skill states that the last two may be used in the user's app but not sold or redistributed as components, for example in a template product.
+   The skill states that React Bits components may be used in the user's app but not sold or redistributed as components, for example in a template product.
 4. **Folder.** Installed components go in `frontend/src/components/motion/`. Hand-written components never do. Before release, install one component from each source into a generated project and confirm it lands there, type-checks, and passes `biome check`. Drop any source that fails.
+
+   **Result (2026-12-23):** Animate UI is dropped. Its files ignore the target folder, or overwrite each other when `--path` is forced, and then do not type-check. In a generated project, one component from each of the other three landed in the folder, passed `biome check` after `--write`, `tsc`, `knip`, and the guard, built with Vite, and rendered in Chrome at desktop width, phone width, and with reduced motion, without console errors. In a wider sample of 18 components, some needed small hand fixes and one failed to type-check, so the skill says to fix small problems and otherwise choose another component.
 5. **Installing.** Preview with the CLI's `--dry-run`, tell the user which packages it adds, install, then read every added file.
 6. **Restraint rules:**
    - use CSS or an existing component first;
@@ -96,7 +97,7 @@ Governing decision: **[ADR-040](../../decisions/adr-040-second-review-and-motion
 - **Skill text:** the reviewer never edits code; both verdicts, the separate importance and fix-risk scales, and the two-round limit are present; no model names appear.
 - **Guide script:** a request without a report is the next step; one with a report is not.
 - **Interview text:** eight Must-Asks in order; the tools question never asks for a number of agents; no IBM Bob.
-- **Catalog:** `motion-ui` pulls in `frontend-design`; the skill lists exactly the four sources with their licences.
+- **Catalog:** `motion-ui` pulls in `frontend-design`; the skill lists exactly the three sources with their licences.
 - **Guard:** `useEffect` passes in `components/motion/`, is still blocked elsewhere in `components/`, and `@ts-ignore` is still blocked in `components/motion/`.
 - **Real use, once before release:** in a generated project, build a small feature with one tool, review it with another through `/second-review`, and confirm a planted bug is reported and the reviewer changed no code.
 
@@ -117,11 +118,12 @@ Governing decision: **[ADR-040](../../decisions/adr-040-second-review-and-motion
 
 ## Review checklist
 
-- [ ] `second-review` ships in every project, changes no code when reviewing, and works with one tool and with two.
-- [ ] The interview asks which tools the user has, never how many agents, and records the Review Setup.
-- [ ] The look question settles movement, and `motion-ui` is selected only for some movement or lively.
-- [ ] Each Motion Source was installed for real into `components/motion/` and passed the checks.
-- [ ] The guard exemption covers only `useEffect` in that one folder.
-- [ ] No IBM Bob in the READMEs, the interview, or the `/guide` map; its project files still ship.
-- [ ] READMEs and translations match, and the question count is eight everywhere.
-- [ ] The two-tool check with a planted bug was run, and its result is recorded here.
+- [x] `second-review` ships in every project, changes no code when reviewing, and works with one tool and with two.
+- [x] The interview asks which tools the user has, never how many agents, and records the Review Setup.
+- [x] The look question settles movement, and `motion-ui` is selected only for some movement or lively.
+- [x] Each Motion Source was installed for real into `components/motion/` and passed the checks.
+- [x] The guard exemption covers only `useEffect` in that one folder.
+- [x] No IBM Bob in the READMEs, the interview, or the `/guide` map; its project files still ship.
+- [x] READMEs and translations match, and the question count is eight everywhere.
+- [x] The two-tool check with a planted bug was run, and its result is recorded here.
+  - **Result (2026-12-23):** Claude built a "duplicate an item" endpoint in a generated project with two planted bugs, a missing owner check and an overlong title, and a request that did not hint at them. Antigravity ran `/second-review`, answered **Fix first**, reported both as **must fix** with low fix risk, and added a fair finding about missing tests. It also listed the checks it could not run. A checksum of the tracked diff, untracked file list, `HEAD`, and spec was identical before and after, so it changed no project code; besides the report, it left only the ignored `.scratch/evidence/.gitignore`. `/guide` stopped listing the review as waiting.

@@ -136,6 +136,8 @@ def test_every_shipped_skill_hands_off_only_to_shipped_skills(
                 skill
                 for skill, item_id in owner.items()
                 if item_id == owner[_top_level(name)]
+                # An item's `requires` always ship with it.
+                or item_id in optional_skill_items[owner[_top_level(name)]].requires
             }
         for mention in sorted(_mentions(text) - allowed - KNOWN_NON_HANDOFFS):
             unresolved.append(f"{name} -> {mention}")

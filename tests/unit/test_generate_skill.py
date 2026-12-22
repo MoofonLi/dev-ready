@@ -380,6 +380,7 @@ MUST_ASK_ORDER = (
     "What, for whom, and sensitive data",
     "Project Folder",
     "How much to steer",
+    "Coding tools",
     "Look and design language",
     "Scenario Bundle",
     "Deployment Route",
@@ -501,6 +502,43 @@ def test_product_scenario_question_folds_in_sensitive_data() -> None:
         assert topic in scenario
 
 
+def test_tools_question_sets_up_the_second_review_not_an_agent_count() -> None:
+    """FR-89: ask which tools the user has, never how many agents to run."""
+    tools = _must_ask("Coding tools", "Look and design language")
+    assert "Name the tool you are running in" in tools
+    for tool in ("Claude", "Codex", "Antigravity"):
+        assert tool in tools
+    assert "Never ask how many agents" in tools
+    assert "Never suggest buying or installing" in tools
+    assert "one builds and" in tools and "checks" in tools
+    assert "not tested" in tools
+    assert "supported tools in the generated `AGENTS.md`" in tools
+    facts = " ".join(_section(_skill_text(), "Fixed project facts", 2).split())
+    assert "never limits which tools" in facts
+
+
+def test_review_setup_is_recorded_and_explained_at_hand_off() -> None:
+    context = " ".join(PROJECT_CONTEXT_REF_PATH.read_text(encoding="utf-8").split())
+    assert "**Review setup**: <tool> builds, <tool> reviews" in context
+    assert "/second-review" in _procedure_step(11)
+    assert "Review setup" in _procedure_step(6) or "review setup" in _procedure_step(6)
+    update = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
+    assert "built-in `second-review` skill" in update
+    assert "**Review setup**" in update and "only with consent" in update
+
+
+@pytest.mark.parametrize(
+    ("suffix", "count"),
+    [("", "eight short questions"), (".fr", "huit questions courtes"),
+     (".zh-CN", "八个简短的问题"), (".zh-TW", "八個簡短的問題")],
+)
+def test_readmes_count_the_must_asks_and_name_the_second_review(suffix: str, count: str) -> None:
+    assert len(MUST_ASK_ORDER) == 8
+    text = (REPO_ROOT / f"README{suffix}.md").read_text(encoding="utf-8")
+    assert count in text
+    assert "`/second-review`" in text
+
+
 def test_look_question_pairs_a_named_product_look_with_polished_craft() -> None:
     look = _must_ask("Look and design language", "Scenario Bundle")
     assert "plain and standard" in look
@@ -508,6 +546,20 @@ def test_look_question_pairs_a_named_product_look_with_polished_craft() -> None:
     assert "references/items.md" in look
     assert "automatically" in look and "design guide" in look
     assert "Recommended: distinctive and polished." in look
+
+
+def test_look_question_also_settles_movement() -> None:
+    look = _must_ask("Look and design language", "Scenario Bundle")
+    for level in ("calm", "some movement", "lively"):
+        assert level in look, level
+    assert "same question" in look
+    assert "internal tools" in look and "customers see" in look
+    items = " ".join(ITEMS_REF_PATH.read_text(encoding="utf-8").split())
+    assert "Look and design language (Must-Ask 6)" in items
+    assert "Scenario Bundle (Must-Ask 7)" in items
+    assert "leave it out for calm" in items
+    context = PROJECT_CONTEXT_REF_PATH.read_text(encoding="utf-8")
+    assert "<calm | some movement | lively>" in context
 
 
 def test_scenario_bundle_is_one_consequence_first_message() -> None:
