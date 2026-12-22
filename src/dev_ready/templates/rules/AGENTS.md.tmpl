@@ -10,8 +10,7 @@
 
 ## Commands
 
-- Start the app: `python3 .agents/start/start_app.py`; live reload: `docker compose watch`
-- `docker compose down` - stop the stack (backend, database, proxy)
+- Start the app: `python3 .agents/start/start_app.py`; live reload: `docker compose watch`; stop the stack (backend, database, proxy): `docker compose down`
 - Backend serve: `cd backend && uv run fastapi dev app/main.py`
 - Backend tests: run `docker compose up -d db mailpit`, then run `bash scripts/prestart.sh` and `bash scripts/tests-start.sh` from `backend/` (pytest with coverage; live services required)
 - Backend checks: `cd backend && bash scripts/lint.sh` (mypy strict, ty, ruff check, ruff format); format: `cd backend && bash scripts/format.sh`; coverage floor: 90%
@@ -47,6 +46,8 @@ This `AGENTS.md` is the project's Standards Source; keep it short. Follow the **
 - The backend tests mirror the application package's layout.
 
 **Verification Evidence.** Before claiming user-visible, API, schema, or bug-fix work complete, run `/verify` and hand over what it found: screenshots in `.scratch/evidence/`, real test counts, a clean `alembic check` after model changes, and every skipped check with its reason. Its Secret Scan (gitleaks, also run by `/deploy` before any push) fails on any credential in project files: move it out and rotate it, never silence it. Mid-task questions need none of this.
+
+**Second Review.** Once a feature or bug fix has passed code review and `/verify`, follow the `second-review` skill before calling it finished: a reviewer that did not write the code checks it and reports. **Review setup** under `## Project context` says which coding tool builds and which reviews; without that line, one tool does both and a fresh sub-agent reviews any fixes made after the code review.
 
 ## Development guardrails
 

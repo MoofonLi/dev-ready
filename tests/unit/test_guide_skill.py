@@ -100,7 +100,9 @@ def test_every_project_ships_the_guide_with_a_map_of_its_own_selection(
     assert labels["knip"] == "Find leftover code"
     assert labels["design-stripe"] == "Design guide: Stripe"
     names = [item["name"] for item in project_map["infrastructure"]]
-    for name in ("Start", "Verify", "Guide", "Deploy", "Browser Tool", "Secret Scan"):
+    for name in ("Start", "Verify", "Guide", "Second Review", "Deploy"):
+        assert name in names
+    for name in ("Browser Tool", "Secret Scan"):
         assert name in names
 
 
@@ -138,8 +140,9 @@ def test_a_fresh_project_shows_its_flow_extras_and_grouped_skills(tmp_path: Path
     assert "`to-spec` (you type /to-spec)" in flow_skills
     assert "`tdd` (the agent uses it when needed" in flow_skills
     assert "`deploy` (you type /deploy)" in built_in
-    for name in ("verify", "guide"):
+    for name in ("verify", "guide", "second-review"):
         assert f"`{name}`" in built_in
+    assert "Second Review: " not in out
     assert "`knip`" in extras and "`prek`" in extras
 
 
@@ -167,6 +170,25 @@ def test_progress_signals_follow_the_project(tmp_path: Path, healthy_app: str) -
     assert f"- App: running at {healthy_app}" in out
     assert "- Specs: 1 (`.scratch/billing/spec.md`)" in out
     assert "- Tickets: 1 (`.scratch/billing/issues/01-invoice.md`)" in out
+
+
+def test_a_review_request_waits_until_its_own_report_exists(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    review = root / ".scratch" / "reviews" / "invoices"
+    review.mkdir(parents=True)
+    (review / "request.md").write_text("# Review request\n", encoding="utf-8")
+    waiting = "- Second Review: waiting for a report on `.scratch/reviews/invoices/{}`"
+
+    assert waiting.format("request.md") in _guide(root)
+
+    (review / "report.md").write_text("Fix first\n", encoding="utf-8")
+    assert "Second Review: " not in _guide(root)
+
+    (review / "request-2.md").write_text("# Round 2\n", encoding="utf-8")
+    assert waiting.format("request-2.md") in _guide(root)
+
+    (review / "report-2.md").write_text("Ready\n", encoding="utf-8")
+    assert "Second Review: " not in _guide(root)
 
 
 def test_user_added_skills_and_a_missing_browser_tool_are_reported(tmp_path: Path) -> None:

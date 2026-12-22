@@ -22,7 +22,7 @@ CATALOG_COMPONENTS: tuple[str, ...] = ("skills", "docs")
 # the authored `deploy` (ADR-034), `verify` (ADR-037), and `guide` (ADR-039)
 # skills, and the vendored official Stack Skills (ADR-038). No Catalog Item id
 # or development-loop step may reuse one of these names.
-BUILTIN_SKILL_NAMES: tuple[str, ...] = ("deploy", "verify", "guide")
+BUILTIN_SKILL_NAMES: tuple[str, ...] = ("deploy", "verify", "guide", "second-review")
 STACK_SKILL_NAMES: tuple[str, ...] = (
     "fastapi",
     "sqlmodel",

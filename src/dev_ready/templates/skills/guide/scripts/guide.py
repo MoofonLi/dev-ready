@@ -25,7 +25,8 @@ SKILLS_DIR = PROJECT_ROOT / ".agents" / "skills"
 MAP_PATH = Path(__file__).resolve().parents[1] / "project-map.json"
 BASE_URL = "http://localhost:8000"
 HEALTH_PATH = "/api/v1/utils/health-check/"
-BUILT_IN = ("verify", "guide", "deploy")
+BUILT_IN = ("verify", "guide", "second-review", "deploy")
+REVIEWS_DIR = PROJECT_ROOT / ".scratch" / "reviews"
 STACK = ("fastapi", "sqlmodel", "router-core", "router-query", "react-router", "shadcn")
 BROWSER_TOOL_FILES = (
     ("Claude", ".mcp.json"),
@@ -144,6 +145,23 @@ def work_state(work: dict) -> list[str]:
     return lines
 
 
+def waiting_review() -> list[str]:
+    """The newest Second Review request without its report, if any."""
+    waiting = [
+        request
+        for request in REVIEWS_DIR.glob("*/request*.md")
+        if not request.with_name(request.name.replace("request", "report", 1)).is_file()
+    ]
+    if not waiting:
+        return []
+    newest = max(waiting, key=lambda request: request.stat().st_mtime)
+    return [
+        f"- Second Review: waiting for a report on "
+        f"`{newest.relative_to(PROJECT_ROOT).as_posix()}`; next, open the reviewing tool "
+        "(or a new session) in this folder and type /second-review"
+    ]
+
+
 def browser_tool_state() -> str:
     present = [agent for agent, path in BROWSER_TOOL_FILES if (PROJECT_ROOT / path).is_file()]
     if not (PROJECT_ROOT / ".agents" / "browser" / "playwright_mcp.py").is_file():
@@ -193,6 +211,7 @@ def render(project_map: dict | None, base_url: str = BASE_URL) -> str:
     ]
     if flow:
         out += work_state(flow.get("work", {}))
+    out += waiting_review()
     out += [f"- Browser Tool: {browser_tool_state()}", ""]
 
     if project_map:

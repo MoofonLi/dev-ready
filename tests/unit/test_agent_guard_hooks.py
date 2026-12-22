@@ -1332,5 +1332,6 @@ def test_generated_readme_mentions_the_agents_and_the_guard_hooks(project: Path)
     assert ".agents/hooks/project-rules.json" in text
     assert "never overwrite" in text
     assert "`/verify`" in text
+    assert "`/second-review`" in text
     assert "Verification Evidence" in text
     assert ".scratch/evidence/" in text

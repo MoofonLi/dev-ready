@@ -54,6 +54,12 @@ _INFRASTRUCTURE: tuple[dict[str, str], ...] = (
         "what": "Shows this map, where the work stands, and the next step.",
     },
     {
+        "name": "Second Review",
+        "command": "/second-review",
+        "what": "A reviewer that did not write the code checks finished work and reports; it "
+        "changes nothing.",
+    },
+    {
         "name": "Deploy",
         "command": "/deploy",
         "what": "Publishes the app after pre-flight checks; only runs when the user types it.",
