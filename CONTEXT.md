@@ -164,12 +164,12 @@ diff for locally modified skills, and never touch application code, `.env`, or
 _Avoid_: upgrade (the retired CLI command), sync, migrate, refresh command
 
 **Must-Ask**:
-One of the seven fixed questions the [[Generation Skill]]'s interview must
+One of the eight fixed questions the [[Generation Skill]]'s interview must
 resolve before proposing an `init` command ([[Conversation Language]] first,
 then what is being built / who it serves / sensitive data, [[Project Folder]],
-flow steering preference, look and design language, the [[Scenario Bundle]],
-and [[Deployment Route]]), asked one at a time in plain language with a
-recommended answer (ADR-035, amended by ADR-036). An obligation to resolve
+flow steering preference, coding tools, look and design language, the
+[[Scenario Bundle]], and [[Deployment Route]]), asked one at a time in plain
+language with a recommended answer (ADR-035, amended by ADR-036 and ADR-040). An obligation to resolve
 rather than repeat if already stated.
 _Avoid_: required question, mandatory prompt, questionnaire item
 

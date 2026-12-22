@@ -58,14 +58,15 @@ Once the directory is a Git repository (Section 4), ask before turning the check
    python3 .agents/start/start_app.py
    ```
    It checks Docker, starts the database setup and the app, proves `http://localhost:8000` answers, and opens the browser. It exits `0` when the app answers, `1` when a step failed, `3` when a port is taken (nothing changed), and `4` when Docker is unavailable. On a port conflict (exit `3`), name each holder in plain words; rerun with `--stop-conflicting <project>` only after the user agrees, and never stop a program outside Docker. On success, say in one sentence that this is still the starting template (a login page and a sample items list), and that it becomes the user's app as they build it through the chosen flow.
-5. **Map (Step 11).** Run `python3 .agents/skills/guide/scripts/guide.py` in `<target_dir>`. Present its map in the Conversation Language: the flow's steps in order, then every skill and tool grouped as "you type", "the agent uses", and "always on", one line each, including `/verify`, `/guide`, and `/deploy`; say that asking the agent to start the app runs the start script.
-6. If `caveman` or `i-have-adhd` was installed, say in one or two sentences how to use them: type `/caveman` for brief answers or `/i-have-adhd` for structured, skimmable ones, and say "normal mode" to stop. They do not conflict, so the user switches each on when the moment calls for it.
-7. Give the chosen flow's How to start from `references/flows.md` in the Conversation Language, and link the Flow Guide whose language matches (English when none matches).
-8. **Next session.** The generated skills load only in a **new agent session** rooted at `<target_dir>`.
+5. **Map (Step 11).** Run `python3 .agents/skills/guide/scripts/guide.py` in `<target_dir>`. Present its map in the Conversation Language: the flow's steps in order, then every skill and tool grouped as "you type", "the agent uses", and "always on", one line each, including `/verify`, `/second-review`, `/guide`, and `/deploy`; say that asking the agent to start the app runs the start script.
+6. Say in one sentence who reviews finished work, from the **Review setup** line: with two tools, the user opens the reviewing tool in `<target_dir>` and types `/second-review`; with one, a fresh helper checks the fixes made after the code review.
+7. If `caveman` or `i-have-adhd` was installed, say in one or two sentences how to use them: type `/caveman` for brief answers or `/i-have-adhd` for structured, skimmable ones, and say "normal mode" to stop. They do not conflict, so the user switches each on when the moment calls for it.
+8. Give the chosen flow's How to start from `references/flows.md` in the Conversation Language, and link the Flow Guide whose language matches (English when none matches).
+9. **Next session.** The generated skills load only in a **new agent session** rooted at `<target_dir>`.
    - **Session Launch**, only when the Environment Check reported `os=macos` and `host_app=claude-desktop`: offer once to open the new Claude Code session for the user. On yes, build the link with the absolute Project Folder and the flow's **First prompt** from `references/flows.md`, written in the Conversation Language:
      ```bash
      python3 -c 'import sys, urllib.parse as u; print("claude://code/new?folder=" + u.quote(sys.argv[1], safe="") + "&q=" + u.quote(sys.argv[2], safe=""))' "<target_dir>" "<first prompt>"
      ```
      Then run `open "<printed link>"`. A new Code session opens in the Project Folder with the first prompt filled in; tell the user to press send there.
    - Otherwise, or if the user declines, tell them to open a new agent session in `<target_dir>` themselves.
-9. Add: type `/guide` any time to see where the work stands, and when you are ready to go live, type `/deploy`.
+10. Add: type `/guide` any time to see where the work stands, and when you are ready to go live, type `/deploy`.
