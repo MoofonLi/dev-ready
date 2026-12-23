@@ -1,0 +1,1 @@
+Check the running website against every point in `BRIEF.md`, first as a customer, then as staff, then on a phone-sized screen. Fix everything that does not work. Then stop it, delete its own data, start it again with `docker compose up -d --build --wait`, and leave it running.

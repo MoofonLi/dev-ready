@@ -1,0 +1,1 @@
+I want to build the website described in `BRIEF.md`. Set up the project for it in this folder: choose the technology, create the starting structure, and make a first Git commit. Do not build the features yet, and do not start the app yet.
