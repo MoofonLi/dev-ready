@@ -36,6 +36,7 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 - **Second Review (ADR-040 / FR-88, FR-89)**: every project ships `/second-review`, where a reviewer that did not write the code checks finished work and changes nothing. The interview asks which coding tools the user has, never how many agents, so one tool can build and another review; with one tool, a fresh sub-agent checks the fixes made after code review.
 - **Movement (FR-90)**: the look question settles calm, some movement, or lively, and `motion-ui` points the agent at three checked component sources with rules for restraint and reduced motion.
 - **IBM Bob is no longer named (FR-91)** in the READMEs, the interview, or `/guide`; its project files and plugin manifests stay.
+- **Hardened guards, project-scoped Compose identity, and width-safe progress (v1.7.1, ADR-041 / FR-92–FR-94)**: quote-aware shell parsing in Agent Guard Hooks eliminates false alarms on quoted text while covering compound/multiline variants, equivalent destructive Git/Docker/database/recursive-`rm` commands, shell writes to generated files, and bare `@ts-expect-error`/`as any`; `init` prefixes host-shared backend image and Traefik router/service names with the lowercase Project Name; interactive TTY progress spinner clamps cleanly to terminal width.
 
 ## Known candidates (unscheduled)
 

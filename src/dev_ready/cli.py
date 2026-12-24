@@ -6,6 +6,7 @@ Responsibilities (see docs/architecture.md, Module Boundary):
 """
 
 import argparse
+import shutil
 import sys
 import threading
 from pathlib import Path
@@ -73,15 +74,17 @@ class ProgressRenderer:
         *,
         is_tty: bool | None = None,
         spinner_interval: float = 0.08,
+        columns: int | None = None,
     ) -> None:
         self._stream = stream
         self._is_tty = stream.isatty() if is_tty is None else is_tty
         self._spinner_interval = spinner_interval
+        self._columns = columns
         self._closed = False
         self._write_lock = threading.Lock()
         self._spinner_stop: threading.Event | None = None
         self._spinner_thread: threading.Thread | None = None
-        self._active_text = ""
+        self._rendered_width = 0
 
     def __call__(self, event: GenerationEvent) -> None:
         if self._closed:
@@ -110,17 +113,36 @@ class ProgressRenderer:
         self._closed = True
         self._stop_spinner()
 
+    def _fit_spinner_frame(self, glyph: str, text: str) -> str:
+        width = (
+            shutil.get_terminal_size(fallback=(80, 24)).columns
+            if self._columns is None
+            else self._columns
+        )
+        max_chars = max(0, width - 1)
+        if max_chars == 0:
+            return ""
+        if max_chars == 1:
+            return glyph
+        max_text = max_chars - 2
+        rendered = text if len(text) <= max_text else text[: max_text - 1] + "…"
+        return f"{glyph} {rendered}"
+
     def _start_spinner(self, text: str) -> None:
         self._stop_spinner()
         stop = threading.Event()
         self._spinner_stop = stop
-        self._active_text = text
-        self._write(f"\r{self._FRAMES[0]} {text}")
+        first_frame = self._fit_spinner_frame(self._FRAMES[0], text)
+        self._rendered_width = len(first_frame)
+        if first_frame:
+            self._write(f"\r{first_frame}")
 
         def _animate() -> None:
             frame_index = 1
             while not stop.wait(self._spinner_interval):
-                self._write(f"\r{self._FRAMES[frame_index]} {text}")
+                frame = self._fit_spinner_frame(self._FRAMES[frame_index], text)
+                if frame:
+                    self._write(f"\r{frame}")
                 frame_index = (frame_index + 1) % len(self._FRAMES)
 
         thread = threading.Thread(target=_animate, name="dev-ready-progress", daemon=True)
@@ -130,16 +152,17 @@ class ProgressRenderer:
     def _stop_spinner(self) -> None:
         stop = self._spinner_stop
         thread = self._spinner_thread
-        active_text = self._active_text
+        rendered_width = self._rendered_width
         self._spinner_stop = None
         self._spinner_thread = None
-        self._active_text = ""
+        self._rendered_width = 0
         if stop is None:
             return
         stop.set()
         if thread is not None:
             thread.join(timeout=0.2)
-        self._write(f"\r{' ' * (len(active_text) + 2)}\r")
+        if rendered_width:
+            self._write(f"\r{' ' * rendered_width}\r")
 
     def _description(self, event: ProgressEvent) -> str:
         if event.stage is GenerationStage.FETCH:

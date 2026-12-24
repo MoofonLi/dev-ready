@@ -6,6 +6,7 @@ Only `cli` (or this module, which only `cli` calls) sequences `fetch`,
 
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -242,6 +243,69 @@ def _emit_event(progress: ProgressCallback | None, event: GenerationEvent) -> No
 def _fetch_and_clean(pin: UpstreamPin, project_staging: Path, answers: Answers) -> None:
     fetch_snapshot(pin, project_staging)
     _rewrite_project_name(project_staging, answers.project_name)
+    _rewrite_compose_identity(project_staging, answers.project_name)
+
+
+def _rewrite_compose_markers(
+    compose_path: Path, replacements: tuple[tuple[str, str], ...]
+) -> None:
+    """Apply exact marker replacements, failing loudly if upstream drifted."""
+    try:
+        content = compose_path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise VerificationError(
+            f"generated project is missing a readable {compose_path.name} file: {error}"
+        ) from error
+
+    missing = [old for old, _ in replacements if old not in content]
+    if missing:
+        joined = ", ".join(missing)
+        raise VerificationError(
+            f"generated {compose_path.name} is missing expected identity marker(s): {joined} — "
+            "upstream may have renamed or dropped them. File an issue against dev-ready or "
+            "check the upstream pin."
+        )
+
+    for old, new in replacements:
+        content = content.replace(old, new)
+    compose_path.write_bytes(content.encode("utf-8"))
+
+
+def _rewrite_compose_identity(project_staging: Path, project_name: str) -> None:
+    """Scope host-shared backend image and Traefik keys to the normalized Project Name."""
+    # Replace '.' with '-' so names permitted by validate_project_name stay single Traefik keys.
+    compose_prefix = re.sub(r"[^a-z0-9_-]", "-", project_name.lower())
+    _rewrite_compose_markers(
+        project_staging / "compose.yml",
+        (
+            ("image: backend:latest", f"image: {compose_prefix}-backend:latest"),
+            (
+                "traefik.http.routers.backend-http.",
+                f"traefik.http.routers.{compose_prefix}-backend-http.",
+            ),
+            (
+                "traefik.http.routers.adminer-http.",
+                f"traefik.http.routers.{compose_prefix}-adminer-http.",
+            ),
+            ("traefik.http.services.backend.", f"traefik.http.services.{compose_prefix}-backend."),
+            ("traefik.http.services.adminer.", f"traefik.http.services.{compose_prefix}-adminer."),
+        ),
+    )
+    deploy_compose = project_staging / "compose.deploy.yml"
+    if deploy_compose.exists():
+        _rewrite_compose_markers(
+            deploy_compose,
+            (
+                (
+                    "traefik.http.routers.backend-https.",
+                    f"traefik.http.routers.{compose_prefix}-backend-https.",
+                ),
+                (
+                    "traefik.http.routers.adminer-https.",
+                    f"traefik.http.routers.{compose_prefix}-adminer-https.",
+                ),
+            ),
+        )
 
 
 def _rewrite_project_name(project_staging: Path, project_name: str) -> None:

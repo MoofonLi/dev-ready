@@ -96,6 +96,43 @@ DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@localhost:5432/app
 """
 
 
+_SAMPLE_UPSTREAM_COMPOSE_YML = """\
+services:
+  adminer:
+    image: adminer
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.adminer-http.rule=Host(`adminer.${DOMAIN:-localhost}`)
+      - traefik.http.routers.adminer-http.entrypoints=http
+      - traefik.http.services.adminer.loadbalancer.server.port=8080
+  backend:
+    image: backend:latest
+    labels:
+      - traefik.enable=true
+      - traefik.http.services.backend.loadbalancer.server.port=8000
+      - traefik.http.routers.backend-http.rule=Host(`${DOMAIN:-localhost}`)
+      - traefik.http.routers.backend-http.entrypoints=http
+"""
+
+_SAMPLE_UPSTREAM_COMPOSE_DEPLOY_YML = """\
+services:
+  adminer:
+    restart: always
+    labels:
+      - traefik.http.routers.adminer-https.rule=Host(`adminer.${DOMAIN:?Variable not set}`)
+      - traefik.http.routers.adminer-https.entrypoints=https
+      - traefik.http.routers.adminer-https.tls=true
+      - traefik.http.routers.adminer-https.tls.certresolver=le
+  backend:
+    restart: always
+    labels:
+      - traefik.http.routers.backend-https.rule=Host(`${DOMAIN:?Variable not set}`)
+      - traefik.http.routers.backend-https.entrypoints=https
+      - traefik.http.routers.backend-https.tls=true
+      - traefik.http.routers.backend-https.tls.certresolver=le
+"""
+
+
 def _fake_fetch_ok(pin: UpstreamPin, dest: Path) -> Path:
     dest.mkdir(parents=True)
     (dest / "backend").mkdir()
@@ -109,8 +146,11 @@ def _fake_fetch_ok(pin: UpstreamPin, dest: Path) -> Path:
             path.mkdir(exist_ok=True)
         elif rel_path == ".env":
             path.write_text(_SAMPLE_UPSTREAM_ENV, encoding="utf-8")
+        elif rel_path == "compose.yml":
+            path.write_text(_SAMPLE_UPSTREAM_COMPOSE_YML, encoding="utf-8")
         elif not path.exists():
             path.write_text("stub", encoding="utf-8")
+    (dest / "compose.deploy.yml").write_text(_SAMPLE_UPSTREAM_COMPOSE_DEPLOY_YML, encoding="utf-8")
     return dest
 
 
@@ -335,6 +375,118 @@ def test_generate_fails_with_verification_error_when_project_name_line_is_missin
     target_dir = tmp_path / "my-app"
 
     with pytest.raises(VerificationError, match="PROJECT_NAME="):
+        generate(_answers(target_dir), PIN, CATALOG)
+
+    assert not target_dir.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
+
+
+def test_generate_scopes_compose_image_and_traefik_labels_to_lowercase_project_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-shop"
+
+    generate(_answers(target_dir, project_name="My_Shop"), PIN, CATALOG)
+
+    compose = (target_dir / "compose.yml").read_text(encoding="utf-8")
+    assert compose == (
+        _SAMPLE_UPSTREAM_COMPOSE_YML.replace("image: backend:latest", "image: my_shop-backend:latest")
+        .replace("traefik.http.routers.adminer-http.", "traefik.http.routers.my_shop-adminer-http.")
+        .replace("traefik.http.services.adminer.", "traefik.http.services.my_shop-adminer.")
+        .replace("traefik.http.routers.backend-http.", "traefik.http.routers.my_shop-backend-http.")
+        .replace("traefik.http.services.backend.", "traefik.http.services.my_shop-backend.")
+    )
+    assert "\nname:" not in compose
+    assert not compose.startswith("name:")
+    deploy_compose = (target_dir / "compose.deploy.yml").read_text(encoding="utf-8")
+    assert deploy_compose == (
+        _SAMPLE_UPSTREAM_COMPOSE_DEPLOY_YML.replace(
+            "traefik.http.routers.adminer-https.", "traefik.http.routers.my_shop-adminer-https."
+        ).replace(
+            "traefik.http.routers.backend-https.", "traefik.http.routers.my_shop-backend-https."
+        )
+    )
+    assert (target_dir / "compose.override.yml").read_text(encoding="utf-8") == "stub"
+
+
+def test_generate_replaces_dots_in_compose_identity_prefix_for_traefik(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-dot-shop"
+
+    generate(_answers(target_dir, project_name="My.Shop"), PIN, CATALOG)
+
+    compose = (target_dir / "compose.yml").read_text(encoding="utf-8")
+    assert "image: my-shop-backend:latest" in compose
+    assert "traefik.http.routers.my-shop-backend-http." in compose
+    assert "traefik.http.services.my-shop-adminer." in compose
+    deploy_compose = (target_dir / "compose.deploy.yml").read_text(encoding="utf-8")
+    assert "traefik.http.routers.my-shop-backend-https." in deploy_compose
+
+
+@pytest.mark.parametrize("filename", ["compose.yml", "compose.deploy.yml"])
+def test_generate_fails_with_verification_error_when_compose_file_is_unreadable(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    _isolated_tempdir: Path,
+    filename: str,
+) -> None:
+    def _fetch_invalid_utf8_compose(pin: UpstreamPin, dest: Path) -> Path:
+        _fake_fetch_ok(pin, dest)
+        (dest / filename).write_bytes(b"\xff\xfe")
+        return dest
+
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fetch_invalid_utf8_compose)
+    target_dir = tmp_path / "my-app"
+
+    with pytest.raises(VerificationError, match=filename):
+        generate(_answers(target_dir), PIN, CATALOG)
+
+    assert not target_dir.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("filename", "needle", "match"),
+    [
+        ("compose.yml", "image: backend:latest", "image: backend:latest"),
+        (
+            "compose.yml",
+            "traefik.http.routers.backend-http.",
+            "traefik.http.routers.backend-http.",
+        ),
+        (
+            "compose.yml",
+            "traefik.http.services.adminer.",
+            "traefik.http.services.adminer.",
+        ),
+        (
+            "compose.deploy.yml",
+            "traefik.http.routers.backend-https.",
+            "traefik.http.routers.backend-https.",
+        ),
+    ],
+)
+def test_generate_fails_with_verification_error_when_compose_identity_marker_is_missing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    _isolated_tempdir: Path,
+    filename: str,
+    needle: str,
+    match: str,
+) -> None:
+    def _fetch_drifted_compose(pin: UpstreamPin, dest: Path) -> Path:
+        _fake_fetch_ok(pin, dest)
+        path = dest / filename
+        path.write_text(path.read_text(encoding="utf-8").replace(needle, "drifted:"), encoding="utf-8")
+        return dest
+
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fetch_drifted_compose)
+    target_dir = tmp_path / "my-app"
+
+    with pytest.raises(VerificationError, match=match):
         generate(_answers(target_dir), PIN, CATALOG)
 
     assert not target_dir.exists()

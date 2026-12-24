@@ -1354,3 +1354,287 @@ def test_generated_readme_mentions_the_agents_and_the_guard_hooks(project: Path)
     assert "`/second-review`" in text
     assert "Verification Evidence" in text
     assert ".scratch/evidence/" in text
+
+
+# --- FR-92: quote-aware shell parsing and expanded guard coverage -------------
+
+
+def _assert_gated(
+    agent: str,
+    result: subprocess.CompletedProcess[str],
+    *,
+    expect_database: bool = False,
+) -> None:
+    if agent in {"claude", "antigravity"}:
+        assert result.returncode == 0, result
+        payload = json.loads(result.stdout)
+        if agent == "antigravity":
+            assert payload["decision"] == "ask", result.stdout
+            reason = payload["reason"]
+        else:
+            output = payload["hookSpecificOutput"]
+            assert output["permissionDecision"] == "ask", result.stdout
+            reason = output["permissionDecisionReason"]
+        if expect_database:
+            assert "database" in reason.lower()
+    else:
+        assert result.returncode == 2, result
+        assert "explicit" in result.stderr.lower()
+        if expect_database:
+            assert "database" in result.stderr.lower()
+
+
+FALSE_ALARM_COMMANDS = (
+    'git commit -m "docs: add a warning; docker compose down -v wipes data"',
+    "git commit -m 'fix: handle && docker compose down -v safely'",
+    'git commit -m "avoid writing > frontend/src/client/sdk.gen.ts"',
+    'echo "DROP DATABASE app"',
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", FALSE_ALARM_COMMANDS)
+def test_quoted_text_with_separators_or_dangerous_words_passes(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert _is_pass_through(result), result
+
+
+COMPOUND_GIT_DESTRUCTIVE = (
+    "(git reset --hard)",
+    "if true; then git reset --hard; fi",
+    "for i in 1; do git reset --hard; done",
+    "{ git reset --hard; }",
+    "echo $(git reset --hard)",
+    "echo `git reset --hard`",
+    "echo $(echo `echo \\)` && git reset --hard)",
+    "env -i git reset --hard",
+    "sudo -u root git reset --hard",
+    "git checkout -f",
+    "git checkout --force main",
+    "git switch --discard-changes main",
+    "git switch -f main",
+    "git checkout -- backend",
+    "git restore backend frontend",
+    "git stash clear",
+    "git stash drop",
+    "git branch -D my-feature",
+    "git push origin --delete main",
+    "git push -d origin main",
+    "git push origin :main",
+    "git push origin -f -- -n",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", COMPOUND_GIT_DESTRUCTIVE)
+def test_compound_and_expanded_destructive_git_commands_are_gated(
+    project: Path, agent: str, command: str
+) -> None:
+    (project / "backend").mkdir(exist_ok=True)
+    (project / "frontend").mkdir(exist_ok=True)
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    _assert_gated(agent, result)
+
+
+SAFE_EXPANDED_GIT = (
+    "git switch main",
+    "git switch -c feat",
+    "git stash",
+    "git stash apply",
+    "git stash pop",
+    "git stash list",
+    "git branch -d my-feature",
+    "git branch -d -- -D",
+    "git checkout -- -f",
+    "git push --dry-run --delete origin main",
+    "git push -n -d origin main",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SAFE_EXPANDED_GIT)
+def test_safe_expanded_git_commands_pass_through(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert _is_pass_through(result), result
+
+
+DATABASE_WIPE_COMMANDS = (
+    "docker compose down \\\n  -v",
+    "docker compose rm -v",
+    "docker compose rm --volumes",
+    "docker volume rm app-db-data",
+    "docker volume remove app-db-data",
+    "docker volume prune --all --force",
+    "docker system prune --volumes --force",
+    "docker --context remote system prune --volumes=true",
+    'docker compose exec db psql -U postgres -c "DROP DATABASE app"',
+    'docker-compose exec db psql -U postgres -c "DROP DATABASE app"',
+    'docker exec db psql -U postgres -c "DROP DATABASE app"',
+    'psql -c "drop schema public cascade"',
+    "dropdb app",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", DATABASE_WIPE_COMMANDS)
+def test_expanded_database_and_volume_wipes_are_gated(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    _assert_gated(agent, result, expect_database=True)
+
+
+SAFE_DOCKER_AND_DB_COMMANDS = (
+    "docker compose rm",
+    "docker system prune -f",
+    "docker system prune --volumes=false",
+    "docker volume ls",
+    'docker compose exec db psql -U postgres -c "SELECT 1"',
+    'grep "DROP DATABASE" docs/notes.md',
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SAFE_DOCKER_AND_DB_COMMANDS)
+def test_safe_docker_and_db_commands_pass_through(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert _is_pass_through(result), result
+
+
+CATASTROPHIC_RM_COMMANDS = (
+    "rm -rf .git",
+    "rm -rf backend",
+    "rm -rf frontend",
+    "rm -rf .",
+    "rm -R --force backend",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", CATASTROPHIC_RM_COMMANDS)
+def test_catastrophic_recursive_rm_is_gated(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    _assert_gated(agent, result)
+
+
+SAFE_RM_COMMANDS = (
+    "rm -rf frontend/dist",
+    "rm -rf node_modules",
+    "rm -rf /tmp/foo",
+    "rm README.md",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SAFE_RM_COMMANDS)
+def test_safe_rm_commands_pass_through(project: Path, agent: str, command: str) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert _is_pass_through(result), result
+
+
+GENERATED_FILE_SHELL_WRITES = (
+    "sed -i 's/string/number/' frontend/src/client/types.gen.ts",
+    "sed -i '' 's/a/b/' frontend/src/client/types.gen.ts",
+    "sed --in-place 's/a/b/' frontend/src/routeTree.gen.ts",
+    "cp /tmp/new.ts frontend/src/client/types.gen.ts",
+    "cp /tmp/new.ts frontend/src/client",
+    "cp -t frontend/src/client /tmp/new.ts",
+    "cp -rt frontend/src/client /tmp/new.ts",
+    "cp -tfrontend/src/client /tmp/new.ts",
+    "mv /tmp/new.ts frontend/src/client/sdk.gen.ts",
+    "install /tmp/new.ts frontend/src/client/sdk.gen.ts",
+    "perl -pi -e 's/a/b/' frontend/src/client/types.gen.ts",
+    "rm frontend/src/routeTree.gen.ts",
+    "truncate -s 0 frontend/src/client/types.gen.ts",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", GENERATED_FILE_SHELL_WRITES)
+def test_shell_file_commands_writing_generated_files_are_blocked(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert "scripts/generate-client.sh" in _blocked_reason(agent, result)
+
+
+SAFE_GENERATED_FILE_COMMANDS = (
+    "sed 's/a/b/' frontend/src/client/types.gen.ts",
+    "sed -e '-i' frontend/src/client/types.gen.ts",
+    "cp frontend/src/client/types.gen.ts /tmp/backup.ts",
+    "bash scripts/generate-client.sh",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SAFE_GENERATED_FILE_COMMANDS)
+def test_read_only_shell_commands_touching_generated_files_pass(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+    assert _is_pass_through(result), result
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "frontend/src/routes/login.tsx",
+        "frontend/src/components/Card.tsx",
+        "frontend/src/components/motion/Blur.tsx",
+    ],
+)
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("// @ts-expect-error\nconst x = 1\n", "@ts-expect-error"),
+        ("// @ts-expect-error --\nconst x = 1\n", "@ts-expect-error"),
+        ("/* @ts-expect-error */\nconst x = 1\n", "@ts-expect-error"),
+        ("const user = data as any\n", "as any"),
+    ],
+)
+def test_bare_ts_expect_error_and_as_any_are_blocked(
+    project: Path, agent: str, relative: str, content: str, expected: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, content))
+
+    reason = _blocked_reason(agent, result)
+    assert expected in reason
+    assert relative in reason
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(
+    ("relative", "content"),
+    [
+        ("frontend/src/components/Card.tsx", "// treat this as any other button\n"),
+        ("frontend/src/components/Card.tsx", 'const label = "works as any user"\n'),
+        ("frontend/src/components/Card.tsx", 'const msg = "see @ts-expect-error"\n'),
+        ("frontend/src/components/Card.tsx", "// @ts-expect-error (upstream bug)\n"),
+        ("frontend/src/components/Card.tsx", "const x = data as anything\n"),
+        ("frontend/tests/example.spec.ts", "// @ts-expect-error\nconst x = data as any\n"),
+    ],
+)
+def test_as_any_in_comments_strings_or_tests_passes(
+    project: Path, agent: str, relative: str, content: str
+) -> None:
+    result = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, content))
+
+    assert _is_pass_through(result), result

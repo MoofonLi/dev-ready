@@ -44,7 +44,7 @@ Former selectable loop step ids (`spec-loop` in `--with`, `tdd`, `diagnosing-bug
 3. `[3/4] Verifying generated project…`
 4. `[4/4] Finalizing project…`
 
-When `stderr` is a TTY, an inline spinner updates in place; when redirected, plain start/completion lines with elapsed seconds are written without ANSI escapes.
+When `stderr` is a TTY, an inline spinner updates in place and truncates active frames to `columns - 1` (with `…`) so lines never wrap on 80-column or narrower terminals; when redirected, plain start/completion lines with elapsed seconds and the full 40-hex commit are written without ANSI escapes.
 
 On success (`exit 0`), `stdout` prints the `rich`-rendered generation report (`NO_COLOR` and non-TTY aware) covering location, upstream pin, Next Steps (`python3 .agents/start/start_app.py`, or asking the agent to start the app), selected Engineering Flow and enhancements, `.claude/skills -> ../.agents/skills`, First Login (`admin@example.com` / `changethis` in `.env`), and Overlay Summary.
 
@@ -53,7 +53,7 @@ On success (`exit 0`), `stdout` prints the `rich`-rendered generation report (`N
 - **Absent or empty destination**: staged beside the target and finalized via one same-filesystem atomic rename. Any pre-finalize failure removes staging and leaves the destination untouched.
 - **Occupied Target (ADR-031)**: accepted when no top-level entry in the destination collides with an entry dev-ready will write (collisions exit `4` naming the colliding entries). Finalize performs atomic per-entry moves with best-effort restoration on failure, never touching, moving, or removing pre-existing user entries.
 - **Committed Claude symlink**: verification creates `.claude/skills -> ../.agents/skills` in staging before finalize. If the filesystem refuses symlink creation (for example, native Windows without Developer Mode), verification fails with exit `5` and suggests WSL or Windows Developer Mode.
-- **`.env` rewrite**: upstream `.env` is preserved byte-for-byte except `PROJECT_NAME`, which is set to `json.dumps(project_name)`. A missing or unreadable `.env` or missing `PROJECT_NAME=` line raises a verification error (exit `5`).
+- **`.env` and Compose identity rewrite**: upstream `.env` is preserved byte-for-byte except `PROJECT_NAME`, which is set to `json.dumps(project_name)`. A missing or unreadable `.env` or missing `PROJECT_NAME=` line raises a verification error (exit `5`). In `compose.yml` (and `compose.deploy.yml` when present), host-shared identifiers — `image: backend:latest` and the Traefik router/service keys (`backend-http`, `adminer-http`, `backend`, `adminer`, plus `backend-https` and `adminer-https`) — are prefixed with `<normalized-project-name>-` (lowercased, with `.` replaced by `-` for single-segment Traefik keys), keeping every other byte identical and failing with exit `5` if upstream drops or renames those lines (ADR-041). Host ports and `compose.override.yml` are untouched.
 - **Write-only stamp (`.dev-ready.json`)**: written at `stamp_version: 6` with `dev_ready_version`, `upstream` (`repo`, `commit`), `project_name`, `flow`, and `with`.
 
 ## Exit Codes

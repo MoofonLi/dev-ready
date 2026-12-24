@@ -73,6 +73,22 @@ GIT_BLOCK_REASON = (
     "they can run the command themselves; otherwise use a safe alternative such as "
     "`git stash`, a plain `git push`, or `git clean -n` to preview."
 )
+DB_WIPE_REASON = (
+    "This command deletes Docker database or data volumes or drops database "
+    "schemas: `{command}`."
+)
+DB_WIPE_BLOCK_REASON = (
+    DB_WIPE_REASON + " Blocked: ask the user for explicit confirmation first. If they agree, "
+    "they can run the command themselves."
+)
+RM_REASON = (
+    "This recursive `rm` can permanently delete the project or a core directory: "
+    "`{command}`."
+)
+RM_BLOCK_REASON = (
+    RM_REASON + " Blocked: ask the user for explicit confirmation first. If they agree, "
+    "they can run the command themselves."
+)
 USE_EFFECT_REASON = (
     "`useEffect` is not allowed in routes or components. Use TanStack Query for "
     "server data, TanStack Router loaders or search params, `react-hook-form`, "
@@ -106,13 +122,21 @@ EDIT_LIST_KEYS = ("edits", "Edits", "ReplacementChunks")
 COMMAND_KEYS = ("command", "CommandLine", "cmd")
 WRITE_TOOL_HINTS = ("write", "edit", "apply_diff", "replace", "insert", "patch", "create")
 SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
+COMMAND_WRAPPERS = frozenset({"sudo", "command", "env", "nohup", "time", "exec"})
+WRAPPER_VALUE_FLAGS = {
+    "sudo": frozenset({"-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "--user", "--group"}),
+    "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}),
+}
+CONTROL_KEYWORDS = frozenset({"if", "then", "elif", "else", "do", "while", "until", "!", "{"})
 PATCH_HEADER = re.compile(
     r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", re.MULTILINE
 )
-# `>`, `>>`, `>|`, `&>`, `&>>`, `2>`; not `->`/`=>` arrows or `>&2` duplications.
-REDIRECT = re.compile(r"(?<![<>=\-])(?:&>>?|>>?\|?)\s*([^\s;&|<>()]+)")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
-COMMAND_SEPARATOR = re.compile(r"&&|\|\||[;|\n]")
+PROTECTED_RM_PATHS = frozenset({"", ".", ".git", "backend", "frontend"})
+DROP_SQL = re.compile(r"\bdrop\s+(?:database|schema)\b", re.IGNORECASE)
+DOCKER_VALUE_FLAGS = frozenset(
+    {"--context", "--config", "-H", "--host", "--tlscacert", "--tlscert", "--tlskey", "-l"}
+)
 
 
 # --- Event payloads -----------------------------------------------------------
@@ -143,23 +167,301 @@ def strings(args: dict, keys: tuple[str, ...]) -> list[str]:
 # --- Shell command parsing ----------------------------------------------------
 
 
-def split_words(segment: str) -> list[str]:
-    try:
-        return shlex.split(segment)
-    except ValueError:
-        return [word.strip("'\"") for word in segment.split()]
+def _extract_balanced_parens(text: str, start: int) -> tuple[str, int]:
+    """Return content inside `$(...)` starting at index after `$(`, plus end index."""
+    depth = 1
+    index = start
+    quote: str | None = None
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if quote == "'":
+            if char == "'":
+                quote = None
+            index += 1
+            continue
+        if char == "\\" and index + 1 < length:
+            index += 2
+            continue
+        if quote == '"':
+            if char == '"':
+                quote = None
+            elif char == "$" and index + 1 < length and text[index + 1] == "(":
+                _, index = _extract_balanced_parens(text, index + 2)
+                continue
+            index += 1
+            continue
+        if char in {"'", '"'}:
+            quote = char
+        elif char == "$" and index + 1 < length and text[index + 1] == "(":
+            _, index = _extract_balanced_parens(text, index + 2)
+            continue
+        elif char == "`":
+            _, index = _extract_backtick(text, index + 1)
+            continue
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start:index], index + 1
+        index += 1
+    return text[start:], length
+
+
+def _extract_backtick(text: str, start: int) -> tuple[str, int]:
+    """Return content inside backticks starting after opening backtick, plus end index."""
+    chars: list[str] = []
+    index = start
+    length = len(text)
+    while index < length:
+        char = text[index]
+        if char == "\\" and index + 1 < length:
+            nxt = text[index + 1]
+            if nxt in {"\\", "`", "$"}:
+                chars.append(nxt)
+                index += 2
+                continue
+            if nxt == "\n":
+                index += 2
+                continue
+            if nxt == "\r" and index + 2 < length and text[index + 2] == "\n":
+                index += 3
+                continue
+        if char == "`":
+            return "".join(chars), index + 1
+        chars.append(char)
+        index += 1
+    return "".join(chars), length
+
+
+def _skip_line_continuation(text: str, index: int) -> int | None:
+    if text[index] != "\\" or index + 1 >= len(text):
+        return None
+    if text[index + 1] == "\n":
+        return index + 2
+    if text[index + 1] == "\r" and index + 2 < len(text) and text[index + 2] == "\n":
+        return index + 3
+    return None
+
+
+def _read_substitution(text: str, index: int) -> tuple[str, str, int] | None:
+    """If `$(...)` or backticks start at `index`, return (raw, inner, next_index)."""
+    if text[index] == "$" and index + 1 < len(text) and text[index + 1] == "(":
+        inner, next_index = _extract_balanced_parens(text, index + 2)
+        return f"$({inner})", inner, next_index
+    if text[index] == "`":
+        inner, next_index = _extract_backtick(text, index + 1)
+        return f"`{inner}`", inner, next_index
+    return None
+
+
+def _parse_shell(command: str, depth: int = 0) -> tuple[list[list[str]], list[str]]:
+    """Quote-aware POSIX shell splitter returning (simple commands, redirect targets)."""
+    text = HEREDOC.sub(heredoc_header, command)
+    commands: list[list[str]] = []
+    redirects: list[str] = []
+    substitutions: list[str] = []
+    words: list[str] = []
+    buf: list[str] = []
+    in_word = False
+    expect_redirect = False
+    quote: str | None = None
+    index = 0
+    length = len(text)
+
+    def flush_word() -> None:
+        nonlocal in_word, expect_redirect
+        if not in_word:
+            return
+        word = "".join(buf)
+        buf.clear()
+        in_word = False
+        if expect_redirect:
+            redirects.append(word)
+            expect_redirect = False
+        elif not words and word in {"{", "}"}:
+            return
+        else:
+            words.append(word)
+
+    def flush_command() -> None:
+        nonlocal expect_redirect
+        flush_word()
+        expect_redirect = False
+        if words:
+            commands.append(list(words))
+            words.clear()
+
+    while index < length:
+        char = text[index]
+        if quote == "'":
+            if char == "'":
+                quote = None
+            else:
+                buf.append(char)
+            index += 1
+            continue
+
+        if quote == '"':
+            cont = _skip_line_continuation(text, index)
+            if cont is not None:
+                index = cont
+                continue
+            if char == "\\" and index + 1 < length:
+                nxt = text[index + 1]
+                if nxt in {'"', "\\", "$", "`"}:
+                    buf.append(nxt)
+                else:
+                    buf.append(char)
+                    buf.append(nxt)
+                index += 2
+                continue
+            if char == '"':
+                quote = None
+                index += 1
+                continue
+            sub = _read_substitution(text, index)
+            if sub is not None:
+                raw, inner, index = sub
+                substitutions.append(inner)
+                buf.append(raw)
+                continue
+            buf.append(char)
+            index += 1
+            continue
+
+        # Unquoted context.
+        cont = _skip_line_continuation(text, index)
+        if cont is not None:
+            index = cont
+            continue
+        if char == "\\" and index + 1 < length:
+            in_word = True
+            buf.append(text[index + 1])
+            index += 2
+            continue
+        if char in {"'", '"'}:
+            in_word = True
+            quote = char
+            index += 1
+            continue
+        if char == "#" and not in_word:
+            newline = text.find("\n", index)
+            index = length if newline == -1 else newline
+            continue
+        if char in {" ", "\t"}:
+            flush_word()
+            index += 1
+            continue
+        sub = _read_substitution(text, index)
+        if sub is not None:
+            in_word = True
+            raw, inner, index = sub
+            substitutions.append(inner)
+            buf.append(raw)
+            continue
+        if text.startswith(("&&", "||"), index):
+            flush_command()
+            index += 2
+            continue
+        if char in {";", "|", "\n", "\r", "(", ")"}:
+            flush_command()
+            index += 1
+            continue
+        if char == "&":
+            if index + 1 < length and text[index + 1] == ">":
+                flush_word()
+                op_len = 3 if text.startswith("&>>", index) else 2
+                expect_redirect = True
+                index += op_len
+                continue
+            flush_command()
+            index += 1
+            continue
+        if char == ">":
+            prev_char = text[index - 1] if index > 0 else ""
+            is_arrow = prev_char in {"-", "="} and not (in_word and "".join(buf).isdigit())
+            if is_arrow:
+                in_word = True
+                buf.append(char)
+                index += 1
+                continue
+            if in_word and "".join(buf).isdigit():
+                buf.clear()
+                in_word = False
+            else:
+                flush_word()
+            if index + 1 < length and text[index + 1] == "&":
+                # File-descriptor duplication such as `>&2` or `2>&1`.
+                index += 2
+                while index < length and text[index] not in {" ", "\t", "\n", ";", "|", "&", ")"}:
+                    index += 1
+                continue
+            if text.startswith((">>", ">|"), index):
+                index += 2
+            else:
+                index += 1
+            expect_redirect = True
+            continue
+        in_word = True
+        buf.append(char)
+        index += 1
+
+    flush_command()
+
+    expanded: list[list[str]] = []
+    for words_item in commands:
+        expanded.append(words_item)
+        if depth < 3:
+            unwrapped = unwrap_command(words_item)
+            if unwrapped and Path(unwrapped[0]).name in SHELLS:
+                for pos, word in enumerate(unwrapped[1:-1], start=1):
+                    if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", word):
+                        nested_cmds, nested_redirects = _parse_shell(unwrapped[pos + 1], depth + 1)
+                        expanded.extend(nested_cmds)
+                        redirects.extend(nested_redirects)
+                        break
+    if depth < 3:
+        for sub in substitutions:
+            nested_cmds, nested_redirects = _parse_shell(sub, depth + 1)
+            expanded.extend(nested_cmds)
+            redirects.extend(nested_redirects)
+    return expanded, redirects
 
 
 def command_words(command: str, depth: int = 0) -> Iterator[list[str]]:
-    """Yield the words of each simple command, looking inside `bash -c '...'`."""
-    for segment in COMMAND_SEPARATOR.split(HEREDOC.sub(heredoc_header, command)):
-        words = split_words(segment)
+    """Yield the words of each simple command, looking inside `bash -c` and substitutions."""
+    commands, _ = _parse_shell(command, depth)
+    for words in commands:
         yield words
-        if depth < 3 and words and Path(words[0]).name in SHELLS:
-            for index, word in enumerate(words[1:-1], start=1):
-                if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", word):
-                    yield from command_words(words[index + 1], depth + 1)
+
+
+def unwrap_command(words: list[str]) -> list[str]:
+    """Strip leading control keywords, wrappers (and their options), and env assignments."""
+    index = 0
+    length = len(words)
+    while index < length:
+        word = words[index]
+        if word in CONTROL_KEYWORDS:
+            index += 1
+            continue
+        if word in COMMAND_WRAPPERS:
+            value_flags = WRAPPER_VALUE_FLAGS.get(word, frozenset())
+            index += 1
+            while index < length and words[index].startswith("-") and words[index] != "-":
+                flag = words[index]
+                index += 1
+                if flag == "--":
                     break
+                if flag in value_flags:
+                    index += 1
+            continue
+        if re.fullmatch(r"\w+=.*", word):
+            index += 1
+            continue
+        break
+    return words[index:]
 
 
 def heredoc_header(match: re.Match[str]) -> str:
@@ -181,9 +483,128 @@ def project_relative(raw: str, base: Path) -> str | None:
 
 
 def is_generated(relative: str | None) -> bool:
+    generated_dir_root = GENERATED_DIR.rstrip("/")
     return relative is not None and (
-        relative == GENERATED_FILE or relative.startswith(GENERATED_DIR)
+        relative == GENERATED_FILE
+        or relative == generated_dir_root
+        or relative.startswith(GENERATED_DIR)
     )
+
+
+def _operands(words: list[str], value_flags: frozenset[str] = frozenset()) -> list[str]:
+    """Return positional operands from a shell command, ignoring options."""
+    operands: list[str] = []
+    after_dashdash = False
+    skip_next = False
+    for word in words:
+        if skip_next:
+            skip_next = False
+            continue
+        if after_dashdash:
+            operands.append(word)
+            continue
+        if word == "--":
+            after_dashdash = True
+            continue
+        if word in value_flags:
+            skip_next = True
+            continue
+        if word.startswith("-") and word != "-":
+            continue
+        operands.append(word)
+    return operands
+
+
+def _copy_destination_paths(words: list[str], value_flags: frozenset[str]) -> list[str]:
+    """Return destination paths for `cp`, `mv`, or `install` (never reading-only sources)."""
+    args = words[1:]
+    skip_next = False
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if skip_next:
+            skip_next = False
+            index += 1
+            continue
+        if arg == "--":
+            break
+        if arg.startswith("--target-directory="):
+            return [arg.split("=", 1)[1]]
+        if arg in {"-t", "--target-directory"} and index + 1 < len(args):
+            return [args[index + 1]]
+        if arg in value_flags:
+            skip_next = True
+            index += 1
+            continue
+        if arg.startswith("-") and not arg.startswith("--") and "t" in arg[1:]:
+            pos = arg.find("t", 1)
+            attached = arg[pos + 1 :]
+            if attached:
+                return [attached]
+            if index + 1 < len(args):
+                return [args[index + 1]]
+        index += 1
+    operands = _operands(args, value_flags | frozenset({"-t", "--target-directory"}))
+    return [operands[-1]] if len(operands) >= 2 else []
+
+
+def _has_inplace_flag(
+    args: list[str], *, allow_long: bool, value_flags: frozenset[str] = frozenset()
+) -> bool:
+    skip_next = False
+    for arg in args:
+        if skip_next:
+            skip_next = False
+            continue
+        if arg == "--":
+            return False
+        if arg in value_flags:
+            skip_next = True
+            continue
+        if allow_long and (arg == "--in-place" or arg.startswith("--in-place=")):
+            return True
+        if arg.startswith("-i") and not arg.startswith("--"):
+            return True
+        if not arg.startswith("--") and "i" in short_flags(arg):
+            return True
+    return False
+
+
+def _shell_written_paths(command: str) -> list[str]:
+    """Paths written or destroyed by shell redirections and file-mutating commands."""
+    commands, redirect_targets = _parse_shell(command)
+    paths = list(redirect_targets)
+    for raw_words in commands:
+        words = unwrap_command(raw_words)
+        if not words:
+            continue
+        program = Path(words[0]).name
+        if program == "tee":
+            paths += _operands(words[1:])
+        elif program in {"cp", "mv"}:
+            paths += _copy_destination_paths(words, frozenset({"-S", "--suffix"}))
+        elif program == "install":
+            paths += _copy_destination_paths(
+                words, frozenset({"-S", "--suffix", "-m", "-o", "-g", "-Z"})
+            )
+        elif program == "sed" and _has_inplace_flag(
+            words[1:],
+            allow_long=True,
+            value_flags=frozenset({"-e", "-f", "--expression", "--file"}),
+        ):
+            args = [arg for arg in words[1:] if arg != ""]
+            paths += _operands(args, frozenset({"-e", "-f", "--expression", "--file"}))
+        elif program == "perl" and _has_inplace_flag(
+            words[1:],
+            allow_long=False,
+            value_flags=frozenset({"-e", "-E", "-I", "-M", "-m"}),
+        ):
+            paths += _operands(words[1:], frozenset({"-e", "-E", "-I", "-M", "-m"}))
+        elif program == "rm":
+            paths += _operands(words[1:])
+        elif program == "truncate":
+            paths += _operands(words[1:], frozenset({"-s", "--size", "-r", "--reference"}))
+    return paths
 
 
 def written_paths(name: str, args: dict) -> list[str]:
@@ -196,10 +617,7 @@ def written_paths(name: str, args: dict) -> list[str]:
         if "*** Begin Patch" in command:  # Codex apply_patch: the body is not shell
             paths += patch_targets(command)
             continue
-        paths += REDIRECT.findall(HEREDOC.sub(heredoc_header, command))
-        for words in command_words(command):
-            if words[:1] == ["tee"]:
-                paths += [word for word in words[1:] if not word.startswith("-")]
+        paths += _shell_written_paths(command)
     return paths
 
 
@@ -224,24 +642,106 @@ def is_volume_flag(word: str) -> bool:
     return re.fullmatch(r"-[A-Za-z]+", word) is not None and "v" in word
 
 
-def wipes_volumes(args: dict) -> bool:
-    for command in strings(args, COMMAND_KEYS):
-        for words in command_words(command):
-            compose = any(
-                word == "docker-compose" or (word == "compose" and "docker" in words[:index])
-                for index, word in enumerate(words)
-            )
-            if compose and "down" in words:
-                after_down = words[words.index("down") + 1 :]
-                if any(is_volume_flag(word) for word in after_down):
-                    return True
+def _sql_drops_database(words: list[str]) -> bool:
+    return any(DROP_SQL.search(word) for word in words)
+
+
+def _docker_subargs(words: list[str]) -> list[str]:
+    """Skip leading global `docker` flags such as `--context NAME` or `-H HOST`."""
+    index = 1
+    while index < len(words) and words[index].startswith("-"):
+        flag = words[index]
+        index += 2 if flag in DOCKER_VALUE_FLAGS else 1
+    return words[index:]
+
+
+def _docker_exec_drops_database(words: list[str]) -> bool:
+    """Detect `dropdb` or destructive `psql` inside `docker [compose] exec` or `docker-compose exec`."""
+    if "exec" not in words:
+        return False
+    start = words.index("exec") + 1
+    for pos in range(start, len(words)):
+        name = Path(words[pos]).name
+        if name == "dropdb":
+            return True
+        if name == "psql":
+            return _sql_drops_database(words[pos + 1 :])
     return False
+
+
+def _db_wipe_pair(words: list[str]) -> tuple[str, str]:
+    text = shlex.join(words)
+    return DB_WIPE_REASON.format(command=text), DB_WIPE_BLOCK_REASON.format(command=text)
+
+
+def database_wipe_command(args: dict) -> tuple[str, str] | None:
+    """Return (ask_reason, block_reason) if the call wipes a database or volume."""
+    for command in strings(args, COMMAND_KEYS):
+        if "*** Begin Patch" in command:
+            continue
+        for raw_words in command_words(command):
+            words = unwrap_command(raw_words)
+            if not words:
+                continue
+            program = Path(words[0]).name
+            is_compose_bin = program == "docker-compose"
+            sub_args = _docker_subargs(words) if program == "docker" else []
+            is_docker_compose = program == "docker" and bool(sub_args) and sub_args[0] == "compose"
+            if is_compose_bin or is_docker_compose:
+                compose_args = words[1:] if is_compose_bin else sub_args[1:]
+                if "down" in compose_args:
+                    after_down = compose_args[compose_args.index("down") + 1 :]
+                    if any(is_volume_flag(word) for word in after_down):
+                        return WIPE_REASON, WIPE_BLOCK_REASON
+                if "rm" in compose_args:
+                    after_rm = compose_args[compose_args.index("rm") + 1 :]
+                    if any(is_volume_flag(word) for word in after_rm):
+                        return _db_wipe_pair(words)
+                if _docker_exec_drops_database(compose_args):
+                    return _db_wipe_pair(words)
+            elif program == "docker":
+                if sub_args[:2] in (["volume", "rm"], ["volume", "remove"], ["volume", "prune"]):
+                    return _db_wipe_pair(words)
+                if sub_args[:2] == ["system", "prune"] and any(
+                    is_volume_flag(word) for word in sub_args[2:]
+                ):
+                    return _db_wipe_pair(words)
+                if _docker_exec_drops_database(sub_args):
+                    return _db_wipe_pair(words)
+            if program == "dropdb" or (program == "psql" and _sql_drops_database(words[1:])):
+                return _db_wipe_pair(words)
+    return None
+
+
+def destructive_rm(args: dict, base: Path = PROJECT_ROOT) -> str | None:
+    """Return the first recursive `rm` deleting the project root, `.git`, `backend`, or `frontend`."""
+    for command in strings(args, COMMAND_KEYS):
+        if "*** Begin Patch" in command:
+            continue
+        for raw_words in command_words(command):
+            words = unwrap_command(raw_words)
+            if not words or Path(words[0]).name != "rm":
+                continue
+            rm_args = words[1:]
+            recursive = False
+            for arg in rm_args:
+                if arg == "--":
+                    break
+                if arg == "--recursive" or any(ch in short_flags(arg) for ch in ("r", "R")):
+                    recursive = True
+                    break
+            if not recursive:
+                continue
+            for operand in _operands(rm_args):
+                relative = project_relative(operand, base)
+                if relative is not None and relative in PROTECTED_RM_PATHS:
+                    return shlex.join(words)
+    return None
 
 
 # --- Guard 3: destructive Git commands ----------------------------------------
 
 
-GIT_WRAPPERS = frozenset({"sudo", "command", "env", "nohup", "time", "exec"})
 GIT_VALUE_OPTIONS = frozenset(
     {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}
 )
@@ -250,14 +750,10 @@ WORKTREE_ROOTS = frozenset({".", "./", ":/", ":/."})
 
 def git_invocation(words: list[str]) -> tuple[str, list[str]] | None:
     """Return (subcommand, arguments) when the words run `git`, else None."""
-    index = 0
-    while index < len(words) and (
-        words[index] in GIT_WRAPPERS or re.fullmatch(r"\w+=.*", words[index])
-    ):
-        index += 1
-    if index >= len(words) or Path(words[index]).name != "git":
+    words = unwrap_command(words)
+    if not words or Path(words[0]).name != "git":
         return None
-    index += 1
+    index = 1
     while index < len(words) and words[index].startswith("-"):
         index += 2 if words[index] in GIT_VALUE_OPTIONS else 1
     if index >= len(words):
@@ -270,41 +766,74 @@ def short_flags(word: str) -> str:
     return word[1:] if re.fullmatch(r"-[A-Za-z]+", word) else ""
 
 
-def destroys_work(subcommand: str, args: list[str]) -> bool:
+def _is_existing_dir(raw: str, base: Path) -> bool:
+    candidate = Path(raw.strip().strip("'\""))
+    if not candidate.is_absolute():
+        candidate = base / candidate
+    try:
+        return candidate.is_dir()
+    except OSError:
+        return False
+
+
+def destroys_work(subcommand: str, args: list[str], base: Path = PROJECT_ROOT) -> bool:
+    flag_args = args[: args.index("--")] if "--" in args else args
     if subcommand == "push":
+        if any(arg == "--dry-run" or "n" in short_flags(arg) for arg in flag_args):
+            return False
         return any(
-            arg in {"--force", "--force-with-lease"}
+            arg in {"--force", "--force-with-lease", "--delete"}
             or arg.startswith("--force-with-lease=")
             or "f" in short_flags(arg)
-            or (arg.startswith("+") and len(arg) > 1)
-            for arg in args
+            or "d" in short_flags(arg)
+            for arg in flag_args
+        ) or any(
+            (arg.startswith("+") or arg.startswith(":")) and len(arg) > 1
+            for arg in _operands(args)
         )
     if subcommand == "reset":
-        return "--hard" in args
+        return "--hard" in flag_args
     if subcommand == "clean":
-        if any(arg in {"--dry-run"} or "n" in short_flags(arg) for arg in args):
+        if any(arg == "--dry-run" or "n" in short_flags(arg) for arg in flag_args):
             return False
-        return any(arg == "--force" or "f" in short_flags(arg) for arg in args)
+        return any(arg == "--force" or "f" in short_flags(arg) for arg in flag_args)
     if subcommand == "checkout":
-        return any(arg in WORKTREE_ROOTS for arg in args)
+        if any(arg == "--force" or "f" in short_flags(arg) for arg in flag_args):
+            return True
+        if any(arg in WORKTREE_ROOTS for arg in _operands(args)):
+            return True
+        if "--" in args:
+            paths = args[args.index("--") + 1 :]
+            return any(path in WORKTREE_ROOTS or _is_existing_dir(path, base) for path in paths)
+        return False
+    if subcommand == "switch":
+        return any(
+            arg in {"--discard-changes", "--force"} or "f" in short_flags(arg) for arg in flag_args
+        )
     if subcommand == "restore":
-        if not any(arg in WORKTREE_ROOTS for arg in args):
+        staged = any(arg == "--staged" or "S" in short_flags(arg) for arg in flag_args)
+        worktree = any(arg == "--worktree" or "W" in short_flags(arg) for arg in flag_args)
+        if staged and not worktree:
             return False
-        staged = any(arg == "--staged" or "S" in short_flags(arg) for arg in args)
-        worktree = any(arg == "--worktree" or "W" in short_flags(arg) for arg in args)
-        return worktree or not staged
+        paths = _operands(args, frozenset({"-s", "--source"}))
+        return any(path in WORKTREE_ROOTS or _is_existing_dir(path, base) for path in paths)
+    if subcommand == "stash":
+        operands = _operands(args)
+        return bool(operands) and operands[0] in {"clear", "drop"}
+    if subcommand == "branch":
+        return any("D" in short_flags(arg) for arg in flag_args)
     return False
 
 
-def destructive_git(args: dict) -> str | None:
+def destructive_git(args: dict, base: Path = PROJECT_ROOT) -> str | None:
     """Return the first destructive Git command in the tool call, if any."""
     for command in strings(args, COMMAND_KEYS):
         if "*** Begin Patch" in command:
             continue
         for words in command_words(command):
             invocation = git_invocation(words)
-            if invocation and destroys_work(*invocation):
-                return shlex.join(words)
+            if invocation and destroys_work(invocation[0], invocation[1], base):
+                return shlex.join(unwrap_command(words))
     return None
 
 
@@ -316,8 +845,13 @@ JS_COMMENT_OR_STRING = re.compile(
     r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|//[^\n]*|/\*.*?\*/",
     re.DOTALL,
 )
+AS_ANY = re.compile(r"\bas\s+any\b")
 TS_TAPE = (
     (re.compile(r"@ts-ignore\b"), "`@ts-ignore`"),
+    (
+        re.compile(r"@ts-expect-error\b(?![ \t]*(?:--|:)?[ \t]*[A-Za-z0-9(])"),
+        "bare `@ts-expect-error` (explain why, e.g. `// @ts-expect-error -- reason`)",
+    ),
     (re.compile(r"@ts-nocheck\b"), "`@ts-nocheck`"),
     (re.compile(r"\bbiome-ignore"), "`biome-ignore`"),
 )
@@ -368,25 +902,35 @@ def strip_js_comments(text: str) -> str:
     return JS_COMMENT_OR_STRING.sub(" ", text)
 
 
+def strip_js_strings(text: str) -> str:
+    """Preserve comments while blanking string literals so directives inside strings pass."""
+    return JS_COMMENT_OR_STRING.sub(
+        lambda match: match.group(0) if match.group(0).startswith(("//", "/*")) else " ",
+        text,
+    )
+
+
 def slop_findings(item: Written) -> list[str]:
     path, added = item.path, item.added
     findings: list[str] = []
     if is_generated(path):
         return findings
     if path.startswith("frontend/src/") and path.endswith((".ts", ".tsx")):
-        if not path.startswith(MOTION_COMPONENTS) and USE_EFFECT.search(
-            strip_js_comments(added)
-        ):
+        code_only = strip_js_comments(added)
+        comments_and_code = strip_js_strings(added)
+        if not path.startswith(MOTION_COMPONENTS) and USE_EFFECT.search(code_only):
             if path.startswith(("frontend/src/routes/", "frontend/src/components/")):
                 findings.append(f"{path}: {USE_EFFECT_REASON}")
             elif path.startswith("frontend/src/hooks/") and not any(
                 EXTERNAL_SYNC_MARKER.search(text) for text in (item.text, item.marker_context)
             ):
                 findings.append(f"{path}: {HOOK_EFFECT_REASON}")
+        if AS_ANY.search(code_only):
+            findings.append(f"{path}: `as any` is not allowed. {TAPE_REASON}")
         findings += [
             f"{path}: {label} is not allowed. {TAPE_REASON}"
             for pattern, label in TS_TAPE
-            if pattern.search(added)
+            if pattern.search(comments_and_code)
         ]
     elif path.startswith("backend/") and path.endswith(".py"):
         findings += [
@@ -868,16 +1412,27 @@ def keep_going(agent: str, reason: str) -> int:
 
 def pre_tool_use(agent: str, event: dict) -> int:
     name, args = tool_call(event)
+    cwd = event.get("cwd")
+    base = Path(cwd) if isinstance(cwd, str) and cwd else PROJECT_ROOT
     if touches_generated_file(event, name, args):
         return deny_tool(agent, GENERATED_REASON)
-    if wipes_volumes(args):
-        return confirm(agent, WIPE_REASON, WIPE_BLOCK_REASON)
-    git_command = destructive_git(args)
+    wipe = database_wipe_command(args)
+    if wipe is not None:
+        ask_reason, block_reason = wipe
+        return confirm(agent, ask_reason, block_reason)
+    git_command = destructive_git(args, base)
     if git_command is not None:
         return confirm(
             agent,
             GIT_REASON.format(command=git_command),
             GIT_BLOCK_REASON.format(command=git_command),
+        )
+    rm_command = destructive_rm(args, base)
+    if rm_command is not None:
+        return confirm(
+            agent,
+            RM_REASON.format(command=rm_command),
+            RM_BLOCK_REASON.format(command=rm_command),
         )
     findings = findings_for(tool_writes(event, name, args))
     if findings:

@@ -286,6 +286,62 @@ def test_tty_progress_animates_active_stage_and_closes_idempotently() -> None:
     assert output.endswith("\n")
 
 
+@pytest.mark.parametrize("columns", [80, 44])
+def test_tty_progress_truncates_active_spinner_to_fit_terminal_width(columns: int) -> None:
+    stream = _TTYBuffer()
+    commit = "a" * 40
+    renderer = ProgressRenderer(stream, is_tty=True, spinner_interval=60.0, columns=columns)
+
+    renderer(
+        ProgressEvent(
+            stage=GenerationStage.FETCH,
+            status=ProgressStatus.STARTED,
+            commit=commit,
+        )
+    )
+    active_frame = stream.getvalue().lstrip("\r")
+    assert len(active_frame) <= columns - 1
+    assert active_frame.endswith("…")
+
+    renderer(
+        ProgressEvent(
+            stage=GenerationStage.FETCH,
+            status=ProgressStatus.COMPLETED,
+            elapsed_seconds=1.25,
+            commit=commit,
+        )
+    )
+    renderer.close()
+    tail = stream.getvalue()[len("\r" + active_frame) :]
+    expected_clear = f"\r{' ' * len(active_frame)}\r"
+    assert tail.startswith(expected_clear)
+    assert "[1/4] Fetching base template done (1.25s)" in tail
+
+
+def test_tty_progress_emits_no_active_frame_when_terminal_is_one_column_wide() -> None:
+    stream = _TTYBuffer()
+    renderer = ProgressRenderer(stream, is_tty=True, spinner_interval=60.0, columns=1)
+
+    renderer(
+        ProgressEvent(
+            stage=GenerationStage.FETCH,
+            status=ProgressStatus.STARTED,
+            commit="a" * 40,
+        )
+    )
+    assert stream.getvalue() == ""
+    renderer(
+        ProgressEvent(
+            stage=GenerationStage.FETCH,
+            status=ProgressStatus.COMPLETED,
+            elapsed_seconds=0.5,
+            commit="a" * 40,
+        )
+    )
+    renderer.close()
+    assert stream.getvalue() == "[1/4] Fetching base template done (0.50s)\n"
+
+
 def test_progress_renderer_renders_cleanup_warning_outside_stage_count(tmp_path: Path) -> None:
     stream = io.StringIO()
     renderer = ProgressRenderer(stream, is_tty=False)
@@ -721,6 +777,20 @@ def test_init_generates_into_a_non_ascii_folder_with_an_explicit_ascii_name(
                 path.mkdir(exist_ok=True)
             elif relative == ".env":
                 path.write_text('PROJECT_NAME="Full Stack FastAPI Project"\n', encoding="utf-8")
+            elif relative == "compose.yml":
+                path.write_text(
+                    "services:\n"
+                    "  adminer:\n"
+                    "    labels:\n"
+                    "      - traefik.http.routers.adminer-http.entrypoints=http\n"
+                    "      - traefik.http.services.adminer.loadbalancer.server.port=8080\n"
+                    "  backend:\n"
+                    "    image: backend:latest\n"
+                    "    labels:\n"
+                    "      - traefik.http.routers.backend-http.entrypoints=http\n"
+                    "      - traefik.http.services.backend.loadbalancer.server.port=8000\n",
+                    encoding="utf-8",
+                )
             elif not path.exists():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("stub", encoding="utf-8")
