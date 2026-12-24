@@ -17,13 +17,14 @@ layer, so a completion claim rests on what actually ran:
 
 `--only live_health,alembic_migrations` runs just the named layers. `--changed` skips
 backend_checks and frontend_checks when no file they depend on changed since they last
-passed here; when Git cannot tell, they run.
+passed here; when that is not certain, they run. `--test tests/api/routes/test_items.py`
+runs just those backend tests.
 
 Standard library only. It never installs anything and never starts or stops the
 app's containers (`.agents/start/start_app.py` starts the app); the Secret Scan runs one
 throwaway gitleaks container. Backend tests run against a separate `app_test`
 database, because the upstream test suite deletes every user and item in the
-database it uses.
+database it uses. A container that runs older code than the project never passes.
 
 Exit code: 0 when no layer failed, 1 when any layer failed.
 """
@@ -32,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -42,7 +44,8 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Literal
 
@@ -65,10 +68,23 @@ SCAN_MAX_BYTES = 5 * 1024 * 1024
 # ast-grep runs through uvx at the version dev-ready pins (ADR-039).
 AST_GREP_REQUIREMENT = "{{ast_grep_requirement}}"
 AST_GREP_RULES = PROJECT_ROOT / ".ast-grep" / "rules"
-# Point the backend at the separate test database, migrate it, then run the tests.
-CONTAINER_TESTS = (
-    'export DATABASE_URL="${DATABASE_URL%/*}/' + TEST_DATABASE + '" '
-    "&& alembic upgrade head && bash scripts/tests-start.sh"
+# Show that the app itself reaches the test database before the tests delete anything.
+REAL_DATABASE, NOT_SHOWN = 78, 79
+PROVE = (
+    "import sys; from sqlalchemy import text; from app.core.db import engine; "
+    "name = engine.connect().scalar(text('SELECT current_database()')); "
+    f"sys.exit(name != '{TEST_DATABASE}')"
+)
+SHOW_TEST_DATABASE = f'python -c "{PROVE}" || exit {NOT_SHOWN}; alembic upgrade head && '
+# Leave out the query: it can name another database.
+CONTAINER_DATABASE = (
+    'base="${DATABASE_URL%%\\?*}"; '
+    f'case "$base" in */{TEST_DATABASE}) exit {REAL_DATABASE};; esac; '
+    'export DATABASE_URL="${base%/*}/' + TEST_DATABASE + '"; '
+)
+REAL_DATABASE_REASON = (
+    f"tests NOT run: `{TEST_DATABASE}` is this project's real database, and the tests delete "
+    "every user and item in it. Give the project's own database another name"
 )
 
 
@@ -78,7 +94,6 @@ class Layer:
     status: Literal["PASS", "FAIL", "SKIP"]
     detail: str
     reason: str = ""  # shown as `SKIP (<reason>)`
-    counts: bool = field(default=True, repr=False)  # whether `--changed` may rely on this pass
 
 
 @dataclass
@@ -88,13 +103,18 @@ class Outcome:
 
 
 def run(
-    command: list[str], cwd: Path = PROJECT_ROOT, timeout: int = 600, env: dict | None = None
+    command: list[str],
+    cwd: Path = PROJECT_ROOT,
+    timeout: int = 600,
+    env: dict | None = None,
+    stdin: str | None = None,
 ) -> Outcome:
     try:
         result = subprocess.run(
             command,
             cwd=cwd,
             env=env,
+            input=stdin,
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -154,6 +174,75 @@ def dotenv(key: str) -> str | None:
 
 def backend_exec(*command: str) -> list[str]:
     return [docker() or "docker", "compose", "exec", "-T", "backend", *command]
+
+
+def code_files(backend: Path, *more: str) -> dict[str, str]:
+    """The content of the backend's own files. Also runs inside the container."""
+    found = [backend / "pyproject.toml", backend / "alembic.ini"]
+    for folder in ("app", "scripts", *more):
+        found += (backend / folder).rglob("*")
+    built = backend / "app" / "frontend"  # made while building the image
+    return {
+        path.relative_to(backend).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in found
+        if path.is_file()
+        and built not in path.parents
+        and not {"__pycache__", ".DS_Store"} & set(path.parts)
+    }
+
+
+# Reads the project's side on standard input; prints `current` or `older: <why>`.
+COMPARE = """
+import hashlib, json, os, subprocess, sys, tempfile
+from pathlib import Path
+
+CODE_FILES
+wanted = json.load(sys.stdin)
+here = code_files(Path("/app/backend"), *wanted["more"])
+there = wanted["files"]
+names = sorted(name for name in {*here, *there} if here.get(name) != there.get(name))
+if names:
+    sys.exit(print("older:", ", ".join(names[:3]), "differs" if len(names) == 1 else "differ"))
+with tempfile.TemporaryDirectory() as folder:
+    for name, text in wanted["lock"].items():
+        path = Path(folder, name)
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+    done = subprocess.run(
+        ["uv", "sync", "--check", "--frozen", "--offline", "--inexact", "--no-install-workspace",
+         "--package", "app"],
+        cwd=folder, env={**os.environ, "UV_PROJECT_ENVIRONMENT": "/app/.venv"},
+        capture_output=True, text=True,
+    )
+if done.returncode and "outdated" not in done.stderr:
+    sys.exit("cannot compare the dependencies: " + done.stderr)
+print("older: the dependencies in uv.lock differ" if done.returncode else "current")
+""".replace("CODE_FILES", inspect.getsource(code_files))
+
+
+@lru_cache(maxsize=None)
+def container_problem(*more: str) -> tuple[str, str] | None:
+    """Why a pass in the running backend container would say nothing about the code on disk."""
+    try:
+        wanted = {
+            "more": more,
+            "files": code_files(BACKEND, *more),
+            "lock": {
+                name: (PROJECT_ROOT / name).read_text(encoding="utf-8")
+                for name in ("pyproject.toml", "uv.lock", "backend/pyproject.toml")
+                if (PROJECT_ROOT / name).is_file()
+            },
+        }
+    except (OSError, UnicodeDecodeError) as error:
+        return "SKIP", f"could not read the backend's code: {error}"
+    answer = run(backend_exec("python", "-c", COMPARE), timeout=120, stdin=json.dumps(wanted))
+    if answer.returncode == 0 and answer.output == "current":
+        return None
+    refresh = "Run `python3 .agents/start/start_app.py`, then run /verify again"
+    if answer.returncode == 0 and answer.output.startswith("older:"):
+        why = answer.output.partition(":")[2].strip()
+        return "FAIL", f"the container runs other code than this project ({why}). {refresh}"
+    return "SKIP", f"could not compare the container's code with this project's. {refresh}"
 
 
 def local_backend_env() -> dict[str, str]:
@@ -372,6 +461,13 @@ def alembic_migrations() -> Layer:
             "`docker compose run --rm backend bash scripts/prestart.sh` (or `uv run alembic "
             "upgrade head` from `backend/`), then run /verify again:\n" + tail(check.output),
         )
+    if check.returncode != 0 and "New upgrade operations detected" not in check.output:
+        return Layer(
+            "alembic_migrations",
+            "FAIL",
+            "`alembic check` could not finish, so nothing is known yet about the database's "
+            "tables. Solve this first:\n" + tail(check.output),
+        )
     if check.returncode != 0:
         return Layer(
             "alembic_migrations",
@@ -383,6 +479,8 @@ def alembic_migrations() -> Layer:
             "fault to explain to the user, not a migration to generate:\n"
             + tail(check.output),
         )
+    if "container" in where and (problem := container_problem()):
+        return Layer("alembic_migrations", problem[0], problem[1])
     return Layer("alembic_migrations", "PASS", f"1 head; `alembic check` clean ({where})")
 
 
@@ -428,28 +526,13 @@ def run_with_test_db(
     return run(command, cwd=cwd, timeout=1200, env=env)
 
 
-def container_runs_this_code() -> bool | None:
-    """Whether the running backend has the code on disk; None when it cannot be told."""
-    listed = run(
-        backend_exec(
-            "sh", "-c", "cd /app/backend && find app -name '*.py' -type f -exec sha256sum {} +"
-        ),
-        timeout=60,
-    )
-    if listed.returncode != 0:
-        return None
-    inside = {tuple(line.split(None, 1)[::-1]) for line in listed.output.splitlines() if line}
-    outside = {
-        (path.relative_to(BACKEND).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest())
-        for path in (BACKEND / "app").rglob("*.py")
-    }
-    return inside == outside
-
-
-def backend_checks() -> Layer:
-    current: bool | None = True  # whether what was checked is what is on disk
+def backend_checks(selected: list[str]) -> Layer:
+    """Lint and all tests, or only the selected tests."""
+    if re.search(rf"/{TEST_DATABASE}/?(\?|$)", dotenv("DATABASE_URL") or ""):
+        return Layer("backend_checks", "FAIL", REAL_DATABASE_REASON)
+    suite = 'python -m pytest "$@"' if selected else "bash scripts/tests-start.sh"
+    lint = Outcome(0, "")
     if service_running("backend"):
-        current = container_runs_this_code()
         if (BACKEND / "tests").is_dir():
             copy = run(
                 [
@@ -465,12 +548,18 @@ def backend_checks() -> Layer:
                 return Layer(
                     "backend_checks", "FAIL", f"could not copy backend/tests:\n{tail(copy.output)}"
                 )
-        lint = run(backend_exec("bash", "scripts/lint.sh"), timeout=600)
-        tests = run_with_test_db(backend_exec("bash", "-c", CONTAINER_TESTS))
+        if problem := container_problem("tests"):
+            return Layer("backend_checks", problem[0], f"NOT run: {problem[1]}")
+        if not selected:
+            lint = run(backend_exec("bash", "scripts/lint.sh"), timeout=600)
+        script = CONTAINER_DATABASE + SHOW_TEST_DATABASE + suite
+        words = ("pytest", *selected) if selected else ()
+        tests = run_with_test_db(backend_exec("bash", "-c", script, *words))
         where = f"in the running backend container, tests on the `{TEST_DATABASE}` database"
     elif (BACKEND / ".venv" / "bin").is_dir():
         env = local_backend_env()
-        lint = run(["bash", "scripts/lint.sh"], cwd=BACKEND, timeout=600, env=env)
+        if not selected:
+            lint = run(["bash", "scripts/lint.sh"], cwd=BACKEND, timeout=600, env=env)
         password = dotenv("POSTGRES_PASSWORD")
         if not (service_running("db") and port_open(5432) and password):
             status: Literal["FAIL", "SKIP"] = "FAIL" if lint.returncode != 0 else "SKIP"
@@ -483,9 +572,7 @@ def backend_checks() -> Layer:
             )
         env["DATABASE_URL"] = f"postgresql://postgres:{password}@localhost:5432/{TEST_DATABASE}"
         tests = run_with_test_db(
-            ["bash", "-c", "alembic upgrade head && bash scripts/tests-start.sh"],
-            cwd=BACKEND,
-            env=env,
+            ["bash", "-c", SHOW_TEST_DATABASE + suite, "pytest", *selected], cwd=BACKEND, env=env
         )
         where = f"with backend/.venv, tests on the `{TEST_DATABASE}` database"
     else:
@@ -497,21 +584,19 @@ def backend_checks() -> Layer:
     failures = []
     if lint.returncode != 0:
         failures.append(f"scripts/lint.sh failed:\n{tail(lint.output)}")
-    if tests.returncode != 0:
+    if tests.returncode == REAL_DATABASE:
+        failures.append(REAL_DATABASE_REASON)
+    elif tests.returncode == NOT_SHOWN:
         failures.append(
-            f"scripts/tests-start.sh failed ({test_counts(tests.output)}):\n{tail(tests.output)}"
+            f"tests NOT run: the app could not show that it uses `{TEST_DATABASE}`, and the tests "
+            f"delete every user and item in the database they use:\n{tail(tests.output)}"
         )
+    elif tests.returncode != 0:
+        failures.append(f"the tests failed ({test_counts(tests.output)}):\n{tail(tests.output)}")
     if failures:
         return Layer("backend_checks", "FAIL", "\n".join(failures))
-    detail = f"lint.sh passed; tests: {test_counts(tests.output)} ({where})"
-    if current is False:
-        detail += (
-            "; NOTE: the container runs older code than backend/app, so this says nothing about "
-            "your latest change. Run `python3 .agents/start/start_app.py`, then check again"
-        )
-    layer = Layer("backend_checks", "PASS", detail)
-    layer.counts = current is True
-    return layer
+    ran = f"only {' '.join(selected)}" if selected else "lint.sh passed; tests"
+    return Layer("backend_checks", "PASS", f"{ran}: {test_counts(tests.output)} ({where})")
 
 
 # --- Layer 6: frontend lint, types, and build ---------------------------------
@@ -694,15 +779,20 @@ def screenshots(paths: list[str]) -> Layer:
 
 # --- What changed since a layer last passed --------------------------------------
 
-# Compose, dependency, and environment files at the root can change either side.
-ROOT_INPUTS = (
-    *("pyproject.toml", "uv.lock", ".python-version", "package.json", "bun.lock", "bunfig.toml"),
-    *(".env", ".dockerignore", ":(glob)compose*.yml", ":(glob)compose*.yaml"),
-    *(":(glob)docker-compose*.yml", ":(glob)docker-compose*.yaml"),
+# What the checks and tools write themselves. Everything else counts, also what Git ignores.
+OUTPUT_FOLDERS = frozenset(
+    {"node_modules", ".venv", "__pycache__", ".mypy_cache", ".ruff_cache", ".pytest_cache"}
+)
+OUTPUTS = frozenset(
+    {
+        *("backend/app/frontend", "backend/htmlcov", "backend/.coverage", "frontend/dist"),
+        *("frontend/test-results", "frontend/playwright-report", "frontend/blob-report"),
+        *("frontend/playwright/.auth", "frontend/playwright/.cache"),
+    }
 )
 INPUTS = {
-    "backend_checks": ("backend", *ROOT_INPUTS),
-    "frontend_checks": ("frontend", "packages", "backend/Dockerfile", *ROOT_INPUTS),
+    "backend_checks": ("backend",),
+    "frontend_checks": ("frontend", "packages", "backend/Dockerfile", "backend/.dockerignore"),
 }
 
 
@@ -713,20 +803,36 @@ def git_output(*arguments: str) -> str | None:
     return outcome.output if outcome.returncode == 0 else None
 
 
+def input_files(layer: str) -> list[Path]:
+    """Every file a layer can depend on: its folders, and all files at the root but texts."""
+    found = [path for path in PROJECT_ROOT.iterdir() if path.suffix != ".md"]
+    pending = [PROJECT_ROOT / name for name in INPUTS[layer]]
+    while pending:
+        path = pending.pop()
+        if path.relative_to(PROJECT_ROOT).as_posix() in OUTPUTS or path.name in OUTPUT_FOLDERS:
+            continue
+        if path.is_dir() and not path.is_symlink():
+            pending += path.iterdir()
+        else:
+            found.append(path)
+    return sorted(path for path in found if path.is_file() and path.name != ".DS_Store")
+
+
 def fingerprint(layer: str) -> str | None:
-    """One value for the content of every file a layer depends on, committed or not."""
-    listed = git_output("ls-files", "-z", "-co", "--exclude-standard", "--", *INPUTS[layer])
-    if not listed:
-        return None
+    """One value for everything a layer depends on, or None when that is not certain."""
     total = hashlib.sha256()
-    # `.env` counts even when the project keeps it out of git.
-    for name in sorted({".env", *filter(None, listed.split("\0"))}):
-        path = PROJECT_ROOT / name
-        try:
-            content = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "-"
-        except OSError:
+    if binary := docker():  # the setup Compose really uses, whichever files it comes from
+        setup = run([binary, "compose", "config", "--format", "json"], timeout=60)
+        if setup.returncode != 0:
             return None
-        total.update(f"{name}\0{content}\0".encode("utf-8", "surrogateescape"))
+        total.update(setup.output.encode("utf-8", "surrogateescape"))
+    try:
+        for path in input_files(layer):
+            content = hashlib.sha256(path.read_bytes()).hexdigest()
+            name = path.relative_to(PROJECT_ROOT).as_posix()
+            total.update(f"{name}\0{content}\0".encode("utf-8", "surrogateescape"))
+    except OSError:
+        return None
     return total.hexdigest()
 
 
@@ -751,7 +857,7 @@ def remember(layer: Layer, before: str | None) -> None:
         return
     known = passes()
     known.pop(layer.name, None)
-    if layer.status == "PASS" and layer.counts and before:
+    if layer.status == "PASS" and before:
         known[layer.name] = before
     try:
         path.write_text(json.dumps(known), encoding="utf-8")
@@ -791,10 +897,6 @@ def not_chosen(name: str) -> Layer:
     return Layer(name, "SKIP", "this project does not use it")
 
 
-def shown(layer: Layer) -> dict[str, str]:
-    return {key: value for key, value in asdict(layer).items() if key != "counts"}
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run /verify checks and report evidence.")
     parser.add_argument("--screenshot", action="append", default=[], metavar="PATH")
@@ -810,7 +912,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="skip backend or frontend checks when nothing they check changed since they passed",
     )
+    parser.add_argument(
+        "--test", action="append", default=[], metavar="PATH", help="run only these backend tests"
+    )
     options = parser.parse_args(argv)
+    if options.test:
+        options.only, options.changed = ["backend_checks"], False
 
     ensure_evidence_dir()
     checks: dict[str, Callable[[], Layer]] = {
@@ -820,7 +927,11 @@ def main(argv: list[str] | None = None) -> int:
             options.base_url.rstrip("/"), options.mailpit_url.rstrip("/")
         ),
         "alembic_migrations": alembic_migrations,
-        "backend_checks": lambda: tracked("backend_checks", backend_checks, options.changed),
+        "backend_checks": lambda: (
+            backend_checks(options.test)
+            if options.test
+            else tracked("backend_checks", lambda: backend_checks([]), options.changed)
+        ),
         "frontend_checks": lambda: tracked(
             "frontend_checks",
             lambda: frontend_checks(options.skip_docker_build),
@@ -841,7 +952,7 @@ def main(argv: list[str] | None = None) -> int:
         for status in ("PASS", "FAIL", "SKIP")
     }
     if options.json:
-        print(json.dumps({"layers": [shown(layer) for layer in layers], "summary": counts}, indent=2))
+        print(json.dumps({"layers": [asdict(layer) for layer in layers], "summary": counts}, indent=2))
     else:
         print("Verification report (/verify)")
         for layer in layers:

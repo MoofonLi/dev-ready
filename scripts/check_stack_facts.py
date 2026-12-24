@@ -75,7 +75,6 @@ STACK_FACTS: dict[str, SourceFact] = {
     "python3 .agents/skills/verify/scripts/test_site.py": _file(
         ".agents/skills/verify/scripts/test_site.py", "app_e2e", "--copy-data"
     ),
-    "db mailpit": _file("compose.override.yml", "db:", "mailpit:"),
     "Mailpit": _file("compose.override.yml", "mailpit:"),
     "scripts/prestart.sh": _file("backend/scripts/prestart.sh", "alembic upgrade head"),
     "scripts/tests-start.sh": _file("backend/scripts/tests-start.sh", "bash scripts/test.sh"),
@@ -457,9 +456,10 @@ GENERATED_CONFIG_FACTS = (
                 _TEST_SITE,
                 (
                     "from app.core.db import engine",
+                    "from app.core.config import settings",
                     "bash scripts/prestart.sh",
                     "FRONTEND_HOST",
-                    '"SMTP_HOST": "mailpit"',
+                    "SMTP_HOST",
                     '"SMTP_PORT": "1025"',
                 ),
                 (
@@ -467,6 +467,7 @@ GENERATED_CONFIG_FACTS = (
                     _file("backend/scripts/prestart.sh", "alembic upgrade head"),
                     _file(
                         "backend/app/core/config.py",
+                        "settings = Settings()",
                         "DATABASE_URL: PostgresDsn",
                         "FRONTEND_HOST: str",
                         "SMTP_HOST: str",
@@ -515,7 +516,7 @@ GENERATED_CONFIG_FACTS = (
             (
                 "runner isolated test database",
                 _VERIFY_RUNNER,
-                ('${DATABASE_URL%/*}/', "app_test", "createdb", "backend:/app/backend/tests"),
+                ('${DATABASE_URL%%', "app_test", "createdb", "backend:/app/backend/tests"),
                 (
                     _file("compose.yml", "DATABASE_URL: postgresql://", "@db:5432/app"),
                     _file("backend/Dockerfile", "WORKDIR /app/backend/"),
@@ -740,7 +741,11 @@ _NON_FACTUAL_LOWERCASE_WORDS = frozenset(
         "bunx",
         "d",
         "form",
-        # The Standards Source rule for a broken app.
+        # The rules for backend tests and for a broken app.
+        "app's",
+        "directly",
+        "empty",
+        "they",
         "on",
         "site",
         "when",

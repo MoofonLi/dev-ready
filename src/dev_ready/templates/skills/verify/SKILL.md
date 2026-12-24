@@ -13,7 +13,7 @@ Prove the change works in the real, running app and hand the user **Verification
 - Whenever the user runs `/verify`.
 - **Not** for a mid-task clarifying question, a plan, or an answer that changed nothing. Ask and carry on.
 
-Match the effort to the change. While you work, run only the single test that covers it. Do **one** run of the checks at the end, not one after every step:
+Match the effort to the change. While you work, run only the single test that covers it: `python3 .agents/skills/verify/scripts/verify_app.py --test tests/<file>` for the backend, `test_site.py test tests/<file>` for the browser. Do **one** run of the checks at the end, not one after every step:
 
 - **Everything** (no flag): the first `/verify` of a feature, and always before `/deploy`.
 - **`--changed`**: a small change or a fix after that. It skips the backend or the frontend checks when no file they depend on changed since they last passed here, committed or not.
@@ -37,7 +37,11 @@ Match the effort to the change. While you work, run only the single test that co
 | `python3 .agents/skills/verify/scripts/test_site.py start --copy-data` | The same with an exact copy of the real database, faults included. The real one is only read |
 | `python3 .agents/skills/verify/scripts/test_site.py stop` | Removes it. Do this as soon as the walk is done |
 
-It builds the current code first, sends all SMTP email to Mailpit, and leaves the project's containers alone. Uploaded files are not copied, and other outside services, such as payments, are called with the real site's keys: do not trigger those.
+It builds the current code under an image name of its own, sends all SMTP email to Mailpit, and leaves the project's containers and images alone. Only this computer can open it. Uploaded files are not copied, and other services, such as payments or a queue, are the real site's: do not trigger those.
+
+When it stops with exit code `3`, it could not keep this project apart from the real data for certain. Tell the user the reason it gives. **Never** work around it by running the tests against the owner's site, and never remove an `app_e2e` it did not make without asking the user.
+
+**Never** create test databases of your own. The Test Site and `app_test` cover every case and clean up after themselves; the guard stops you from removing any other database.
 
 ## 2. Look at it in a browser
 
@@ -69,14 +73,15 @@ Repeat `--screenshot` for each capture. Add `--changed` as described above, `--o
 | `guard_rules` | No new `useEffect` in routes or components (installed ones in `components/motion/` excepted), no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in changed files |
 | `secret_scan` | The Secret Scan: the pinned gitleaks image finds no credential in tracked or untracked-but-not-ignored files, the tracked `.env` included. Values are redacted. `SKIP` when Docker is not running |
 | `live_health` | `http://localhost:8000/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit is reachable |
-| `alembic_migrations` | Exactly one Alembic head and `alembic check` finds no model change without a migration |
+| `alembic_migrations` | Exactly one Alembic head, and `alembic check` finds no difference between the models and the database |
 | `backend_checks` | `scripts/lint.sh` (mypy, ty, ruff) and `scripts/tests-start.sh` (pytest with coverage) |
 | `frontend_checks` | `biome check` and `tsc -p tsconfig.build.json` with local Bun, else `docker compose build backend`, which runs the same `tsc` and `vite build` |
 | `knip` | Only when the project chose it: `bun run knip` finds no unused files, exports, or dependencies. `SKIP` without local Bun and installed packages |
 | `ast_grep` | Only when the project chose it: the pinned `ast-grep` finds no `error` match for the rules in `.ast-grep/rules/`. `SKIP` until there is a rule |
 | `screenshots` | Every screenshot exists under `.scratch/evidence/` and is a real PNG, JPEG, or WebP image |
 
-- Backend tests run in a separate `app_test` database. Upstream's test suite deletes every user and item in the database it uses, so the runner never points it at the development database. When its `PASS` notes that the container runs older code, restart the app with the start script and check again.
+- Backend tests run in a separate `app_test` database. Upstream's test suite deletes every user and item in the database it uses, so **never** run `scripts/tests-start.sh` or `pytest` directly: the runner selects `app_test`, lets the app show that it is connected to it, and refuses when that is the project's own database.
+- When a layer says that the container runs other code than this project, restart the app with the start script and check again. Do that before `/deploy` too: an older container never counts as checked.
 - `.scratch/evidence/` holds its own `.gitignore`, so screenshots never show up in `git status` or block `/deploy`.
 - For a `secret_scan` `FAIL`, move each value out of tracked files (production values go in GitHub Secrets through `/deploy`) and tell the user to rotate any real key. Add a finding's fingerprint to `.gitleaksignore` only for a false alarm the user confirms. The first run downloads the small gitleaks image.
 - Fix every `FAIL` and run again with `--changed`. For an Alembic `FAIL` after you changed a model, create the migration from `backend/` with `uv run alembic revision --autogenerate -m "<change>"`, review it, and run `uv run alembic upgrade head`.
@@ -86,7 +91,7 @@ Repeat `--screenshot` for each capture. Add `--changed` as described above, `--o
 Find the cause on the real database before changing anything:
 
 1. Read the logs: `docker compose logs --tail 200 backend db`.
-2. Check the real stack: `python3 .agents/skills/verify/scripts/verify_app.py --only live_health,alembic_migrations`. An `alembic_migrations` `FAIL` although no model changed means the real database itself differs from the code.
+2. Check the real stack: `python3 .agents/skills/verify/scripts/verify_app.py --only live_health,alembic_migrations`. When `alembic check` names differences although no model changed, the real database itself differs from the code. When it could not finish, such as on a connection or password error, solve that first: it says nothing about the tables.
 3. Repeat the failing action on `python3 .agents/skills/verify/scripts/test_site.py start --copy-data`, read the error it logs (`docker logs` with the container from `docker ps --filter label=dev-ready.test-site`), try the repair there first, then `stop`.
 
 Passing tests on `app_test` or on an empty Test Site **never** prove that the real database is healthy: they run on a new database that cannot have the fault. Never tell the user that nothing is wrong with the database before step 2.

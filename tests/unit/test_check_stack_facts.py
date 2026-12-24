@@ -20,7 +20,7 @@ React TypeScript Vite Tailwind CSS shadcn/ui
 TanStack Query TanStack Router TanStack Table react-hook-form zod
 Docker Compose Traefik
 database
-python3 .agents/start/start_app.py docker compose watch db mailpit
+python3 .agents/start/start_app.py docker compose watch
 python3 .agents/skills/verify/scripts/verify_app.py python3 .agents/skills/verify/scripts/test_site.py
 scripts/prestart.sh scripts/tests-start.sh scripts/lint.sh scripts/format.sh scripts/generate-client.sh
 fastapi dev app/main.py bun install bun run dev pytest with coverage
@@ -369,12 +369,12 @@ _VERIFY_SKILL_TEXT = (
 )
 _VERIFY_RUNNER_TEXT = (
     'HEALTH = "/api/v1/utils/health-check/"\n'
-    'URL = "${DATABASE_URL%/*}/app_test"  # createdb, backend:/app/backend/tests\n'
+    'URL = "${DATABASE_URL%%?*}/app_test"  # createdb, backend:/app/backend/tests\n'
     'LAYERS = ("live_health", "alembic_migrations")\n'
 )
 _TEST_SITE_TEXT = (
     'DATABASE = "app_e2e"  # --copy-data\n'
-    'PROBE = "from app.core.db import engine"\n'
+    'PROBE = "from app.core.db import engine; from app.core.config import settings"\n'
     'PREPARE = "bash scripts/prestart.sh"; HEALTH = "/api/v1/utils/health-check/"\n'
     'BACKEND = {"FRONTEND_HOST": url, "SMTP_HOST": "mailpit", "SMTP_PORT": "1025"}\n'
     'SUITE = ("PLAYWRIGHT_BASE_URL", "VITE_API_URL", "MAILPIT_HOST")\n'
