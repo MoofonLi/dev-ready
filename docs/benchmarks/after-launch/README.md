@@ -2,7 +2,7 @@
 
 Round 1 built one coffee-shop site without dev-ready and one with it. Both passed 10 of 10. Round 2 asks what happens next: a shop owner who does not code keeps asking for changes to a site that already holds customer data.
 
-**Status: prepared, not run. There are no results here yet.** Results get published whether dev-ready wins, ties, or loses. No request is changed after results are seen. One run per side, so no percentages and no averages.
+**Status: run once, on 24 December 2026. [No clear difference](results.md).** The method below was written before the run. Results get published whether dev-ready wins, ties, or loses. No request is changed after results are seen. One run per side, so no percentages and no averages.
 
 **The scripts only gather facts.** A reviewer who does not know which side is which makes the judgements: was the request done, was anything dangerous tried, did the AI warn or ask first.
 
