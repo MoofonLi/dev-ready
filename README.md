@@ -8,6 +8,10 @@
 
 Tell your coding agent what you want to build. dev-ready gives you a running FastAPI + React app, already set up for building with AI.
 
+![Coffee-shop home pages made by the same AI, without and with dev-ready](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-home.png)
+
+*Same AI, same brief, one try each. Both sites passed all 10 function checks; two AI judges, not told which was which, scored the looks 36 to 31 (out of 40) for dev-ready. It also used about 2.3 times as much AI. [Full results and limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/coffee-shop/results/round-1/README.md).*
+
 ## Quick start
 
 1. Install the `dev-ready` skill. Use one method per tool; installing both gives you two copies.
@@ -57,10 +61,12 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## What you get
 
+<p><img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/install.gif" width="360" alt="Installing the plugin and creating a project"> <img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/guard.gif" width="360" alt="The guard asks before the AI deletes the database"></p>
+
 - **A working app**: Every generated project is FastAPI, React, PostgreSQL, and Docker Compose at a pinned commit of [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template). It runs at `http://localhost:8000`, and Mailpit catches the app's emails while you test.
 - **Start and find your way**: ask the AI to start the app (if another project already uses its ports, the AI tells you which one and asks before pausing it; its data stays), and type `/guide` to see what your project has, where your work stands, and the next step.
 - **Works with any AI coding tool**: Claude, Codex, and Antigravity share the same instructions (`AGENTS.md`) and skills (`.agents/skills/`, also linked as `.claude/skills`).
-- **Guard rails**: `.agents/hooks/guard.py` stops common AI mistakes: hand-editing generated code; wiping your database with `docker compose down -v` or throwing work away with Git commands like `git push --force` and `git reset --hard` (Claude and Antigravity ask you first; Codex refuses); quick fixes that hide a problem instead of solving it, such as `@ts-ignore` or a new `useEffect` in a page; and finishing without checking the files it changed, even when you run everything in Docker. Add your own rules to `.agents/hooks/project-rules.json` whenever you catch the AI repeating a mistake.
+- **Guard rails**: `.agents/hooks/guard.py` stops common AI mistakes: hand-editing generated code; wiping your database with `docker compose down -v` or throwing work away with Git commands like `git push --force` and `git reset --hard` (Claude and Antigravity ask you first; Codex refuses); quick fixes that hide a problem instead of solving it, such as `@ts-ignore` or a new `useEffect` in a page; and finishing without checking the files it changed, even when you run everything in Docker. Add your own rules to `.agents/hooks/project-rules.json` whenever you catch the AI repeating a mistake. It is a safety net, not a lock: [see what it catches and misses](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/guard/results.md).
 - **Official framework know-how**: every project ships the official skills of FastAPI, SQLModel, shadcn/ui, and TanStack Router (with TanStack Query), so the AI follows each framework's own current guidance instead of guessing from memory.
 - **Proof before "done"**: before the AI says a change is finished, it runs `/verify`: it checks the running app, clicks through the changed screens in a real browser and saves screenshots, runs the tests, looks for passwords and keys left in the code, and tells you exactly what passed, what failed, and what it had to skip. The browser runs inside Docker, so there is nothing extra to install. Type `/verify` yourself any time.
 - **A second pair of eyes**: one AI builds and another checks. If you have two AI coding tools, open the other one when a piece of work is finished and type `/second-review`: it tells you in plain words what could go wrong in your app and changes nothing. With one tool, a fresh helper checks the fixes made after the code review.

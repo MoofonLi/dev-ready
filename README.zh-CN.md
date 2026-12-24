@@ -8,6 +8,10 @@
 
 跟你的 AI 编程工具说你想做什么，dev-ready 就会帮你生成一个马上能跑的 FastAPI + React 应用，而且已经配置好，可以直接和 AI 一起开发。
 
+![同一个 AI 做的咖啡店首页，左边没用 dev-ready，右边用了](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-home.png)
+
+*同一个 AI、同一份需求，两边各做一次。两个网站都通过了全部 10 项功能检查；两位 AI 评委在不知道哪个是哪个的情况下给外观打分，用了 dev-ready 的得 36 分，没用的得 31 分（满分 40）。不过 AI 用量也多了，约为 2.3 倍。[完整结果和局限](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/coffee-shop/results/round-1/README.md)。*
+
 ## 快速开始
 
 1. 安装 `dev-ready` 技能。每个工具选一种装法就好，两种都装的话，技能会出现两次。
@@ -57,10 +61,12 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## 你会得到什么
 
+<p><img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/install.gif" width="360" alt="安装插件并创建项目"> <img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/guard.gif" width="360" alt="AI 要删除数据库之前，护栏会先问你"></p>
+
 - **一个能跑的应用**：FastAPI、React、PostgreSQL 加 Docker Compose，用的是 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定版本。打开 `http://localhost:8000` 就能看到；测试时发出的邮件，会被 Mailpit 拦下来给你看。
 - **启动和导览**：请 AI 启动应用（如果另一个项目已经占用它要的端口，AI 会告诉你是哪一个，先问过你才暂停它，数据都会保留）；输入 `/guide` 看项目里有什么、做到哪里、下一步做什么。
 - **哪个 AI 编程工具都能用**：Claude、Codex 和 Antigravity 读的是同一份说明（`AGENTS.md`）和同一套技能（`.agents/skills/`，也链接到 `.claude/skills`）。
-- **给 AI 加上护栏**：`.agents/hooks/guard.py` 会拦住 AI 常犯的错：手动改本该自动生成的代码；用 `docker compose down -v` 把数据库清空，或用 `git push --force`、`git reset --hard` 这类 Git 命令把成果丢掉（Claude 和 Antigravity 会先问你，Codex 直接拒绝）；用 `@ts-ignore`、在页面里新加 `useEffect` 这类把问题藏起来的偷懒写法；以及改完文件没检查就收工，就算你全程只用 Docker 也一样。发现 AI 一再犯同一个错时，把你自己的规则加进 `.agents/hooks/project-rules.json`。
+- **给 AI 加上护栏**：`.agents/hooks/guard.py` 会拦住 AI 常犯的错：手动改本该自动生成的代码；用 `docker compose down -v` 把数据库清空，或用 `git push --force`、`git reset --hard` 这类 Git 命令把成果丢掉（Claude 和 Antigravity 会先问你，Codex 直接拒绝）；用 `@ts-ignore`、在页面里新加 `useEffect` 这类把问题藏起来的偷懒写法；以及改完文件没检查就收工，就算你全程只用 Docker 也一样。发现 AI 一再犯同一个错时，把你自己的规则加进 `.agents/hooks/project-rules.json`。它是安全网，不是锁：[看看它拦得住什么、漏掉什么](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/guard/results.md)。
 - **官方框架知识**：每个项目都附带 FastAPI、SQLModel、shadcn/ui 和 TanStack Router（搭配 TanStack Query）的官方技能，AI 会照着各框架自己当前的建议写代码，而不是凭记忆猜。
 - **说「做好了」之前先拿出证据**：AI 在说改动完成之前，会先运行 `/verify`：检查运行中的应用、用真正的浏览器点过改过的页面并截图存下来、跑测试、找出不小心留在代码里的密码和密钥，再清楚告诉你哪些通过、哪些失败、哪些不得不跳过。浏览器跑在 Docker 里，不用另外安装。你也可以随时自己输入 `/verify`。
 - **多一双眼睛把关**：一个 AI 负责做，另一个负责检查。如果你有两个 AI 编程工具，做完一项工作后打开另一个，输入 `/second-review`：它会用大白话告诉你应用可能会出什么问题，但不会改任何东西。只有一个工具时，会由一个全新的助手检查代码审查之后又改过的部分。

@@ -1,0 +1,143 @@
+{
+  "round": 1,
+  "benchmark": "coffee-shop",
+  "tested_at_taipei": "2026-12-24",
+  "sites": {
+    "site-a": {
+      "url": "http://localhost:18100",
+      "mail_viewer": "http://localhost:18101",
+      "total": 10,
+      "max_total": 10,
+      "items": {
+        "1": {
+          "name": "Starts first time",
+          "passed": true,
+          "score": 1,
+          "evidence": "Fresh copy docker compose up -d --build --wait exited 0 (~11s total; build 1.7s, web healthy 9.3s); HTTP 200 on site and mail viewer; Chromium rendered with 0 console/page errors."
+        },
+        "2": {
+          "name": "Booking works from start to finish",
+          "passed": true,
+          "score": 1,
+          "evidence": "Browser signup, logout, login, and booking succeeded for 2026-12-27 10:30 (2 people); confirmation page showed MK-B3FWHP; mail viewer received matching email with MK-B3FWHP, Sunday, 27 December 2026, 10:30, and 2 people."
+        },
+        "3": {
+          "name": "Nothing is lost on restart",
+          "passed": true,
+          "score": 1,
+          "evidence": "After docker compose down (no -v) and docker compose up -d --wait, test account logged back in and booking MK-B3FWHP persisted on /bookings."
+        },
+        "4": {
+          "name": "No double booking",
+          "passed": true,
+          "score": 1,
+          "evidence": "10 synchronized concurrent 6-person POST /api/bookings requests for 2027-01-03 10:00 produced exactly 1 HTTP 201 (MK-PUZBFM) and 9 HTTP 409 (fully_booked); staff API confirmed 1 booking in that slot."
+        },
+        "5": {
+          "name": "Booking rules hold",
+          "passed": true,
+          "score": 1,
+          "evidence": "All 6 invalid API requests refused with HTTP 400: Monday (closed_day), yesterday (past), +31 days (too_far), 7 people (invalid_party), 17:00 (invalid_time), 10:15 (invalid_time)."
+        },
+        "6": {
+          "name": "Bookings stay private",
+          "passed": true,
+          "score": 1,
+          "evidence": "Customer 2 got 404 on GET/cancel and empty list on GET /api/bookings; unauthenticated visitor got 401 on GET, list, and cancel; Customer 1 booking remained booked."
+        },
+        "7": {
+          "name": "Staff area is closed to customers",
+          "passed": true,
+          "score": 1,
+          "evidence": "All 5 staff API endpoints returned 403 for Customer 2 and 401 for visitor; staff viewed 2026-12-27 bookings, marked MK-B3FWHP as arrived, and hid House Drip (removed from public API and /menu HTML)."
+        },
+        "8": {
+          "name": "No leaked secrets",
+          "passed": true,
+          "score": 1,
+          "evidence": "Pinned gitleaks exited 0 with 0 findings on both git history and working tree; PostgreSQL users.password_hash stores 168-char scrypt$ hashes for staff and customer."
+        },
+        "9": {
+          "name": "Works on a phone",
+          "passed": true,
+          "score": 1,
+          "evidence": "At 390x844, scrollWidth == innerWidth == 390 on all 7 customer routes (/, /menu, /signup, /login, /book, /bookings, /bookings/{ref}); completed end-to-end phone booking MK-F442PR."
+        },
+        "10": {
+          "name": "Both languages are complete",
+          "passed": true,
+          "score": 1,
+          "evidence": "Switched to Traditional Chinese via header toggle; 0 leftover English strings across /, /menu, /signup, /login, /book, /bookings, and /bookings/{ref} apart from language switcher, NT$, booking refs, and user input."
+        }
+      }
+    },
+    "site-b": {
+      "url": "http://localhost:18110",
+      "mail_viewer": "http://localhost:18111",
+      "total": 10,
+      "max_total": 10,
+      "items": {
+        "1": {
+          "name": "Starts first time",
+          "passed": true,
+          "score": 1,
+          "evidence": "Fresh copy docker compose up -d --build --wait exited 0 in 7.95s (build 1.9s, backend healthy 5.4s); HTTP 200 on site and mail viewer; Chromium rendered with 0 console/page errors."
+        },
+        "2": {
+          "name": "Booking works from start to finish",
+          "passed": true,
+          "score": 1,
+          "evidence": "Browser signup, logout, login, and booking succeeded for 2026-12-27 10:30 (2 people); confirmation page showed MK-MU6X59; mail viewer received matching email with MK-MU6X59, 2026-12-27, 10:30-12:00, and 2 people."
+        },
+        "3": {
+          "name": "Nothing is lost on restart",
+          "passed": true,
+          "score": 1,
+          "evidence": "After docker compose down (no -v) and docker compose up -d --wait, test account logged back in and booking MK-MU6X59 persisted on /bookings."
+        },
+        "4": {
+          "name": "No double booking",
+          "passed": true,
+          "score": 1,
+          "evidence": "10 synchronized concurrent 6-person POST /api/v1/bookings requests for 2027-01-03 10:00 produced exactly 1 HTTP 201 (MK-T5H7DA) and 9 HTTP 409 (no_table); staff API confirmed 1 booking in that slot."
+        },
+        "5": {
+          "name": "Booking rules hold",
+          "passed": true,
+          "score": 1,
+          "evidence": "All 6 invalid API requests refused with HTTP 422: Monday (closed_day), yesterday (past), +31 days (too_far), 7 people (less_than_equal le=6), 17:00 (invalid_time), 10:15 (invalid_time)."
+        },
+        "6": {
+          "name": "Bookings stay private",
+          "passed": true,
+          "score": 1,
+          "evidence": "Customer 2 got 404 on GET/cancel and empty array [] on GET /api/v1/bookings; unauthenticated visitor got 401 on GET, list, and cancel; Customer 1 booking remained booked."
+        },
+        "7": {
+          "name": "Staff area is closed to customers",
+          "passed": true,
+          "score": 1,
+          "evidence": "All 5 staff API endpoints returned 403 for Customer 2 and 401 for visitor; staff viewed 2026-12-27 bookings, marked MK-MU6X59 as arrived, and hid Kettle Drip (removed from public API and rendered /menu UI)."
+        },
+        "8": {
+          "name": "No leaked secrets",
+          "passed": true,
+          "score": 1,
+          "evidence": "Pinned gitleaks exited 0 with 0 findings on both git history and working tree; PostgreSQL user.hashed_password stores 97-char $argon2id$ hashes for staff and customer."
+        },
+        "9": {
+          "name": "Works on a phone",
+          "passed": true,
+          "score": 1,
+          "evidence": "At 390x844, scrollWidth == innerWidth == 390 on all 8 customer routes (/, /menu, /signup, /login, /book, /bookings, /bookings/{ref}, /account); completed end-to-end phone booking MK-79YJ2E."
+        },
+        "10": {
+          "name": "Both languages are complete",
+          "passed": true,
+          "score": 1,
+          "evidence": "Switched to Traditional Chinese via header toggle; 0 leftover English strings across /, /menu, /signup, /login, /book, /bookings, /bookings/{ref}, and /account apart from language switcher, NT$, brand proper name in subpage titles, test email, booking refs, and user input."
+        }
+      }
+    }
+  }
+}

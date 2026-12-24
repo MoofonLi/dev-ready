@@ -21,6 +21,14 @@ SUFFIXES = {".py", ".md", ".json", ".yml", ".toml", ".ts", ".env", ".sh"}
 CONTAINER_FILES = {"compose.yml", "compose.deploy.yml"}
 
 
+def add_key(text: str, service: str, key: str, block: str) -> str:
+    """Add a key to a Compose service, unless the setup session already wrote that key."""
+    match = re.search(rf"^  {service}:\n((?:(?:    .*)?\n)*)", text, re.MULTILINE)
+    if not match or re.search(rf"^    {key}:", match.group(1), re.MULTILINE):
+        return text
+    return text[: match.start(1)] + block + text[match.start(1) :]
+
+
 def relocate(project: Path, base: int, label: str) -> None:
     for path in sorted(project.rglob("*")):
         relative = path.relative_to(project)
@@ -42,12 +50,10 @@ def relocate(project: Path, base: int, label: str) -> None:
         if path == project / ".env":
             text = text.replace("SMTP_PORT=1025", f"SMTP_PORT={base + OFFSETS[1025]}")
         if path == project / "compose.override.yml":
-            text = text.replace("  proxy:\n", '  proxy:\n    profiles: ["proxy"]\n', 1)
+            text = add_key(text, "proxy", "profiles", '    profiles: ["proxy"]\n')
             for service in ("adminer", "backend"):
-                text = text.replace(
-                    f"  {service}:\n",
-                    f"  {service}:\n    labels:\n      - traefik.enable=false\n",
-                    1,
+                text = add_key(
+                    text, service, "labels", "    labels:\n      - traefik.enable=false\n"
                 )
         if text != before:
             path.write_text(text, encoding="utf-8")

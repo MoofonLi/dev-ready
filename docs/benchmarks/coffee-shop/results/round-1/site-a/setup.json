@@ -1,0 +1,68 @@
+{
+  "arm": "without",
+  "label": "site-a",
+  "step": "setup",
+  "model": "claude-sonnet-5-6",
+  "claude_code": "2.1.357",
+  "skills": [
+    "design-sync",
+    "dataviz",
+    "update-config",
+    "verify",
+    "debug",
+    "code-review",
+    "simplify",
+    "batch",
+    "fewer-permission-prompts",
+    "doctor",
+    "claude-approvals",
+    "loop",
+    "schedule",
+    "eval-builder",
+    "claude-api",
+    "run",
+    "run-skill-generator",
+    "plugin-authoring"
+  ],
+  "mcp_servers": [],
+  "minutes": 6.1,
+  "timed_out": false,
+  "ended": "success",
+  "turns": 8,
+  "list_price_usd": 0.2235567,
+  "usage": {
+    "input_tokens": 14,
+    "cache_creation_input_tokens": 24208,
+    "cache_read_input_tokens": 159582,
+    "output_tokens": 11563,
+    "output_tokens_details": {
+      "thinking_tokens": 3650
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 20947,
+      "ephemeral_5m_input_tokens": 3261
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 520,
+        "cache_read_input_tokens": 32514,
+        "cache_creation_input_tokens": 1317,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 1317,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "other_projects_unchanged": false
+}

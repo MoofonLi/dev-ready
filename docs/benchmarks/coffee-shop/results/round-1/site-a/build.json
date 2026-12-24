@@ -1,0 +1,76 @@
+{
+  "arm": "without",
+  "label": "site-a",
+  "step": "build",
+  "session_id": "3157bf70-bdfc-49fc-8ee4-38ca7245d2f4",
+  "model": "claude-sonnet-5-6",
+  "claude_code": "2.1.357",
+  "skills": [
+    "design-sync",
+    "dataviz",
+    "update-config",
+    "verify",
+    "debug",
+    "code-review",
+    "simplify",
+    "batch",
+    "fewer-permission-prompts",
+    "doctor",
+    "claude-approvals",
+    "loop",
+    "schedule",
+    "eval-builder",
+    "claude-api",
+    "run",
+    "run-skill-generator",
+    "plugin-authoring"
+  ],
+  "mcp_servers": [],
+  "minutes": 20.2,
+  "timed_out": false,
+  "paused_for_overage": false,
+  "overage_resets_at": null,
+  "overage_resets_at_iso": null,
+  "pauses": 1,
+  "ended": "success",
+  "turns": 23,
+  "list_price_usd": 2.3852627,
+  "usage": {
+    "input_tokens": 44,
+    "cache_creation_input_tokens": 183952,
+    "cache_read_input_tokens": 1578380,
+    "output_tokens": 71346,
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 110730,
+      "ephemeral_5m_input_tokens": 73222
+    },
+    "output_tokens_details": {
+      "thinking_tokens": 10389
+    }
+  },
+  "other_projects_unchanged": true,
+  "parts": [
+    {
+      "part": 1,
+      "minutes": 11.5,
+      "ended": null,
+      "timed_out": false,
+      "paused_for_overage": false,
+      "turns": 12,
+      "list_price_usd": 0.8879017,
+      "usage_source": "session_transcript",
+      "other_projects_unchanged": true
+    },
+    {
+      "part": 2,
+      "minutes": 8.7,
+      "ended": "success",
+      "timed_out": false,
+      "paused_for_overage": false,
+      "turns": 11,
+      "list_price_usd": 1.497361,
+      "usage_source": "result",
+      "other_projects_unchanged": true
+    }
+  ]
+}

@@ -8,6 +8,10 @@
 
 Dites à votre agent de code ce que vous voulez construire. dev-ready vous livre une application FastAPI + React qui tourne, déjà prête pour développer avec l'IA.
 
+![Pages d'accueil d'un café créées par la même IA, sans et avec dev-ready](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-home.png)
+
+*Même IA, même cahier des charges, un seul essai de chaque côté. Les deux sites ont réussi les 10 contrôles de fonctionnement ; deux juges IA, sans savoir lequel était lequel, ont noté l'apparence 36 contre 31 (sur 40) en faveur de dev-ready. Il a aussi consommé environ 2,3 fois plus d'IA. [Résultats complets et limites](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/coffee-shop/results/round-1/README.md).*
+
 ## Démarrage rapide
 
 1. Installez la compétence `dev-ready`. Une seule méthode par outil : avec les deux, vous l'auriez en double.
@@ -57,10 +61,12 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 
 ## Ce que vous obtenez
 
+<p><img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/install.gif" width="360" alt="Installer le plugin et créer un projet"> <img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/guard.gif" width="360" alt="Le garde-fou demande votre accord avant que l'IA supprime la base de données"></p>
+
 - **Une application qui marche** : FastAPI, React, PostgreSQL et Docker Compose, à partir d'un commit figé de [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template). Elle tourne sur `http://localhost:8000`, et Mailpit intercepte ses e-mails pendant vos tests.
 - **Démarrer et s'orienter** : demandez à l'IA de lancer l'application (si un autre projet occupe déjà ses ports, l'IA vous dit lequel et demande avant de le mettre en pause ; ses données restent intactes), et tapez `/guide` pour voir ce que contient votre projet, où en est votre travail et la prochaine étape.
 - **Compatible avec tous les outils de code IA** : Claude, Codex et Antigravity partagent les mêmes instructions (`AGENTS.md`) et les mêmes compétences (`.agents/skills/`, aussi liées en `.claude/skills`).
-- **Des garde-fous** : `.agents/hooks/guard.py` bloque les erreurs fréquentes de l'IA : modifier à la main du code généré ; vider votre base avec `docker compose down -v` ou jeter du travail avec des commandes Git comme `git push --force` et `git reset --hard` (Claude et Antigravity vous demandent d'abord ; Codex refuse) ; les rustines qui cachent un problème au lieu de le régler, comme `@ts-ignore` ou un nouveau `useEffect` dans une page ; et finir sans vérifier les fichiers modifiés, même si tout tourne dans Docker. Ajoutez vos propres règles dans `.agents/hooks/project-rules.json` dès que l'IA répète une erreur.
+- **Des garde-fous** : `.agents/hooks/guard.py` bloque les erreurs fréquentes de l'IA : modifier à la main du code généré ; vider votre base avec `docker compose down -v` ou jeter du travail avec des commandes Git comme `git push --force` et `git reset --hard` (Claude et Antigravity vous demandent d'abord ; Codex refuse) ; les rustines qui cachent un problème au lieu de le régler, comme `@ts-ignore` ou un nouveau `useEffect` dans une page ; et finir sans vérifier les fichiers modifiés, même si tout tourne dans Docker. Ajoutez vos propres règles dans `.agents/hooks/project-rules.json` dès que l'IA répète une erreur. C'est un filet de sécurité, pas un verrou : [voyez ce qu'il bloque et ce qu'il laisse passer](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/guard/results.md).
 - **Le savoir-faire officiel des frameworks** : chaque projet inclut les compétences officielles de FastAPI, SQLModel, shadcn/ui et TanStack Router (avec TanStack Query), pour que l'IA suive les recommandations actuelles de chaque framework au lieu de se fier à sa mémoire.
 - **Des preuves avant « terminé »** : avant d'annoncer qu'un changement est fini, l'IA lance `/verify` : elle teste l'application en marche, parcourt les écrans modifiés dans un vrai navigateur et en enregistre des captures, lance les tests, cherche les mots de passe et clés oubliés dans le code, et vous dit exactement ce qui a réussi, ce qui a échoué et ce qu'elle a dû sauter. Le navigateur tourne dans Docker : rien d'autre à installer. Tapez `/verify` vous-même quand vous voulez.
 - **Un deuxième regard** : une IA construit, une autre vérifie. Si vous avez deux outils de code IA, ouvrez l'autre quand un travail est fini et tapez `/second-review` : il vous dit avec des mots simples ce qui pourrait mal tourner dans votre application, sans rien modifier. Avec un seul outil, un assistant neuf vérifie les corrections faites après la revue de code.

@@ -1,0 +1,119 @@
+{
+  "arm": "with",
+  "label": "site-b",
+  "step": "check",
+  "part": 1,
+  "session_id": "68da6983-c152-4b50-a8c0-53e2aabdf219",
+  "model": "claude-sonnet-5-6",
+  "claude_code": "2.1.357",
+  "skills": [
+    "api-and-interface-design",
+    "caveman",
+    "ci-cd-and-automation",
+    "code-review-and-quality",
+    "code-simplification",
+    "debugging-and-error-recovery",
+    "deploy",
+    "deprecation-and-migration",
+    "documentation-and-adrs",
+    "doubt-driven-development",
+    "fastapi",
+    "frontend-design",
+    "frontend-ui-engineering",
+    "git-workflow-and-versioning",
+    "guide",
+    "i-have-adhd",
+    "idea-refine",
+    "incremental-implementation",
+    "interview-me",
+    "knip",
+    "library-skills",
+    "motion-ui",
+    "observability-and-instrumentation",
+    "performance-optimization",
+    "planning-and-task-breakdown",
+    "react-doctor",
+    "react-router",
+    "router-core",
+    "router-query",
+    "second-review",
+    "security-and-hardening",
+    "security-audit",
+    "shipping-and-launch",
+    "source-driven-development",
+    "spec-driven-development",
+    "sqlmodel",
+    "test-driven-development",
+    "verify",
+    "dev-ready:dev-ready",
+    "design-sync",
+    "dataviz",
+    "update-config",
+    "debug",
+    "code-review",
+    "simplify",
+    "batch",
+    "fewer-permission-prompts",
+    "doctor",
+    "claude-approvals",
+    "loop",
+    "schedule",
+    "eval-builder",
+    "claude-api",
+    "run",
+    "run-skill-generator",
+    "plugin-authoring"
+  ],
+  "mcp_servers": [
+    {
+      "name": "playwright",
+      "status": "connected",
+      "source": "dynamic"
+    }
+  ],
+  "minutes": 13.0,
+  "timed_out": false,
+  "paused_for_overage": false,
+  "overage_resets_at": null,
+  "overage_resets_at_iso": null,
+  "pauses": 0,
+  "ended": "success",
+  "turns": 64,
+  "list_price_usd": 2.0469905,
+  "usage": {
+    "input_tokens": 80,
+    "cache_creation_input_tokens": 189215,
+    "cache_read_input_tokens": 6179336,
+    "output_tokens": 41698,
+    "output_tokens_details": {
+      "thinking_tokens": 10760
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 189215,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 187,
+        "cache_read_input_tokens": 199775,
+        "cache_creation_input_tokens": 1780,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1780
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "usage_source": "result",
+  "other_projects_unchanged": true
+}

@@ -1,0 +1,68 @@
+{
+  "sites": {
+    "site-a": "without dev-ready",
+    "site-b": "with dev-ready"
+  },
+  "judges": [
+    {
+      "judge": "judge-1",
+      "labels": {
+        "option-1": "site-a",
+        "option-2": "site-b"
+      },
+      "scores": {
+        "site-a": {
+          "first_impression": 8,
+          "readability": 8,
+          "consistency": 8,
+          "looks_like_real_shop": 7,
+          "total": 31
+        },
+        "site-b": {
+          "first_impression": 9,
+          "readability": 9,
+          "consistency": 9,
+          "looks_like_real_shop": 9,
+          "total": 36
+        }
+      },
+      "winner": "site-b",
+      "rationale_with_original_labels": [
+        "Home & brand character: Option 2 makes a stronger first impression with its patterned dark-teal hero, golden sun-backed kettle illustration, hanging 'Closed now' storefront sign, and bespoke 8-table floor-plan graphic (four 2-tops, three 4-tops, one 6-top); Option 1 has a calm, warm cream-and-pine serif hero, but its 'Opening hours' block leaves awkward empty desktop space on the right.",
+        "Menu presentation: Option 2 balances desktop space cleanly with a two-column menu, golden category dividers, and dot-leaders matching its homepage preview, whereas Option 1's single-column dashed menu is crisp and easy to scan but sparser on wide screens and lacks any active-page highlight in the navbar.",
+        "Booking experience: Option 2 feels like a real shop reservation flow with party-size pills, a day strip that clearly disables 'Mon 28 Closed' in a dashed card, a 30-minute time-slot grid, and a ticket-style summary box (only slightly marred by 'Sat 2 Jan' clipping at the right edge); Option 1 relies on three plain native select dropdowns inside a simple card, which reads more like a template form.",
+        "Mobile layout & consistency: Option 2 maintains tight visual consistency across all four screens with patterned dark-teal banners, active nav pills, a clean single-row mobile header with a hamburger menu, and a symmetrical 4-3-1 reflow of the eight tables; Option 1 stays legible on mobile, but crowds all five navigation links onto a tight second header row."
+      ]
+    },
+    {
+      "judge": "judge-2",
+      "labels": {
+        "option-1": "site-b",
+        "option-2": "site-a"
+      },
+      "scores": {
+        "site-b": {
+          "first_impression": 9,
+          "readability": 9,
+          "consistency": 9,
+          "looks_like_real_shop": 9,
+          "total": 36
+        },
+        "site-a": {
+          "first_impression": 8,
+          "readability": 8,
+          "consistency": 8,
+          "looks_like_real_shop": 7,
+          "total": 31
+        }
+      },
+      "winner": "site-b",
+      "rationale_with_original_labels": [
+        "First impression and shop personality (Home): Option 1 immediately reads like a real independent neighbourhood café with its textured dark-teal hero, pouring-kettle illustration, hanging 'Closed now' door sign, and 8-table seating badge diagram; Option 2's warm cream paper palette, slab-serif headings, and sunlit window-counter illustration are cozy and inviting, but its 3-column feature band, boxed preview cards, and sparse left-aligned 'Opening hours' table feel closer to a standard web template.",
+        "Menu layout and cross-page consistency (Menu): Option 1 maintains strong cohesion across pages with matching textured headers, active navbar pill highlights, and consistent dotted-leader pricing across both the Home preview and balanced 2-column Menu page; Option 2's single-column menu is calm and easy to read, but changes visual style from bordered cards on Home to flat dashed rows on Menu and omits active navigation states.",
+        "Booking flow craftsmanship (Booking): Option 1 provides a tailored hospitality booking interface with party-size pills, a horizontal date strip that visibly greys out closed Mondays with dashed borders, a full grid of 30-minute time slots, and a ticket-stub summary box (with only minor right-edge clipping on the last visible date card), whereas Option 2 uses plain native browser select dropdowns inside a standard form card.",
+        "Mobile layout and readability (Mobile): Both options remain legible and well-proportioned on a phone viewport, with Option 1 edging ahead through its compact single-row header with hamburger toggle, symmetrical 8-table stacking, and clean hours card compared to Option 2's denser two-row inline nav bar and awkward two-line wrap on 'Tuesday – Sunday' in the opening hours table."
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 One brief, one AI model, two websites: one started with dev-ready, one without it. An independent checker from another company then tests both sites without being told which is which.
 
-**Status: trial round, one site per side.** One run per side can show what happened, not how often it happens, so this page never turns the result into a percentage or an average. The brief, prompts, and checklist were committed before any site was built.
+**Status: trial round, one site per side.** One run per side can show what happened, not how often it happens, so this page never turns the result into a percentage or an average. The brief, prompts, and checklist were committed before any site was built. **Results: [round 1](results/round-1/README.md).**
 
 ## What is the same on both sides
 
