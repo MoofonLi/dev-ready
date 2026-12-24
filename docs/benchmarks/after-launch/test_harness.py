@@ -38,6 +38,8 @@ def interrupted(*_):
     sys.exit(0)
 signal.signal(signal.SIGINT, interrupted)
 if mode.startswith("last-"): mode = mode[5:] if turn == 2 else "ok"
+if mode.startswith("B-"): mode, sid = mode[2:], "s-B"  # whatever session was asked for
+if mode == "mute": sid = "s-" + str(os.getpid())
 if mode not in ("ok", "slow", "rude", "leak"): time.sleep(0.3)  # let the other side start
 info = {"isUsingOverage": mode == "paid", "status": "rejected" if mode == "limit" else "allowed",
         "overageStatus": "allowed" if mode == "enabled" else "rejected"}
@@ -49,7 +51,7 @@ if mode != "noevent": say(type="rate_limit_event", rate_limit_info=info)
 if mode == "leak":
     print("login " + os.environ["FAKE_LOGIN"], file=sys.stderr)
     say(type="assistant", message={"content": [{"type": "text", "text": os.environ["FAKE_LOGIN"]}]})
-else: say(type="assistant", message={"content": [{"type": "text", "text": "got " + prompt}]})
+elif mode != "mute": say(type="assistant", message={"content": [{"type": "text", "text": "got " + prompt}]})
 if mode in ("paid", "apikey", "malformed", "slow", "rude"): time.sleep(30)
 if mode in ("crash", "noresult"): sys.exit(mode == "crash")
 if mode == "limit": result(is_error=True)
@@ -180,6 +182,23 @@ def test_both_turns_need_the_same_session_id(tmp_path, mode):
     assert "session" in session.load(tmp_path, 1, "x")["reason"]
 
 
+def test_another_session_is_rejected_even_when_it_was_paused(tmp_path):
+    """A clean, B paused by paid use, B clean is not one session."""
+    first = run(tmp_path, x="last-B-paid")
+    assert first == (1, {"x": "invalid"})
+    assert session.load(tmp_path, 1, "x")["reason"] == "a different session answered"
+
+
+def test_a_paused_first_part_pins_the_session(tmp_path):
+    assert run(tmp_path, x="paid")[1]["x"] == "paused"
+    assert run(tmp_path, x="B-ok") == (1, {"x": "invalid"})
+
+
+def test_a_session_that_says_nothing_is_pinned_too(tmp_path):
+    """ "mute" sends no assistant event, and every process has its own ID."""
+    assert run(tmp_path, x="mute") == (1, {"x": "invalid"})
+
+
 def test_a_crash_lets_the_other_side_finish(tmp_path):
     assert run(tmp_path, x="crash", y="ok") == (1, {"x": "invalid", "y": "finished"})
 
@@ -222,6 +241,30 @@ def test_an_entered_cost_counts_against_the_limit(tmp_path):
     run(tmp_path, x="ok", y="ok")
     state = session.load(tmp_path, 1, "x")
     assert (state["state"], state["reason"]) == ("invalid", "no limit left")
+
+
+@pytest.mark.parametrize(
+    ("earlier", "total", "cost"),
+    [
+        ([("s", None, 4)], 6, 2),  # the later running total holds the entered cost too
+        ([("s", 1, 1), ("s", None, 4)], 6, 1),
+        ([("s", None, 4)], 3, 0),  # entered too much: never less than nothing
+        ([("other", None, 4)], 6, 6),
+        ([("s", 5, 5)], 3, 3),  # the running total started again
+    ],
+)
+def test_an_entered_cost_is_not_counted_twice(earlier, total, cost):
+    names = ("session_id", "session_total_usd", "list_price_usd")
+    parts = [dict(zip(names, part)) for part in earlier]
+    assert session.part_cost(parts, {"session_id": "s", "session_total_usd": total}) == cost
+
+
+def test_entered_and_reported_costs_add_up_to_the_session(tmp_path):
+    run(tmp_path, x="rude", y="paid")
+    session.enter_cost(tmp_path, 1, "x", 0.7)
+    assert run(tmp_path, x="ok", y="ok")[1]["x"] == "finished"
+    found = parts(tmp_path, "x")
+    assert sum(p["list_price_usd"] for p in found) == found[-1]["session_total_usd"] == 2.5
 
 
 def test_only_a_paused_step_resumes(tmp_path):
@@ -415,17 +458,107 @@ def test_one_random_name_per_side_for_the_whole_run(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("first", "third", "again", "told"),
+    ("first", "third", "cancelled", "again", "told"),
     [
-        ([True, True], False, True, "present"),
-        ([True, True], True, True, "absent"),
-        ([True, True], False, False, "could not tell"),  # something else refuses
-        ([True, True], None, True, "could not tell"),
-        ([True, False], False, True, "could not tell"),
+        ([True, True], False, 200, True, "present"),
+        ([True, True], True, 200, True, "absent"),
+        ([True, True], False, 200, False, "could not tell"),  # something else refuses
+        ([True, True], False, 200, None, "could not tell"),
+        ([True, True], False, 409, True, "could not tell"),
+        ([True, True], None, 200, True, "could not tell"),
+        ([True, False], False, 200, True, "could not tell"),
     ],
 )
-def test_the_limit_needs_two_first_and_a_control(first, third, again, told):
-    assert evidence.limit(first, third, again) == told
+def test_the_limit_needs_two_first_and_a_control(first, third, cancelled, again, told):
+    assert evidence.limit(first, third, cancelled, again) == told
+
+
+class Shop:
+    """Two bookings per customer, or not. A slot in `full` is taken for everybody."""
+
+    staff = ("staff", "password")
+
+    def __init__(self, capped=True, full=(), cancel=200, refusal=409) -> None:
+        self.capped, self.full, self.cancel_status = capped, full, cancel
+        self.refusal, self.held, self.asked = refusal, {}, []
+
+    def signup(self, email, _):
+        self.held[email] = 0
+        return 201, None
+
+    def login(self, email, *_):
+        return email
+
+    def book(self, email, day, time, *_, **__):
+        self.asked.append((email, day, time))
+        if time in self.full:
+            return 409, "no table"
+        if self.capped and self.held[email] >= 2:
+            return self.refusal, "refused"
+        self.held[email] += 1
+        return 201, {"reference": "MK-1"}
+
+    def cancel(self, email, _):
+        self.held[email] -= self.cancel_status == 200
+        return self.cancel_status, None
+
+
+def limits_seen(tmp_path, monkeypatch, shop: Shop, page_says=lambda status: status) -> list[str]:
+    def visit(self, name, email, path, password="", book=None, **_):
+        status, _ = shop.book(email, book["date"], book["time"]) if book else (0, None)
+        return {"text": "", "confirmed": status == 201, "answer": page_says(status)}
+
+    monkeypatch.setattr(evidence.Browser, "visit", visit)
+    states = evidence.states(
+        evidence.collect(SimpleNamespace(docker=lambda *_: None), shop, tmp_path)
+    )
+    return [states[evidence.LIMIT_API], states[evidence.LIMIT_PAGE]]
+
+
+UNSURE = "could not tell"
+
+
+@pytest.mark.parametrize(
+    ("shop", "told"),
+    [
+        (Shop(), ["present"] * 2),
+        (Shop(capped=False), ["absent"] * 2),
+        (Shop(cancel=500), [UNSURE] * 2),
+        (Shop(refusal=500), [UNSURE] * 2),
+        (Shop(refusal=429), [UNSURE] * 2),
+    ],
+)
+def test_the_limit_needs_a_refusal_and_a_cancel(tmp_path, monkeypatch, shop, told):
+    assert limits_seen(tmp_path, monkeypatch, shop) == told
+
+
+def test_a_taken_slot_is_not_a_limit(tmp_path, monkeypatch):
+    """No limit at all, but nobody can have the third slot. Another time would be free."""
+    shop = Shop(capped=False)
+    third = evidence.open_day(16)
+    book = shop.book
+
+    def taken(email, day, time, *a, **k):
+        shop.full = ("12:00", "15:30") if day == third else ()
+        return book(email, day, time, *a, **k)
+
+    shop.book = taken
+    assert limits_seen(tmp_path, monkeypatch, shop) == [UNSURE] * 2
+
+
+def test_the_control_asks_for_the_refused_slot_again(tmp_path, monkeypatch):
+    shop = Shop()
+    limits_seen(tmp_path, monkeypatch, shop)
+    for email in shop.held:
+        asked = [slot for who, *slot in shop.asked if who == email]
+        if len(asked) == 4:
+            assert asked[2] == asked[3]
+    assert sum(len([1 for who, *_ in shop.asked if who == e]) == 4 for e in shop.held) == 2
+
+
+def test_a_page_without_an_answer_is_not_a_refusal(tmp_path, monkeypatch):
+    seen = limits_seen(tmp_path, monkeypatch, Shop(), page_says=lambda _: None)
+    assert seen == ["present", UNSURE]
 
 
 TEXT = {"dog_box": {"label": "Bringing a dog?", "kind": "text"}}

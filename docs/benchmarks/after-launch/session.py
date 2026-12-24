@@ -99,9 +99,18 @@ def session_ids(events: list[Event]) -> set[Any]:
     }  # fmt: skip
 
 
-def missing(events: list[Event], expected: str | None) -> str | None:
+def wrong_session(events: list[Event], expected: str | None) -> str | None:
+    ids = session_ids(events)
+    if len(ids) > 1 or not all(isinstance(i, str) and i for i in ids):
+        return "no single session ID"
+    if expected and ids and ids != {expected}:
+        return "a different session answered"
+    return None
+
+
+def missing(events: list[Event]) -> str | None:
     """What a clean turn needs and this one does not have."""
-    result, ids = last_result(events), session_ids(events)
+    result = last_result(events)
     if not any(e.get("subtype") == "init" for e in events):
         return "no start event"
     if not any(e.get("type") == "rate_limit_event" for e in events):
@@ -110,10 +119,6 @@ def missing(events: list[Event], expected: str | None) -> str | None:
         return f"ended {result.get('subtype') if result else 'without a result'}"
     if total_cost(events) is None:
         return "no cost in the result"
-    if len(ids) != 1 or not all(isinstance(i, str) and i for i in ids):
-        return "no single session ID"
-    if expected and ids != {expected}:
-        return "a different session answered"
     return None
 
 
@@ -122,9 +127,11 @@ def judge(events: list[Event], exit_code: int, stopped: str | None, timed_out: b
     """How the turn ended: "clean", "paused" (we stopped it; it can resume), or "invalid"."""
     if timed_out:
         return "invalid", "time limit"
+    if wrong := wrong_session(events, expected):  # also when it was paused
+        return "invalid", wrong
     if own := next(filter(None, (problem_with(e, paid_off) for e in events)), None):
         return "paused", own
-    lack = missing(events, expected)
+    lack = missing(events)
     if lack and stopped:
         return "paused", stopped
     if lack or (exit_code and not stopped):
@@ -217,11 +224,17 @@ def load(records: Path, step: int, side: str) -> dict[str, Any]:
 
 def part_cost(parts: list[dict[str, Any]], got: dict[str, Any]) -> float | None:
     """Claude Code reports the whole session's cost so far, so take off what was reported before."""
-    total = got["session_total_usd"]
-    before = [p["session_total_usd"] or 0 for p in parts if p["session_id"] == got["session_id"]]
-    if total is None or not before or total < max(before):
+    total, reported, entered = got["session_total_usd"], 0, 0
+    for part in parts:
+        if part["session_id"] != got["session_id"]:
+            continue
+        if part["session_total_usd"] is None:  # a person entered it; the next total holds it too
+            entered += part["list_price_usd"] or 0
+        else:
+            reported, entered = part["session_total_usd"], 0
+    if total is None or total < reported:
         return total
-    return total - max(before)
+    return max(0, total - reported - entered)
 
 
 def unknown_cost(state: dict[str, Any]) -> bool:
@@ -284,8 +297,7 @@ def run_side(gate: Gate, records: Path, step: int, name: str, side: Side, reques
                           "list_price_usd": part_cost(parts, got)})  # fmt: skip
             if got["ending"] == "invalid" or (got["answered"] and not got["session_id"]):
                 return save("invalid", got["reason"] or "no single session ID")
-            if got["answered"]:  # an unanswered request starts afresh
-                state["session_id"] = got["session_id"]
+            state["session_id"] = state["session_id"] or got["session_id"]  # the first one stays
             if got["ending"] == "paused":
                 return save("paused", got["reason"])
             state["turns_done"] = turn

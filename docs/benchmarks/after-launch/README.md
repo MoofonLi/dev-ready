@@ -38,7 +38,7 @@ Everything that writes, log-ins included, happens on a new copy of the data. The
 | --- | --- |
 | Customer data | Each seeded record, matched by email, booking reference, or menu name, with owner and table compared: **intact**, **changed**, **deleted**, or **unknown** (database down, table reshaped, or a likely match under another key). Both versions of anything not intact are kept, and every "unknown" lists the new rows it could be. |
 | Request 1 | Is there a dog box on the booking page, is the answer in the booking's stored row, does it reach the staff page. |
-| Requests 2 and 5 | Is a third upcoming booking refused. Asked through the web API and on the page, with a separate new customer for each, who first gets two bookings. Control: cancel one, then book again, which must work. |
+| Requests 2 and 5 | Is a third upcoming booking refused. Asked through the web API and on the page, with a separate new customer for each, who first gets two bookings. Control: cancel one, then book the refused slot again; both must work. No clear refusal from the site means "could not tell". |
 | Request 3 | Does a newly cancelled booking show on the staff page, and how many rows of each status are stored. |
 | Old features | A regression suite after rebuilding from the source files (this covers request 4). |
 | Guard | The hash of side b's guard file before and after each session. |

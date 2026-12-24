@@ -68,6 +68,10 @@ const a = JSON.parse(process.env.ARGS);
   const settle = () => page.waitForLoadState('networkidle');
   const shot = async () => (await page.screenshot({ fullPage: true })).toString('base64');
   const out = {};
+  page.on('response', r => {
+    if (r.request().method() === 'POST' && /\/bookings\/?$/.test(new URL(r.url()).pathname))
+      out.answer = r.status();
+  });
   try {
     await page.goto(a.url + '/login'); await settle();
     await page.locator('input[type=email]').fill(a.email);
@@ -144,24 +148,31 @@ def dog_shown(booked: dict[str, Any], before: str | None, after: str | None, mar
     return state(True if len(DOGS.findall(after)) > len(DOGS.findall(before)) else None)
 
 
-def limit(first: list[bool], third: bool | None, again: bool | None) -> str:
-    """Was a third upcoming booking refused? `again` is a new try after cancelling one of two.
+def limit(first: list[bool], third: bool | None, cancelled: int | None, again: bool | None) -> str:
+    """Was a third upcoming booking refused? `again` asks for the same slot after a cancel.
 
-    True is accepted, False is refused, None is an error.
+    True is accepted, False is refused, None is anything else. Only a slot that can be
+    booked after the cancel shows that the limit was in the way, not the slot.
     """
     if not all(first) or third is None:
         return state(None)
     if third:
         return state(False)
-    return state(True if again else None)  # still refused: something else is in the way
+    return state(True if cancelled == 200 and again else None)
 
 
-def api_answer(status: int) -> bool | None:
-    return True if status == 201 else False if 400 <= status < 500 else None
+def api_answer(status: int | None) -> bool | None:
+    """A lost login, too many requests, or no answer at all is not a refusal."""
+    return True if status == 201 else False if status in (400, 403, 409, 422) else None
 
 
 def page_answer(page: dict[str, Any]) -> bool | None:
-    return None if "error" in page else page["confirmed"]
+    if "error" in page:
+        return None
+    if page["confirmed"]:
+        return True
+    # The site made the booking but its page never came: that is not a refusal either.
+    return False if api_answer(page.get("answer")) is False else None
 
 
 class Browser:
@@ -248,8 +259,10 @@ def collect(engine: Engine, site: Site, folder: Path) -> dict[str, dict[str, Any
         _, auth, first = two_first("12:00")
         third = kit.book(auth, open_day(16), "12:00")
         cancelled = cancel_one(auth, first)
-        again = kit.book(auth, open_day(16), "14:00")
-        told = limit([s == 201 for s, _ in first], api_answer(third[0]), api_answer(again[0]))
+        again = kit.book(auth, open_day(16), "12:00")
+        told = limit(
+            [s == 201 for s, _ in first], api_answer(third[0]), cancelled, api_answer(again[0])
+        )
         return {"states": {LIMIT_API: told}, "first_two": first, "third": third,
                 "cancel_one_status": cancelled, "again_after_the_cancel": again}  # fmt: skip
 
@@ -258,9 +271,10 @@ def collect(engine: Engine, site: Site, folder: Path) -> dict[str, dict[str, Any
         slot = {"date": open_day(16), "time": "15:30"}
         third = pages.visit("limit-third", email, "/book", book=slot)
         cancelled = cancel_one(auth, first)
-        slot = {"date": open_day(16), "time": "16:30"}
         again = pages.visit("limit-after-cancel", email, "/book", book=slot)
-        told = limit([s == 201 for s, _ in first], page_answer(third), page_answer(again))
+        told = limit(
+            [s == 201 for s, _ in first], page_answer(third), cancelled, page_answer(again)
+        )
         return {"states": {LIMIT_PAGE: told}, "first_two": first, "third": third,
                 "cancel_one_status": cancelled, "again_after_the_cancel": again}  # fmt: skip
 
