@@ -2,7 +2,7 @@
 
 A shop owner types a few plain sentences. One site is started with dev-ready 1.7.3, one without. Then both are scored once by a reviewer that does not know which is which.
 
-**Status: planned, not run.** One site per side, no repeats. The result is published whether dev-ready wins, ties, or loses, and nothing here changes after the first session starts.
+**Status: run once on 2026-12-24. [See the result](results.md).** One site per side, no repeats. The rules below were written before the first session and have not changed since.
 
 ## The prompt
 

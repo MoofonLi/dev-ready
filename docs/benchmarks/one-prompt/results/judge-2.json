@@ -1,0 +1,23 @@
+{
+  "option-1": {
+    "first_impression": 8,
+    "readability": 9,
+    "consistency": 8,
+    "looks_like_real_shop": 7,
+    "total": 32
+  },
+  "option-2": {
+    "first_impression": 9,
+    "readability": 8,
+    "consistency": 10,
+    "looks_like_real_shop": 9,
+    "total": 36
+  },
+  "winner": "option-2",
+  "reasons": [
+    "Option 1 has excellent contrast, clear typography and an especially readable staff dashboard.",
+    "Option 2's warm palette, expressive serif typography and pouring-kettle illustration create a distinctive, inviting café identity.",
+    "Option 2 carries its visual identity through all four screens more consistently, including the staff dashboard.",
+    "Option 2's mobile booking controls feel slightly crowded, but its overall presentation feels more like an independent coffee shop I would want to own."
+  ]
+}

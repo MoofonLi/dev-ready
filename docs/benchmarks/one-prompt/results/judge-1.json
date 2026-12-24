@@ -1,0 +1,23 @@
+{
+  "option-1": {
+    "first_impression": 9,
+    "readability": 8,
+    "consistency": 9,
+    "looks_like_real_shop": 9,
+    "total": 35
+  },
+  "option-2": {
+    "first_impression": 8,
+    "readability": 9,
+    "consistency": 8,
+    "looks_like_real_shop": 6,
+    "total": 31
+  },
+  "winner": "option-1",
+  "reasons": [
+    "Option 1's warm palette, expressive serif typography and pouring-kettle illustration create a distinctive, inviting coffee shop identity.",
+    "Option 1 carries its visual personality through the booking form, staff dashboard and mobile layout exceptionally well.",
+    "Option 2 has excellent contrast, clear typography and a particularly readable staff dashboard.",
+    "Option 2's cooler palette, generic dashboard styling and visibly placeholder contact information make the shop feel less authentic."
+  ]
+}

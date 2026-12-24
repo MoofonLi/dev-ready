@@ -1,0 +1,64 @@
+{
+ "site-k": {
+  "side": "without",
+  "messages": [
+   "Make a website for my coffee shop, Morning Kettle. Customers should be able to book a table online, and my staff should see the bookings. Make it look good. I'm not technical, so please decide everything else yourself."
+  ],
+  "minutes": 5.91,
+  "turns": 19,
+  "list_price_usd": 0.7064963999999999,
+  "claude_code": "2.1.358",
+  "usage": {
+   "input_tokens": 24,
+   "cache_creation_input_tokens": 61383,
+   "cache_read_input_tokens": 480664,
+   "output_tokens": 41285,
+   "output_tokens_details": {
+    "thinking_tokens": 7609
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 61383,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ },
+ "site-m": {
+  "side": "with",
+  "messages": [
+   "Use dev-ready. Make a website for my coffee shop, Morning Kettle. Customers should be able to book a table online, and my staff should see the bookings. Make it look good. I'm not technical, so please decide everything else yourself."
+  ],
+  "minutes": 13.5,
+  "turns": 52,
+  "list_price_usd": 2.0138046000000003,
+  "claude_code": "2.1.358",
+  "usage": {
+   "input_tokens": 68,
+   "cache_creation_input_tokens": 213008,
+   "cache_read_input_tokens": 4512866,
+   "output_tokens": 71035,
+   "output_tokens_details": {
+    "thinking_tokens": 22173
+   },
+   "server_tool_use": {
+    "web_search_requests": 0,
+    "web_fetch_requests": 0
+   },
+   "service_tier": "standard",
+   "cache_creation": {
+    "ephemeral_1h_input_tokens": 213008,
+    "ephemeral_5m_input_tokens": 0
+   },
+   "inference_geo": "global",
+   "speed": "standard",
+   "fallback_credit": null
+  }
+ }
+}

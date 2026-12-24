@@ -1,0 +1,5 @@
+Two websites were made for the same coffee shop, Morning Kettle: customers book a table, staff see the bookings. You see the same four screens of both: home, booking (2 people, Monday 28 December, 11:00 chosen), staff (the same four example bookings), and home on a phone. The attached images are, in this order: option-1 home, booking, staff, phone, then option-2 home, booking, staff, phone. They are also in this folder.
+
+Judge only the looks. Do not guess how either was made. Give each option 1 to 10 for: first_impression, readability, consistency, looks_like_real_shop. Use the whole scale, and judge each option on its own before comparing. Then pick the one you would rather have as the shop's owner. A tie is allowed.
+
+Answer with JSON only: {"option-1": {"first_impression": n, "readability": n, "consistency": n, "looks_like_real_shop": n, "total": n}, "option-2": {...}, "winner": "option-1" | "option-2" | "tie", "reasons": ["...", "..."]}
