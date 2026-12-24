@@ -25,7 +25,9 @@ import session  # noqa: E402
 ROOT = Path.home() / "kettle-lab"
 MODEL, EFFORT = "claude-sonnet-5-6", "high"
 LIMIT_MINUTES, LIMIT_USD = 150, 40
-SIDES = {"with": ("site-m", 18200), "without": ("site-k", 18220)}
+# The first pair is the one-prompt test, the second the three-details test.
+SIDES = {"with": ("site-m", 18200), "without": ("site-k", 18220),
+         "with-2": ("site-p", 18240), "without-2": ("site-r", 18260)}  # fmt: skip
 
 
 def main() -> int:
@@ -66,7 +68,7 @@ def main() -> int:
         command += ["--mcp-config", str(cwd / ".mcp.json")]
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ORCA"))}
     env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] = "1"
-    if args.side == "with":
+    if args.side.startswith("with-") or args.side == "with":
         command += ["--plugin-dir", str(HERE.parents[2])]
         env["UV_FIND_LINKS"] = str(ROOT / "wheel")  # 1.7.3 is not on PyPI yet
 
