@@ -23,7 +23,7 @@ Match the effort to the change. While you work, run only the single test that co
 - The app runs with Docker Compose. If it is not running, start it first with `python3 .agents/start/start_app.py`: it starts the stack and proves it answers (when a port is taken, ask the user before the `--stop-conflicting` rerun it suggests). For live reload while you work, keep `docker compose watch` running; it rebuilds on frontend changes and syncs backend code.
 - FastAPI serves the built frontend and the API together at `http://localhost:8000`. This is **the owner's site**, with the owner's data. Mailpit shows every email the app sends at `http://localhost:8025`. When the project publishes other ports, another project may answer on these: `docker compose port backend 8000` and `docker compose port mailpit 8025` print this project's own, to use wherever this skill says `8000` or `8025`.
 - **Never** start a separate Vite dev server on port `5173` to verify integrated work; it is not what the user runs.
-- Log in with `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` from `.env`. Git ignores that file, so never commit it or paste a password from it into the chat; `.env.example` holds the tracked defaults.
+- Log in with `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` from `.env`. Never paste a password from that file into the chat.
 - If the start script cannot start the app, relay what it reported in plain words. Do not pretend the live checks passed.
 
 ### Look at the owner's site, test on the Test Site
@@ -69,7 +69,7 @@ Repeat `--screenshot` for each capture. Add `--only` as described above, and `--
 |---|---|
 | `guard_rules` | No new `useEffect` in routes or components (installed ones in `components/motion/` excepted), no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in changed files |
 | `secret_scan` | The Secret Scan: the pinned gitleaks image finds no credential in tracked or untracked-but-not-ignored files. Values are redacted. `SKIP` when Docker is not running |
-| `live_health` | At the ports this project's own containers publish, `/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit is reachable. `SKIP` when a port is not known. `--base-url` and `--mailpit-url` name other addresses |
+| `live_health` | At the ports this project's own containers publish, `/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit answers. `SKIP` when a port is not known, or when the running containers belong to another folder with the same project name. `--base-url` and `--mailpit-url` name other addresses |
 | `alembic_migrations` | Exactly one Alembic head, and `alembic check` finds no difference between the models and the real database |
 | `backend_checks` | `scripts/lint.sh` (mypy, ty, ruff) and `scripts/tests-start.sh` (pytest with coverage) pass, on a throwaway copy of the backend built from the current code. `SKIP` when Docker is not running |
 | `frontend_checks` | `biome check` and `tsc -p tsconfig.build.json` with local Bun, else both in Docker, in the stage of `backend/Dockerfile` that builds the frontend (`tsc` and `vite build`) |

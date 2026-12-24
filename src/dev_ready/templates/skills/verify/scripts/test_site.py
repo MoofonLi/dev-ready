@@ -412,6 +412,11 @@ def site_file(
         backend["build"]["additional_contexts"] = {**contexts, "frontend-build": str(empty)}
     elif runner:
         services["playwright"]["command"] = ["bunx", "playwright", "test", *arguments]
+        services["playwright"]["environment"].update(
+            PLAYWRIGHT_BASE_URL="http://backend:8000",
+            VITE_API_URL="http://backend:8000",
+            MAILPIT_HOST="http://mailpit:8025",
+        )
     has_frontend = (FRONTEND / "src").is_dir() and project.command != "backend"
     probe = PROBE.replace("MARK", project.run).replace("HAS_FRONTEND", repr(has_frontend))
     probe = probe.replace("FOREIGN", repr(foreign_addresses(project)))
@@ -467,14 +472,24 @@ def free_ports() -> tuple[int, int]:
 
 
 def compose(project: Project, file: dict, *words: str) -> subprocess.CompletedProcess:
-    # The user's own Compose settings are for their project, not for this one.
+    # The owner's Compose settings, in the environment or in `.env`, are for their project. With
+    # its name, Compose would replace the owner's containers.
     env = {key: value for key, value in os.environ.items() if not key.startswith("COMPOSE_")}
+    own = ("--env-file", os.devnull, "-p", project.site)
     return run(
-        [project.docker, "compose", "-f", "-", *words],
+        [project.docker, "compose", *own, "-f", "-", *words],
         timeout=3600,
         stdin=json.dumps(file),
         env={**env, "BUILDKIT_PROGRESS": "plain"},
     )
+
+
+def check_name(project: Project, file: dict) -> None:
+    """Refuse when Compose would put the containers in another project than the Test Site's."""
+    resolved = compose(project, file, "config", "--format", "json")
+    name = json.loads(resolved.stdout)["name"] if resolved.returncode == 0 else "unknown"
+    if name != project.site:
+        raise refuse(f"Docker Compose would use the project name `{name}`, not the Test Site's own")
 
 
 def launch(project: Project, file: dict, *names: str) -> None:
@@ -614,6 +629,7 @@ def with_site(project: Project, arguments: list[str]) -> int:
         empty = Path(folder)
         (empty / "app" / "backend" / "app" / "frontend").mkdir(parents=True)
         file = site_file(project, ports, arguments, empty)  # refuse before anything is done
+        check_name(project, file)
         try:
             try:
                 if remove(project):

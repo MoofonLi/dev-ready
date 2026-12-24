@@ -98,21 +98,28 @@ if args[:1] == ["logs"]:
 if args[:2] == ["compose", "config"]:
     leave(0, json.dumps(state["config"]))
 
-if args[:3] == ["compose", "-f", "-"]:  # the Test Site's own Compose project, on stdin
+if args[:1] == ["compose"] and "-f - " in line:  # the Test Site's own Compose project, on stdin
     file = json.loads(sys.stdin.read())
-    verb = args[3]
+    verb, *words = args[args.index("-") + 1 :]
+    # Which project Compose acts on: `-p`, then the settings it finds, then the file's own name.
+    found = dict(state.get("dotenv", {})) if "--env-file" not in args else {}
+    found.update({key: value for key, value in os.environ.items() if key.startswith("COMPOSE_")})
+    project = args[args.index("-p") + 1] if "-p" in args else found.get("COMPOSE_PROJECT_NAME")
+    project = state.get("resolves_to") or project or file["name"]
+    if verb == "config":
+        leave(0, json.dumps({"name": project}))
     with open(home / "derived.jsonl", "a") as log:
-        log.write(json.dumps({"verb": verb, "words": args[4:], "file": file}) + "\n")
+        log.write(json.dumps({"verb": verb, "words": words, "file": file}) + "\n")
     if verb == "build":
         for service in file["services"].values():
             if "build" in service:
                 images[service["image"]] = {"mark": service["build"]["labels"]["dev-ready.test-site"]}
         save()
         leave(0, "#1 building")
-    networks[file["name"] + "_default"] = {
+    networks[project + "_default"] = {
         "mark": file["networks"]["default"]["labels"]["dev-ready.test-site"]
     }
-    for name in [word for word in args[4:] if not word.startswith("-")]:
+    for name in [word for word in words if not word.startswith("-")]:
         service = file["services"][name]
         box = {"mark": service["labels"]["dev-ready.test-site"], "running": True, "exit": 0, "log": ""}
         if name == "backend":
@@ -127,7 +134,7 @@ if args[:3] == ["compose", "-f", "-"]:  # the Test Site's own Compose project, o
                 box["pid"] = server.pid
         if name == "playwright":
             box.update(exit=state.get("browser_exit", 0), log="3 passed")
-        containers[f"{file['name']}-{name}-1"] = box
+        containers[f"{project}-{name}-1"] = box
     save()
     leave()
 leave(1, err="unexpected docker call: " + line)
@@ -419,7 +426,7 @@ def test_the_owners_containers_images_and_files_are_never_used(site: Site) -> No
         words = line.split()[1:]
         assert words[0] not in {"build", "exec", "start", "stop", "restart", "kill", "run"}, line
         if words[0] == "compose":
-            assert words[1:3] in (["config", "--format"], ["-f", "-"]), line
+            assert words[1:3] == ["config", "--format"] or "-f - " in line, line
     assert SECRET not in site.calls
     assert "shop_default" not in json.dumps(site.derived)
     assert "shop_media" not in json.dumps(site.derived)
@@ -448,6 +455,29 @@ def test_the_image_is_built_under_a_tag_of_its_own(site: Site) -> None:
     assert site.derived[0]["verb"] == "build" and build["image"] == own
     assert build["build"]["dockerfile"] == "backend/Dockerfile"
     assert "tags" not in build["build"]
+
+
+@pytest.mark.parametrize("command", ["start", "backend", "test"])
+@pytest.mark.parametrize("where", ["dotenv", "environment"])
+def test_the_owners_compose_settings_never_steer_the_test_site(
+    site: Site, command: str, where: str
+) -> None:
+    """COMPOSE_PROJECT_NAME in `.env` once made Compose replace the owner's own containers."""
+    names = {"COMPOSE_PROJECT_NAME": "shop", "COMPOSE_FILE": "x.yml", "COMPOSE_PROFILES": "x"}
+    site.write(dotenv=names if where == "dotenv" else {})
+
+    code, output = site.run(command, **(names if where == "environment" else {}))
+
+    assert code == 0, output
+    if command == "start":
+        assert site.run("stop")[0] == 0
+    site.assert_untouched()
+
+
+def test_it_refuses_when_compose_would_use_another_project_name(site: Site) -> None:
+    site.write(resolves_to="shop")
+
+    assert "shop" in site.refuses("start")
 
 
 def test_only_what_carries_its_mark_is_its_own(site: Site) -> None:
@@ -954,6 +984,11 @@ def test_without_local_playwright_the_projects_own_image_runs_the_suite(without_
     site.service(
         "playwright",
         volumes=[{"type": "bind", "source": str(site.root), "target": "/app/frontend/test-results"}],
+        environment={  # the owner's site and mailbox, by this computer's address in the network
+            "PLAYWRIGHT_BASE_URL": "http://192.0.2.30:8000",
+            "VITE_API_URL": "http://192.0.2.30:8000",
+            "MAILPIT_HOST": "http://192.0.2.30:18025",
+        },
     )
 
     code, output = site.run("test", "--workers=2")
@@ -965,6 +1000,7 @@ def test_without_local_playwright_the_projects_own_image_runs_the_suite(without_
     assert service["command"] == ["bunx", "playwright", "test", "--workers=2"]
     # On the Test Site's own network these are its own backend and Mailpit.
     assert service["environment"]["PLAYWRIGHT_BASE_URL"] == "http://backend:8000"
+    assert service["environment"]["VITE_API_URL"] == "http://backend:8000"
     assert service["environment"]["MAILPIT_HOST"] == "http://mailpit:8025"
     assert service["volumes"] == [{"type": "volume", "target": "/app/frontend/test-results"}]
     assert "ports" not in service

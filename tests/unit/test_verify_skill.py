@@ -63,6 +63,8 @@ def server() -> Iterator[dict[str, object]]:
         def do_GET(self) -> None:  # noqa: N802 - http.server naming
             if self.path.startswith("/api/v1/utils/health-check/"):
                 code, body = state["health"]  # type: ignore[misc]
+            elif self.path.startswith("/broken"):
+                code, body = 500, b""
             else:
                 code, body = state["root"], b"<html></html>"
             self.send_response(code)  # type: ignore[arg-type]
@@ -83,7 +85,8 @@ def server() -> Iterator[dict[str, object]]:
 def _stub(bin_dir: Path, name: str, log: Path, responses: list[tuple[str, str, int]]) -> None:
     """A Python stub: the first response whose needle is in argv wins.
 
-    ``IN <folder>`` as the output runs the given Python code for real in that folder.
+    ``IN <folder>`` as the output runs the given Python code for real in that folder, and
+    ``HERE`` stands for the folder the stub was started in.
     """
     script = (
         f"#!{sys.executable}\n"
@@ -95,7 +98,7 @@ def _stub(bin_dir: Path, name: str, log: Path, responses: list[tuple[str, str, i
         "        if out.startswith('IN '):\n"
         "            os.chdir(out[3:])\n"
         "            sys.exit(exec(sys.argv[-1]))\n"
-        "        print(out)\n"
+        "        print(out.replace('HERE', os.getcwd()))\n"
         "        sys.exit(code)\n"
         "sys.exit(1)\n"
     )
@@ -131,7 +134,7 @@ def _verify(
             "--base-url",
             base_url,
             "--mailpit-url",
-            CLOSED_URL,
+            base_url,
             *args,
         ],
         capture_output=True,
@@ -150,11 +153,18 @@ def _calls(tmp_path: Path) -> str:
     return log.read_text(encoding="utf-8") if log.exists() else ""
 
 
+def _started_from(folder: object) -> str:
+    """What `docker inspect` says about a container that Compose started from this folder."""
+    labels = {"com.docker.compose.project.working_dir": str(folder)}
+    return json.dumps([{"Config": {"Labels": labels}}])
+
+
 IMAGE = "sha256:" + "a1" * 32
 HEALTHY_DOCKER = [
     ("info", "27.0", 0),
     ("hashlib", "IN backend", 0),  # the container runs the code on disk
-    ("compose ps --status running -q backend", "3f2a", 0),
+    ("compose ps --status running -q", "3f2a", 0),
+    ("inspect 3f2a", _started_from("HERE"), 0),
     ("alembic heads", "1a2b3c (head)", 0),
     ("alembic check", "No new upgrade operations detected.", 0),
     ("build -q", f"warning\n{IMAGE}", 0),
@@ -321,7 +331,7 @@ def test_live_health_passes_against_a_healthy_app(
     _, layers = _verify(project, _env(tmp_path), base_url=str(server["url"]))
 
     assert layers["live_health"]["status"] == "PASS"
-    assert "Mailpit not reachable" in layers["live_health"]["detail"]
+    assert "Mailpit answers" in layers["live_health"]["detail"]
 
 
 @POSIX_ONLY
@@ -715,6 +725,16 @@ def test_single_tests_are_no_full_pass(project: Path, tmp_path: Path) -> None:
 # --- Never another project's port ----------------------------------------------------------------
 
 
+def _verify_as_is(
+    project: Path, env: dict[str, str]
+) -> tuple[subprocess.CompletedProcess[str], dict[str, dict[str, str]]]:
+    done = subprocess.run(
+        [sys.executable, str(project / RUNNER), "--json", "--only", "live_health,alembic_migrations"],
+        cwd=project, env=env, capture_output=True, text=True, timeout=60, check=False,
+    )
+    return done, {layer["name"]: layer for layer in json.loads(done.stdout)["layers"]}
+
+
 def _live(project: Path, env: dict[str, str], *args: str) -> dict[str, str]:
     done = subprocess.run(
         [sys.executable, str(project / RUNNER), "--json", "--only", "live_health", *args],
@@ -737,7 +757,82 @@ def test_live_health_asks_the_ports_of_this_projects_containers(
 
     assert layer["status"] == "PASS", layer
     assert f"http://127.0.0.1:{port}/api" in layer["detail"]
-    assert f"Mailpit reachable at http://127.0.0.1:{port}" in layer["detail"]
+    assert f"Mailpit answers at http://127.0.0.1:{port}" in layer["detail"]
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("mailbox", ["stopped", "broken", "container"])
+def test_a_known_mailbox_that_does_not_answer_fails(
+    project: Path, tmp_path: Path, server: dict[str, object], mailbox: str
+) -> None:
+    args = ["--base-url", str(server["url"])]
+    if mailbox != "container":
+        url = CLOSED_URL if mailbox == "stopped" else f"{server['url']}/broken"
+        args += ["--mailpit-url", url]
+    docker = _docker(("compose port mailpit 8025", "0.0.0.0:9", 0))
+
+    layer = _live(project, _env(tmp_path, docker=docker), *args)
+
+    assert layer["status"] == "FAIL", layer
+    assert "Mailpit" in layer["detail"]
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("other", ["backend", "mailpit"])
+def test_a_second_copy_of_the_project_is_never_taken_for_this_one(
+    project: Path, tmp_path: Path, server: dict[str, object], other: str
+) -> None:
+    """Compose finds containers by the project's name, which two folders can share."""
+    port = str(server["url"]).rpartition(":")[2]
+    elsewhere = tmp_path / "elsewhere" / "app"
+    docker = _docker(
+        (f"-q {other}", "beef", 0),
+        ("inspect beef", _started_from(elsewhere), 0),
+        ("compose port", f"0.0.0.0:{port}", 0),
+    )
+
+    result, layers = _verify_as_is(project, _env(tmp_path, docker=docker))
+
+    assert layers["live_health"]["status"] == "SKIP", layers
+    assert str(elsewhere) in layers["live_health"]["detail"]
+    assert "COMPOSE_PROJECT_NAME" in layers["live_health"]["detail"]
+    assert "start_app.py" not in layers["live_health"]["detail"]  # it would replace that copy
+    if other == "backend":
+        assert layers["alembic_migrations"]["status"] == "SKIP"
+        assert str(elsewhere) in layers["alembic_migrations"]["detail"]
+        assert "exec" not in _calls(tmp_path)
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("ids, status", [("", "SKIP"), ("\n3f2a", "PASS")])
+def test_a_compose_warning_is_not_taken_for_a_container(
+    project: Path, tmp_path: Path, server: dict[str, object], ids: str, status: str
+) -> None:
+    port = str(server["url"]).rpartition(":")[2]
+    docker = _docker(
+        ("-q", f'level=warning msg="a variable is not set"{ids}', 0),
+        ("compose port", f"0.0.0.0:{port}", 0),
+    )
+
+    live = _live(project, _env(tmp_path, docker=docker))
+
+    assert live["status"] == status, live
+    assert "another folder" not in live["detail"]
+    assert ("is not running" in live["detail"]) == (status == "SKIP")
+
+
+@POSIX_ONLY
+def test_a_project_opened_through_a_link_is_still_this_one(
+    project: Path, tmp_path: Path, server: dict[str, object]
+) -> None:
+    port = str(server["url"]).rpartition(":")[2]
+    link = tmp_path / "link"
+    link.symlink_to(project)
+    docker = _docker(
+        ("inspect", _started_from(link), 0), ("compose port", f"0.0.0.0:{port}", 0)
+    )
+
+    assert _live(project, _env(tmp_path, docker=docker))["status"] == "PASS"
 
 
 @POSIX_ONLY
