@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from dev_ready.upstream_edits import UPSTREAM_EDITS
+
 _SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "check_stack_facts.py"
 _spec = importlib.util.spec_from_file_location("check_stack_facts", _SCRIPT_PATH)
 assert _spec is not None and _spec.loader is not None
@@ -41,7 +43,8 @@ _UPSTREAM_SUPERUSER_EMAIL = "admin@example.com"
 _CHANGING_CONFIGURATION = """\
 ## Changing configuration
 
-`.env` is tracked by git and holds local-development defaults only (`FASTAPI_ENV=development`).
+`.env` holds passwords for local development (`FASTAPI_ENV=development`). Git ignores it.
+`.env.example` is tracked.
 The backend creates the superuser on first start and the user is looked up by email.
 Local Compose captures email in Mailpit.
 Keep deployment secrets where `deployment.md` and `deployment-docker-compose.md` specify, never in `.env`.
@@ -244,6 +247,7 @@ strict = true
     (project / "compose.yml").write_text(
         "services:\n"
         "  db:\n"
+        "    image: postgres:18\n"
         "  traefik:\n"
         "  backend:\n"
         "    environment:\n"
@@ -353,6 +357,13 @@ strict = true
     )
     _write_verify_sources(project)
     _write_start_sources(project)
+    if env_email is not None:
+        (project / ".env.example").write_bytes((project / ".env").read_bytes())
+    for relative, replacements in UPSTREAM_EDITS.items():
+        path = project / relative
+        before = path.read_text(encoding="utf-8") if path.exists() else ""
+        edits = "".join(f"{new}\n" for _, new in replacements)
+        path.write_text(before + edits, encoding="utf-8")
     return project
 
 
@@ -361,25 +372,27 @@ _VERIFY_SKILL_TEXT = (
     "FastAPI serves the built frontend at `http://localhost:8000`; Mailpit at "
     "`http://localhost:8025`. Start with `docker compose watch`. Log in with "
     "`FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` from `.env`.\n"
-    "Run `python3 .agents/skills/verify/scripts/test_site.py test` on `app_e2e`; add tests in "
+    "Run `python3 .agents/skills/verify/scripts/test_site.py test`; add tests in "
     "`frontend/tests/`.\n"
     "Checks `/api/v1/utils/health-check/`, `scripts/lint.sh` (mypy, ty, ruff), "
     "`scripts/tests-start.sh` (pytest with coverage), and `tsc -p tsconfig.build.json` + "
-    "`vite build` via `docker compose build backend`.\n"
-    "Tests use `app_test`: upstream's suite deletes every user and item in its database.\n"
+    "`vite build` in the stage of `backend/Dockerfile` that builds the frontend.\n"
+    "Upstream's suite deletes every user and item, so it gets a new database server of their own.\n"
     "Run `uv run alembic revision --autogenerate` and `uv run alembic upgrade head`.\n"
 )
 _VERIFY_RUNNER_TEXT = (
     'HEALTH = "/api/v1/utils/health-check/"\n'
-    'ASK = """dotenv_values("../.env"); from app.core.db import engine"""\n'
-    'URL = settings.DATABASE_URL  # app_test, createdb, backend:/app/backend/tests\n'
+    'STAGE = ("--target", "frontend-build", "-f", "backend/Dockerfile"); T = "tsconfig.build.json"\n'
     'LAYERS = ("live_health", "alembic_migrations")\n'
 )
 _TEST_SITE_TEXT = (
-    'DATABASE = "app_e2e"  # --copy-data\n'
     'PROBE = "from app.core.db import engine; from app.core.config import settings"\n'
+    'MARK = "cluster_name"; READY = "pg_isready"\n'
     'PREPARE = "bash scripts/prestart.sh"; HEALTH = "/api/v1/utils/health-check/"\n'
-    'BACKEND = {"FRONTEND_HOST": url, "SMTP_HOST": "mailpit", "SMTP_PORT": "1025"}\n'
+    'E = dict(FRONTEND_HOST=url, SMTP_HOST="mailpit", SMTP_PORT="1025", ENABLE_PRIVATE_ROUTES="true")\n'
+    'PORTS = (("backend", 8000, ports[0]), ("mailpit", 8025, ports[1]))\n'
+    'TESTS = "bash scripts/lint.sh; bash scripts/tests-start.sh", "/app/backend/tests"\n'
+    'EMPTY = empty / "app" / "backend" / "app" / "frontend"; C = {"frontend-build": str(empty)}\n'
     'SUITE = ("PLAYWRIGHT_BASE_URL", "VITE_API_URL", "MAILPIT_HOST")\n'
     'BUILD = {"VITE_API_URL": ""}; BUILT = "frontend", "baseURL"\n'
 )
@@ -421,7 +434,8 @@ def _write_verify_sources(project: Path) -> None:
     )
     (utils / "mailpit.ts").write_text("const host = process.env.MAILPIT_HOST\n", encoding="utf-8")
     (project / "backend" / "Dockerfile").write_text(
-        "FROM oven/bun:1 AS frontend-build\nARG VITE_API_URL=\nRUN bun run build\nFROM python:3.14\n"
+        "FROM oven/bun:1 AS frontend-build\nRUN bun install\nCOPY ./frontend /app/frontend\n"
+        "ARG VITE_API_URL=\nRUN bun run build\nFROM python:3.14\n"
         "COPY --from=frontend-build /app/backend/app/frontend /app/backend/app/frontend\n"
         "WORKDIR /app/backend/\n",
         encoding="utf-8",
@@ -558,11 +572,14 @@ def test_missing_frontend_serve_script_returns_only_that_claim(tmp_path: Path) -
     assert check_stack_facts.check_stack_facts(project) == ["bun run dev"]
 
 
-def test_missing_backend_test_script_returns_only_that_claim(tmp_path: Path) -> None:
+def test_missing_backend_test_script_returns_only_what_rests_on_it(tmp_path: Path) -> None:
     project = _write_project(tmp_path)
     (project / "backend" / "scripts" / "test.sh").unlink()
 
-    assert check_stack_facts.check_stack_facts(project) == ["pytest with coverage"]
+    assert check_stack_facts.check_stack_facts(project) == [
+        "pytest with coverage",
+        "generator edit: upstream source missing: backend/scripts/test.sh",
+    ]
 
 
 def test_missing_frontend_tool_returns_only_that_claim(tmp_path: Path) -> None:
@@ -1078,10 +1095,11 @@ def test_verify_playwright_base_url_drift_fails_guard(tmp_path: Path) -> None:
     [
         ("frontend/tests/utils/mailpit.ts", "MAILPIT_HOST", "MAIL", "browser suite settings"),
         ("frontend/tests/utils/privateApi.ts", "VITE_API_URL", "API", "browser suite settings"),
-        ("backend/app/core/db.py", "engine = create_engine(", "db = make(", "second backend"),
+        ("backend/app/core/db.py", "engine = create_engine(", "db = make(", "copy of the app"),
         ("backend/Dockerfile", "ARG VITE_API_URL=", "ARG API_URL=", "frontend build"),
+        ("backend/Dockerfile", "AS frontend-build", "AS build", "backend tests"),
         ("frontend/src/main.tsx", "VITE_API_URL", "VITE_URL", "frontend build"),
-        ("compose.yml", "@db:5432/app", "@db:5432/main", "second backend"),
+        ("compose.yml", "@db:5432/app", "@db:5432/main", "copy of the app"),
     ],
 )
 def test_test_site_upstream_drift_fails_guard(
@@ -1103,7 +1121,7 @@ def test_verify_test_database_claim_tracks_upstream_conftest(tmp_path: Path) -> 
 
     failures = check_stack_facts.check_stack_facts(project)
     assert any("verify skill isolated test database" in f for f in failures)
-    assert any("verify runner isolated test database" in f for f in failures)
+    assert any("Test Site backend tests" in f for f in failures)
 
 
 def test_verify_skill_missing_fails_guard(tmp_path: Path) -> None:
@@ -1114,11 +1132,41 @@ def test_verify_skill_missing_fails_guard(tmp_path: Path) -> None:
     assert any("authored claim file missing: .agents/skills/verify/SKILL.md" in f for f in failures)
 
 
-def test_the_settings_file_the_runner_reads_is_pinned(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("path", "old", "new", "expected"),
+    [
+        (".gitignore", "/.env\n", "\n", "settings file outside Git"),
+        (".env.example", "FIRST_SUPERUSER_PASSWORD=changethis", "", "settings file outside Git"),
+        ("backend/app/core/config.py", 'env_file="../.env"', 'env_file=".env"', "settings file"),
+        ("backend/app/core/config.py", "ROUTES: bool = False", "ROUTES: bool = True", "generator edit"),
+        ("backend/app/api/main.py", " and settings.ENABLE_PRIVATE_ROUTES", "", "generator edit"),
+        ("scripts/generate-client.sh", "ENABLE_PRIVATE_ROUTES=true ", "", "generator edit"),
+        (".github/workflows/playwright.yml", "    - main\n", "", "starts on master but not on main"),
+        (".github/workflows/test-backend.yml", "cp .env.example .env", "", "without making a .env"),
+        ("backend/Dockerfile", "RUN bun install", "RUN true", "frontend checks in Docker"),
+    ],
+)
+def test_upstream_changing_a_line_that_a_fix_relies_on_is_reported(
+    tmp_path: Path, path: str, old: str, new: str, expected: str
+) -> None:
     project = _write_project(tmp_path)
-    config = project / "backend" / "app" / "core" / "config.py"
-    text = config.read_text(encoding="utf-8")
-    config.write_text(text.replace('env_file="../.env"', 'env_file=".env"'), encoding="utf-8")
+    text = (project / path).read_text(encoding="utf-8")
+    assert old in text
+    (project / path).write_text(text.replace(old, new), encoding="utf-8")
 
-    failures = check_stack_facts.check_stack_facts(project)
-    assert any("runner isolated test database" in f for f in failures)
+    assert any(expected in failure for failure in check_stack_facts.check_stack_facts(project))
+
+
+def test_a_new_upstream_workflow_and_a_second_open_route_are_reported(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    (project / ".github" / "workflows" / "new.yml").write_text(
+        "branches:\n  - master\nrun: docker compose up\n", encoding="utf-8"
+    )
+    with (project / "backend" / "app" / "api" / "main.py").open("a", encoding="utf-8") as routes:
+        routes.write("api_router.include_router(private.router)\n")
+
+    assert check_stack_facts.check_stack_facts(project) == [
+        "open account route: included in more than one place",
+        "new.yml: runs Docker Compose without making a .env",
+        "new.yml: starts on master but not on main",
+    ]

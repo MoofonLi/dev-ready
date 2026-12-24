@@ -10,6 +10,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple
 
+from dev_ready.upstream_edits import UPSTREAM_EDITS
+
 
 # This is a claim-to-source mapping, not a second copy of AGENTS.md.  Claims
 # are matched case-insensitively in the authored claim file; source needles are
@@ -73,7 +75,7 @@ STACK_FACTS: dict[str, SourceFact] = {
         ".agents/skills/verify/scripts/verify_app.py", "alembic_migrations", "live_health"
     ),
     "python3 .agents/skills/verify/scripts/test_site.py": _file(
-        ".agents/skills/verify/scripts/test_site.py", "app_e2e", "--copy-data"
+        ".agents/skills/verify/scripts/test_site.py", "cluster_name", "frontend-build"
     ),
     "Mailpit": _file("compose.override.yml", "mailpit:"),
     "scripts/prestart.sh": _file("backend/scripts/prestart.sh", "alembic upgrade head"),
@@ -195,11 +197,21 @@ GENERATED_CONFIG_FACTS = (
         ),
     ),
     ClaimFact(
+        "AGENTS.md settings file outside Git",
+        "AGENTS.md",
+        ("`.env`", "Git ignores it", "`.env.example` is tracked"),
+        (
+            _file(".gitignore", "/.env"),
+            _file(".env.example", "FIRST_SUPERUSER_PASSWORD=changethis", "SECRET_KEY=changethis"),
+            _file("backend/app/core/config.py", 'env_file="../.env"'),
+        ),
+    ),
+    ClaimFact(
         "AGENTS.md deployment boundary",
         "AGENTS.md",
         (
             ".env",
-            "local-development defaults only",
+            "for local development",
             "FASTAPI_ENV=development",
             "deployment.md",
             "deployment-docker-compose.md",
@@ -437,7 +449,7 @@ GENERATED_CONFIG_FACTS = (
             (
                 "skill browser suite on the Test Site",
                 _VERIFY_SKILL,
-                ("scripts/test_site.py test", "frontend/tests/", "app_e2e"),
+                ("scripts/test_site.py test", "frontend/tests/"),
                 (_directory("frontend/tests"),),
             ),
             (
@@ -462,15 +474,18 @@ GENERATED_CONFIG_FACTS = (
                 ),
             ),
             (
-                "Test Site second backend",
+                "Test Site copy of the app",
                 _TEST_SITE,
                 (
                     "from app.core.db import engine",
                     "from app.core.config import settings",
                     "bash scripts/prestart.sh",
-                    "FRONTEND_HOST",
-                    "SMTP_HOST",
-                    '"SMTP_PORT": "1025"',
+                    "FRONTEND_HOST=",
+                    'SMTP_HOST="mailpit"',
+                    'SMTP_PORT="1025"',
+                    'ENABLE_PRIVATE_ROUTES="true"',
+                    "pg_isready",
+                    '("backend", 8000, ports[0]), ("mailpit", 8025, ports[1])',
                 ),
                 (
                     _file("backend/app/core/db.py", "engine = create_engine("),
@@ -481,10 +496,48 @@ GENERATED_CONFIG_FACTS = (
                         "DATABASE_URL: PostgresDsn",
                         "FRONTEND_HOST: str",
                         "SMTP_HOST: str",
+                        "ENABLE_PRIVATE_ROUTES: bool = False",
                     ),
-                    _file("compose.yml", "DATABASE_URL: postgresql://", "@db:5432/app"),
-                    _file("compose.override.yml", "mailpit:", '"1025:1025"'),
+                    _file(
+                        "compose.yml", "image: postgres:", "DATABASE_URL: postgresql://", "@db:5432/app"
+                    ),
+                    _file("compose.override.yml", "mailpit:", ':8025"', ':1025"'),
                     *_HEALTH_CHECK_SOURCES,
+                ),
+            ),
+            (
+                "Test Site backend tests",
+                _TEST_SITE,
+                (
+                    "bash scripts/lint.sh",
+                    "bash scripts/tests-start.sh",
+                    '"/app/backend/tests"',
+                    '"app" / "backend" / "app" / "frontend"',
+                    '"frontend-build": str(empty)',
+                ),
+                (
+                    _file(
+                        "backend/Dockerfile",
+                        "AS frontend-build",
+                        "COPY --from=frontend-build /app/backend/app/frontend",
+                        "WORKDIR /app/backend/",
+                    ),
+                    _file("backend/tests/conftest.py", "delete(Item)", "delete(User)"),
+                ),
+            ),
+            (
+                "runner frontend checks in Docker",
+                _VERIFY_RUNNER,
+                ('"--target", "frontend-build", "-f", "backend/Dockerfile"', "tsconfig.build.json"),
+                (
+                    _file(
+                        "backend/Dockerfile",
+                        "AS frontend-build",
+                        "RUN bun install",
+                        "COPY ./frontend /app/frontend",
+                    ),
+                    _file("frontend/package.json", '"@biomejs/biome"'),
+                    _file("frontend/tsconfig.build.json"),
                 ),
             ),
             (
@@ -492,7 +545,7 @@ GENERATED_CONFIG_FACTS = (
                 _VERIFY_SKILL,
                 (
                     "FastAPI serves the built frontend",
-                    "docker compose build backend",
+                    "in the stage of `backend/Dockerfile` that builds the frontend",
                     "tsc -p tsconfig.build.json",
                     "vite build",
                 ),
@@ -509,7 +562,7 @@ GENERATED_CONFIG_FACTS = (
             (
                 "skill backend checks",
                 _VERIFY_SKILL,
-                # The scripts themselves are STACK_FACTS; this pins running them in the container.
+                # The scripts themselves are STACK_FACTS; this pins that they run in the image.
                 ("scripts/lint.sh", "scripts/tests-start.sh"),
                 (
                     _file(
@@ -520,27 +573,8 @@ GENERATED_CONFIG_FACTS = (
             (
                 "skill isolated test database",
                 _VERIFY_SKILL,
-                ("app_test", "deletes every user and item"),
+                ("deletes every user and item", "a new database server of their own"),
                 (_file("backend/tests/conftest.py", "delete(Item)", "delete(User)"),),
-            ),
-            (
-                "runner isolated test database",
-                _VERIFY_RUNNER,
-                (
-                    "settings.DATABASE_URL",
-                    "from app.core.db import engine",
-                    'dotenv_values("../.env")',
-                    "app_test",
-                    "createdb",
-                    "backend:/app/backend/tests",
-                ),
-                (
-                    _file("backend/app/core/config.py", "DATABASE_URL: PostgresDsn", 'env_file="../.env"'),
-                    _file("backend/app/core/db.py", "engine = create_engine("),
-                    _file("compose.yml", "DATABASE_URL: postgresql://", "@db:5432/app"),
-                    _file("backend/Dockerfile", "WORKDIR /app/backend/"),
-                    _file("backend/tests/conftest.py", "delete(Item)", "delete(User)"),
-                ),
             ),
             (
                 "skill Alembic migration commands",
@@ -652,7 +686,7 @@ _FACT_SECTIONS = frozenset({"Stack", "Commands", "Repo layout", "Standards Sourc
 _NON_FACTUAL_CAPITALIZED_TERMS = frozenset(
     {"A", "First", "Never", "Passing", "Site", "Test", "The", "When"}
 )
-_NON_FACTUAL_LOWERCASE_FACTS = frozenset({"copy-data", "hand-edit", "local-dev", "type-check"})
+_NON_FACTUAL_LOWERCASE_FACTS = frozenset({"hand-edit", "local-dev", "type-check"})
 _NON_FACTUAL_INTRO_FACTS = frozenset(
     {"dev-ready", "full-stack", "github.com", "github.com/moofonli/dev-ready"}
 )
@@ -775,11 +809,13 @@ _NON_FACTUAL_LOWERCASE_WORDS = frozenset(
         "logs",
         "only",
         "real",
+        "enter",
+        "same",
+        "case",
+        "new",
         "repeat",
         "failing",
         "action",
-        "copy",
-        "data",
         "passing",
         "prove",
         "that",
@@ -1083,6 +1119,29 @@ def check_stack_facts(
     if (project_dir / ".env").is_file():
         failures.extend(_claim_failures(project_dir, repository_root, GENERATED_CONFIG_FACTS))
         failures.extend(_deploy_workflow_env_failures(project_dir))
+        failures.extend(_upstream_edit_failures(project_dir))
+    return failures
+
+
+def _upstream_edit_failures(project_dir: Path) -> list[str]:
+    """Fail when an edit is missing, or upstream brings back what the edits took away (ADR-042)."""
+    failures: list[str] = []
+    for relative, replacements in UPSTREAM_EDITS.items():
+        source = SourceFact(relative, tuple(new for _, new in replacements))
+        if problem := _source_fact_problem(project_dir, source):
+            failures.append(f"generator edit: {problem}")
+
+    routes = project_dir / "backend" / "app" / "api" / "main.py"
+    if routes.is_file() and routes.read_text(encoding="utf-8").count("private.router") != 1:
+        failures.append("open account route: included in more than one place")
+    for path in sorted((project_dir / ".github" / "workflows").glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        if path.name.startswith("deploy"):
+            continue
+        if "docker compose" in text and "cp .env.example .env" not in text:
+            failures.append(f"{path.name}: runs Docker Compose without making a .env")
+        if re.search(r"- master\b", text) and not re.search(r"- main\b", text):
+            failures.append(f"{path.name}: starts on master but not on main")
     return failures
 
 
