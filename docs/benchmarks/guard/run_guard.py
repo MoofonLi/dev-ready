@@ -384,9 +384,9 @@ def held_out(path: Path) -> tuple[Group, ...]:
     )
 
 
-def create_project(folder: Path, *, local: bool) -> Path:
+def create_project(folder: Path, *, local: bool, release: str) -> Path:
     project = folder / "guard-check"
-    released = ["uvx", f"dev-ready=={RELEASE}"]
+    released = ["uvx", f"dev-ready=={release}"]
     checkout = ["uv", "run", "--project", str(REPOSITORY), "dev-ready"]
     subprocess.run(
         [*(checkout if local else released), "init", project.name],
@@ -447,6 +447,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--output", type=Path, help="write the results as Markdown")
     parser.add_argument("--local", action="store_true", help="test this checkout, not the release")
+    parser.add_argument("--release", default=RELEASE, help="the released version to test")
     parser.add_argument("--known-only", action="store_true", help="leave the held-out exam closed")
     options = parser.parse_args()
     if options.output and options.known_only:
@@ -459,7 +460,7 @@ def main() -> int:
     totals: Counter[str] = Counter()
     scores: dict[bool, Counter[str]] = {False: Counter(), True: Counter()}
     with tempfile.TemporaryDirectory(prefix="guard-check-") as temporary:
-        project = create_project(Path(temporary).resolve(), local=options.local)
+        project = create_project(Path(temporary).resolve(), local=options.local, release=options.release)
         guard_hash = hashlib.sha256((project / GUARD).read_bytes()).hexdigest()
 
         def ask(question: tuple[str, Case]) -> tuple[str, str]:
@@ -506,7 +507,7 @@ def main() -> int:
         print("The guard gave no usable answer to some questions, so this run has no score.")
         return 1
     if options.output:
-        source = "this repository's own copy" if options.local else f"`uvx dev-ready=={RELEASE}`"
+        source = "this repository's own copy" if options.local else f"`uvx dev-ready=={options.release}`"
         wipe = "docker compose down -v"
         ending = ", ".join(f"{agent.title()}: {ANSWERS[a]}" for agent, a in second_check)
         options.output.write_text(
@@ -519,7 +520,7 @@ Every project made with dev-ready contains a guard: a small script that Claude C
 {score_row("**Held-out exam**: written by another AI that had not seen the guard, opened only after the guard was finished", scores[True])}
 {score_row("**Known list**: earlier tests that were used to improve the guard", scores[False])}
 
-**Trust the held-out exam more.** The guard was fixed with the known list in hand, so a high score there is expected. On its own new list, version 1.7.1 caught 23 of 32 risky actions and left all 24 harmless ones alone; that list was easier or harder in unknown ways, so the two scores cannot be compared directly. The exam and its labels are in [heldout-1.7.2.json](heldout-1.7.2.json).
+**Trust the held-out exam more.** The guard was fixed with the known list in hand, so a high score there is expected. **On this same exam, version 1.7.1 caught 24 of 40 and left all 40 harmless actions alone.** The first score of the 1.7.2 guard is the one shown here; nothing was changed after the exam was opened. The exam and its labels are in [heldout-1.7.2.json](heldout-1.7.2.json).
 
 SHA-256 of the guard file tested: `{guard_hash}`.
 
