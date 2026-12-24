@@ -452,10 +452,10 @@ def parse_shell(
                     settled = works and operator == "||"
                 cwd = before if operator == "||" else target
             elif fallback_of is not None:
-                if words[:1] in (["exit"], ["return"]):  # going on means the `cd` worked
+                if words[:1] == ["exit"]:  # going on means the `cd` worked
                     cwd = resume = fallback_of
                 fallback_of = None
-            elif words[:1] == ["mkdir"]:
+            if words[:1] == ["mkdir"]:
                 mkdirs.append(current)
             commands.append(current)
         if ends_list and (current.words or current.writes or group_closed):
@@ -657,15 +657,19 @@ def _uv_directory(wrappers: list[str]) -> str | None:
 
 
 def _makes_dir(mkdirs: list[ShellCommand], target: Path) -> bool:
-    """Whether an earlier `mkdir` creates `target`, or a folder below it with `-p`."""
+    """Whether an earlier `mkdir` creates `target`; only `-p` also creates parents."""
     wanted = os.path.normpath(target)
+    created: set[str] = set()
     for command in mkdirs:
         args = unwrap_command(command.words)[1:]
+        parents = any(arg == "--parents" or "p" in short_flags(arg) for arg in args)
         for operand in _operands(args, frozenset({"-m", "--mode"})):
-            made = os.path.normpath(command.cwd / operand)
-            if wanted == made or wanted in map(str, Path(made).parents):
-                return True
-    return False
+            made = Path(os.path.normpath(command.cwd / operand))
+            if parents:
+                created.update(map(str, (made, *made.parents)))
+            elif str(made.parent) in created or _is_existing_dir(str(made.parent), command.cwd):
+                created.add(str(made))
+    return wanted in created
 
 
 def _change_directory(words: list[str], cwd: Path, base: Path) -> Path:
