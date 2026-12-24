@@ -10,7 +10,7 @@ Tell your coding agent what you want to build. dev-ready gives you a running Fas
 
 ![Two coffee-shop home pages made by the same AI, without and with dev-ready](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-two-agents.png)
 
-*One AI played a coffee-shop owner, another built the website, once without dev-ready (left) and once with it (right). Both sites passed all 12 function checks. Two AI judges who did not know which was which preferred the right one, by a small margin (35 and 35 against 33 and 34 of 40). Only the right one came with database migrations, clean lint and types, and a guard that steps in before an AI deletes your data. It also used about four times as much AI. One try each: [full results and limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/two-agents/results.md), and [every other test, also the one dev-ready lost](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md).*
+*One AI played a coffee-shop owner, another built the website, once without dev-ready (left) and once with it (right). Both sites passed all 12 function checks. Two AI judges who did not know which was which preferred the right one, by a small margin (35 and 35 against 33 and 34 of 40). Only the right project included database migrations, passing lint and type checks, and a guard that rejected a simulated database deletion command. Its builder cost about four times as much at list prices. One try each: [full results and limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/two-agents/results.md), and [every other test, also the one dev-ready lost](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md).*
 
 ## Quick start
 
