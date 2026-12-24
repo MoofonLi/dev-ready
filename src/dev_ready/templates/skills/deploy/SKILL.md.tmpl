@@ -79,7 +79,7 @@ The two supported Deployment Routes match upstream's workflows:
 
 Run all five checks before deploying. Stop immediately and report if any check fails:
 
-1. **Clean working tree**: `git status --porcelain` must be empty. `.env` never belongs in Git, and no deployment needs it: when `git ls-files .env` names it, say so in one plain sentence and offer to stop tracking it (`git rm --cached .env`, plus a line `/.env` in `.gitignore`).
+1. **Clean working tree**: `git status --porcelain` must be empty. `.env` never belongs in Git, and no deployment needs it: when `git ls-files .env` names it, say in one plain sentence that the passwords in it are in Git, and suggest asking dev-ready to update the project. Its update mode moves everything together, with consent: `.env.example`, `.gitignore`, and the test workflows. Never only untrack `.env` here: a fresh clone and the tests on GitHub would stop working.
 2. **Secret Scan of the git history**, before anything is pushed or triggered. From the project root, with Docker running:
    ```bash
    docker run --rm -v "$PWD:/repo:ro" -w /repo {{gitleaks_image}} git . --redact --no-banner --verbose
