@@ -1983,7 +1983,7 @@ def test_dropping_a_test_database_still_needs_the_users_word(
     assert not _is_pass_through(result), result
 
 
-@pytest.mark.parametrize("command", ["start", "start --copy-data", "test", "stop"])
+@pytest.mark.parametrize("command", ["start", "test", "stop"])
 def test_the_test_site_script_needs_no_exception(source_tree: Path, command: str) -> None:
     full = f"python3 .agents/skills/verify/scripts/test_site.py {command}"
     for agent in ("claude", "codex"):

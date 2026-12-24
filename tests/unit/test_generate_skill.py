@@ -318,6 +318,27 @@ def test_update_reference_covers_stamp_v6_git_and_safe_skill_replacement() -> No
     assert "dev_ready_version" in text
 
 
+def test_setup_never_brings_a_chosen_password_into_git() -> None:
+    text = SETUP_REF_PATH.read_text(encoding="utf-8")
+    assert "Git ignores `.env`" in text
+    assert "tracked `.env`" not in text
+    assert "never write a chosen value there" in text  # .env.example
+    assert "git ls-files --cached .env" in text
+
+
+def test_update_points_out_a_tracked_settings_file_and_only_offers_the_steps() -> None:
+    text = UPDATE_REF_PATH.read_text(encoding="utf-8")
+    step = text.split("**Point out a tracked `.env`.**", 1)[1].split("\n9. ", 1)[0]
+    assert "one plain sentence" in step
+    assert "only with consent" in step
+    for part in ("git rm --cached .env", "`/.env` to `.gitignore`", "cp .env.example .env"):
+        assert part in step
+    assert "the old ones stay in the history" in step
+    # A customised address or key in the old `.env` must not reach the tracked example.
+    assert "Copy `<temp_dir>/fresh/.env.example`" in step
+    assert "If the user declines" in step and "Git still tracks that file" in step
+
+
 def test_distribution_skill_is_not_a_catalog_or_generated_overlay_asset(
     tmp_path: Path,
 ) -> None:

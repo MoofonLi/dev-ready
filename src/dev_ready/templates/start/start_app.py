@@ -4,7 +4,8 @@
 Run it as `python3 .agents/start/start_app.py`; it finds the project from its own location.
 
 Brings the Docker Compose stack up and proves it answers, printing one PASS,
-FAIL, or ACTION line per step:
+FAIL, or ACTION line per step. A fresh clone has no `.env`, because Git ignores it: the
+script first creates it from `.env.example`.
 
 1. docker    the Docker CLI, Docker Compose, and a running daemon (on macOS it
              opens Docker Desktop and waits for it)
@@ -158,6 +159,18 @@ def host_os() -> str:
     return "other"
 
 
+# --- 0. Local settings ------------------------------------------------------------------
+
+
+def ensure_dotenv() -> None:
+    """Give a fresh clone the `.env` that Git ignores; never change an existing one."""
+    settings, example = PROJECT_ROOT / ".env", PROJECT_ROOT / ".env.example"
+    if settings.exists() or settings.is_symlink() or not example.is_file():
+        return
+    shutil.copyfile(example, settings)
+    report("PASS", "settings", "created .env with the defaults of .env.example")
+
+
 # --- 1. Docker ----------------------------------------------------------------------
 
 DOCKER_HINTS = {
@@ -258,7 +271,13 @@ def resolve_services(docker: str) -> tuple[str, list[Service]]:
     except ValueError:
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("services"), dict):
-        report("FAIL", "services", f"`docker compose config` failed:\n{tail(config.output)}")
+        # Compose quotes the line it cannot read, which may hold a password.
+        report(
+            "FAIL",
+            "services",
+            "Docker Compose cannot read this project's settings. Look for a mistake in `.env` and "
+            "the Compose files. Its message is not shown, because it can contain passwords",
+        )
         raise Stop(EXIT_FAILED)
     services = [
         Service(name, published_ports(definition.get("ports")), "build" in definition)
@@ -596,6 +615,7 @@ def main(argv: list[str] | None = None) -> int:
     mailpit_url = options.mailpit_url.rstrip("/")
 
     print("Starting the app", flush=True)
+    ensure_dotenv()
     try:
         docker = ensure_docker(options.docker_timeout, options.poll_interval)
         project, services = resolve_services(docker)

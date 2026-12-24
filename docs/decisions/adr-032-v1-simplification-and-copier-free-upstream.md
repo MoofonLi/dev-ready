@@ -1,6 +1,7 @@
 # ADR-032: v1.0 — one entry point, no lifecycle commands, and a Copier-free upstream
 
 - Status: **Accepted** (2026-12-01, CEO Moofon), from the `grill-with-docs` session of 2026-12-01. Targets v1.0.0; governs FR-55 through FR-61. Spec: [docs/specs/v1.0/fr-55-fr-61-simplify-and-migrate.md](../specs/v1.0/fr-55-fr-61-simplify-and-migrate.md).
+- Amended by [ADR-042](adr-042-local-secrets-and-test-only-route.md) (v1.7.3): a new project no longer tracks `.env`; Git ignores it and tracks `.env.example`.
 - Supersedes in full: ADR-004 (interactive prompts), ADR-005 (Copier), ADR-014 (overlay lifecycle state), ADR-017 (Category-first selection), ADR-019 (Agent Target Map), ADR-026 (`setup-project` as infrastructure), ADR-028 (per-skill Skill Links). ADR-027 was withdrawn earlier the same day.
 - Amends: ADR-003 (runtime dependencies), ADR-015 (only its Canonical Content half survives), ADR-016 (the Generation Skill's conversation language), ADR-018 (the Default Set is the default Engineering Flow and nothing else), ADR-021 (process and git authority), ADR-024 (Flow Selection Criteria render in the skill and README only), ADR-031 (no interactive name prompt).
 - Unchanged and binding: ADR-001, ADR-002, ADR-006, ADR-008, ADR-009, ADR-010, ADR-022, ADR-023, ADR-029, ADR-030.

@@ -22,6 +22,7 @@ from dev_ready.inspection import AGENT_SKILL_LINKS, REQUIRED_UPSTREAM_PATHS
 from dev_ready.intent import Answers
 from dev_ready.manifest import ComponentCatalog, UpstreamPin, VendoredPin
 from dev_ready.overlay import apply_overlay, build_overlay_content
+from dev_ready.upstream_edits import apply_upstream_edits, rewrite_markers
 from dev_ready.verify import verify_project
 
 __all__ = [
@@ -244,38 +245,14 @@ def _fetch_and_clean(pin: UpstreamPin, project_staging: Path, answers: Answers) 
     fetch_snapshot(pin, project_staging)
     _rewrite_project_name(project_staging, answers.project_name)
     _rewrite_compose_identity(project_staging, answers.project_name)
-
-
-def _rewrite_compose_markers(
-    compose_path: Path, replacements: tuple[tuple[str, str], ...]
-) -> None:
-    """Apply exact marker replacements, failing loudly if upstream drifted."""
-    try:
-        content = compose_path.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        raise VerificationError(
-            f"generated project is missing a readable {compose_path.name} file: {error}"
-        ) from error
-
-    missing = [old for old, _ in replacements if old not in content]
-    if missing:
-        joined = ", ".join(missing)
-        raise VerificationError(
-            f"generated {compose_path.name} is missing expected identity marker(s): {joined} — "
-            "upstream may have renamed or dropped them. File an issue against dev-ready or "
-            "check the upstream pin."
-        )
-
-    for old, new in replacements:
-        content = content.replace(old, new)
-    compose_path.write_bytes(content.encode("utf-8"))
+    apply_upstream_edits(project_staging, commit_checks="prek" in answers.skills_items)
 
 
 def _rewrite_compose_identity(project_staging: Path, project_name: str) -> None:
     """Scope host-shared backend image and Traefik keys to the normalized Project Name."""
     # Replace '.' with '-' so names permitted by validate_project_name stay single Traefik keys.
     compose_prefix = re.sub(r"[^a-z0-9_-]", "-", project_name.lower())
-    _rewrite_compose_markers(
+    rewrite_markers(
         project_staging / "compose.yml",
         (
             ("image: backend:latest", f"image: {compose_prefix}-backend:latest"),
@@ -293,7 +270,7 @@ def _rewrite_compose_identity(project_staging: Path, project_name: str) -> None:
     )
     deploy_compose = project_staging / "compose.deploy.yml"
     if deploy_compose.exists():
-        _rewrite_compose_markers(
+        rewrite_markers(
             deploy_compose,
             (
                 (

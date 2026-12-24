@@ -160,7 +160,8 @@ The [[Generation Skill]]'s Git-backed procedure (`references/update.md`) for
 refreshing `.agents/skills/` in a stamp-v6 project: regenerate at the recorded
 selection into a temporary directory, replace untouched skills, prompt with a
 diff for locally modified skills, and never touch application code, `.env`, or
-[[Project Context]] (ADR-032, FR-60).
+[[Project Context]] (ADR-032, FR-60). It points out a `.env` that Git tracks and
+stops tracking it only with consent (ADR-042).
 _Avoid_: upgrade (the retired CLI command), sync, migrate, refresh command
 
 **Must-Ask**:
@@ -232,12 +233,13 @@ the running app as part of [[Verification Evidence]] (ADR-039).
 _Avoid_: webapp-testing, browser skill, crawler, scraper
 
 **Test Site**:
-A second, temporary copy of a generated project's app with its own database
-(`app_e2e`), run by the [[Verify Skill]]'s `test_site.py` next to the owner's
-site. Browser tests, and any browser walk that creates or changes records,
-happen there; the owner's site is only looked at. It can hold an exact copy of
-the real database, which is how a fault in that database is reproduced. Only
-what carries its own mark is ever replaced or removed.
+A second, temporary copy of a generated project's app with a new, empty
+database server and a Mailpit of its own, run by the [[Verify Skill]]'s
+`test_site.py`. Browser tests, and any browser walk that creates or changes
+records, happen there; the owner's site is only looked at. It never holds the
+owner's data: a fault is found in the real database and reproduced here by
+entering the same case. Only what carries its own mark is ever replaced or
+removed.
 _Avoid_: staging, sandbox, test environment, second stack
 
 **Secret Scan**:

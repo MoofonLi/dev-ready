@@ -228,6 +228,41 @@ def test_the_start_script_is_a_plain_script_that_agents_md_points_to(project: Pa
         assert code in source
 
 
+# --- A fresh clone ------------------------------------------------------------------------
+
+
+def test_a_fresh_clone_gets_its_settings_from_the_example(project: Path, tmp_path: Path) -> None:
+    example = "PROJECT_NAME=app\nFIRST_SUPERUSER_PASSWORD=changethis\n"
+    (project / ".env").unlink()
+    (project / ".env.example").write_text(example, encoding="utf-8")
+
+    result = _start(project, _env(tmp_path))
+
+    assert (project / ".env").read_text(encoding="utf-8") == example
+    assert ".env.example" in _line(result.stdout, "PASS", "settings")
+
+
+def test_an_unreadable_configuration_never_shows_a_password(project: Path, tmp_path: Path) -> None:
+    quoted = 'failed to read .env: unterminated quoted value "trial_secret_not_real'
+    env = _env(tmp_path, docker=_docker("{}", ("compose config", quoted, 1, None)))
+
+    result = _start(project, env)
+
+    assert result.returncode == 1
+    assert "`.env`" in _line(result.stdout, "FAIL", "services")
+    assert "trial_secret_not_real" not in result.stdout + result.stderr
+
+
+def test_existing_settings_are_never_changed(project: Path, tmp_path: Path) -> None:
+    before = (project / ".env").read_bytes()
+    (project / ".env.example").write_text("PROJECT_NAME=other\n", encoding="utf-8")
+
+    result = _start(project, _env(tmp_path))
+
+    assert (project / ".env").read_bytes() == before
+    assert "settings" not in result.stdout
+
+
 # --- A clean start ------------------------------------------------------------------------
 
 

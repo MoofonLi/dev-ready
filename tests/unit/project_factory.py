@@ -14,6 +14,7 @@ from dev_ready.overlay.infrastructure import (
 )
 from dev_ready.intent import ProjectSelection
 from dev_ready.manifest import CATALOG_COMPONENTS, ComponentCatalog
+from dev_ready.upstream_edits import UPSTREAM_EDITS
 
 _DIRECTORY_ENTRIES = {"backend", "frontend"}
 
@@ -27,6 +28,15 @@ def _materialize_asset(source: Traversable, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     content = "{}" if destination.suffix == ".json" else "stub"
     destination.write_text(content, encoding="utf-8")
+
+
+def write_upstream_edit_targets(root: Path) -> None:
+    """Give a fake upstream the lines that the generator replaces."""
+    for relative, replacements in UPSTREAM_EDITS.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{old}\n" for old, _ in replacements), encoding="utf-8")
+    (root / ".github" / "workflows" / "pre-commit.yml").write_text("name: x\n", encoding="utf-8")
 
 
 def materialize_project_structure(

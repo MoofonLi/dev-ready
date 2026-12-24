@@ -6,6 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 import stat
+import subprocess
 import sys
 
 import pytest
@@ -23,7 +24,9 @@ from dev_ready.generate import (
 from dev_ready.manifest import STACK_SKILL_NAMES, UpstreamPin, load_default_manifest
 from dev_ready.overlay import apply_overlay
 from dev_ready.intent import Answers, ProjectSelection
+from dev_ready.upstream_edits import UPSTREAM_EDITS
 from dev_ready.verify import REQUIRED_UPSTREAM_PATHS
+from project_factory import write_upstream_edit_targets
 
 PIN = UpstreamPin(
     repo="fastapi/full-stack-fastapi-template",
@@ -137,6 +140,7 @@ def _fake_fetch_ok(pin: UpstreamPin, dest: Path) -> Path:
     dest.mkdir(parents=True)
     (dest / "backend").mkdir()
     (dest / "backend" / "main.py").write_text("print('hi')", encoding="utf-8")
+    write_upstream_edit_targets(dest)
     # Every path verify_project checks for must be present, or the happy-path
     # tests below would fail verification rather than exercising the thing
     # they're actually testing.
@@ -407,7 +411,7 @@ def test_generate_scopes_compose_image_and_traefik_labels_to_lowercase_project_n
             "traefik.http.routers.backend-https.", "traefik.http.routers.my_shop-backend-https."
         )
     )
-    assert (target_dir / "compose.override.yml").read_text(encoding="utf-8") == "stub"
+    assert "my_shop" not in (target_dir / "compose.override.yml").read_text(encoding="utf-8")
 
 
 def test_generate_replaces_dots_in_compose_identity_prefix_for_traefik(
@@ -487,6 +491,147 @@ def test_generate_fails_with_verification_error_when_compose_identity_marker_is_
     target_dir = tmp_path / "my-app"
 
     with pytest.raises(VerificationError, match=match):
+        generate(_answers(target_dir), PIN, CATALOG)
+
+    assert not target_dir.exists()
+    assert list(_isolated_tempdir.iterdir()) == []
+
+
+def test_git_never_sees_the_settings_file_but_tracks_its_defaults(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-app"
+
+    generate(_answers(target_dir), PIN, CATALOG)
+
+    assert (target_dir / ".env.example").read_bytes() == (target_dir / ".env").read_bytes()
+    subprocess.run(["git", "init", "-q"], cwd=target_dir, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=target_dir, check=True, capture_output=True)
+    listed = subprocess.run(
+        ["git", "ls-files"], cwd=target_dir, check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+    assert ".env" not in listed
+    assert ".env.example" in listed
+
+
+def test_the_open_account_route_is_off_except_for_tests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-app"
+
+    generate(_answers(target_dir), PIN, CATALOG)
+
+    def text(relative: str) -> str:
+        return (target_dir / relative).read_text(encoding="utf-8")
+
+    assert "ENABLE_PRIVATE_ROUTES: bool = False" in text("backend/app/core/config.py")
+    assert (
+        'if settings.FASTAPI_ENV == "development" and settings.ENABLE_PRIVATE_ROUTES:\n'
+        "    api_router.include_router(private.router)" in text("backend/app/api/main.py")
+    )
+    assert "${ENABLE_PRIVATE_ROUTES:-false}" in text("compose.override.yml")
+    assert "ENABLE_PRIVATE_ROUTES" not in text(".env") + text(".env.example")
+    for needs_it in (
+        "backend/scripts/test.sh",
+        "scripts/generate-client.sh",
+        ".github/workflows/playwright.yml",
+        ".agents/skills/verify/scripts/test_site.py",
+    ):
+        assert re.search(r"ENABLE_PRIVATE_ROUTES=\"?true", text(needs_it)), needs_it
+
+
+def test_test_workflows_start_on_main_and_master_and_make_their_own_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _fetch_with_deployment(pin: UpstreamPin, dest: Path) -> Path:
+        _fake_fetch_ok(pin, dest)
+        (dest / ".github/workflows/deploy.yml").write_text(ON_MASTER, encoding="utf-8")
+        return dest
+
+    ON_MASTER = "on:\n  push:\n    branches:\n      - master\n"
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fetch_with_deployment)
+    target_dir = tmp_path / "my-app"
+
+    generate(_answers(target_dir), PIN, CATALOG)
+
+    workflows = target_dir / ".github" / "workflows"
+    for name in ("test-backend.yml", "test-docker-compose.yml", "playwright.yml"):
+        text = (workflows / name).read_text(encoding="utf-8")
+        assert re.search(r"branches:\n +- main\n +- master\n", text), name
+        assert "cp .env.example .env" in text, name
+    # A first push to `main` must not deploy: /deploy changes this branch, with consent.
+    assert (workflows / "deploy.yml").read_text(encoding="utf-8") == ON_MASTER
+
+
+@pytest.mark.parametrize("chosen", [False, True])
+def test_the_commit_checks_workflow_ships_only_with_the_commit_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, chosen: bool
+) -> None:
+    """Without a hook configuration it fails on every pull request, and `/deploy` needs all green."""
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-app"
+    skills = frozenset({"mattpocock", *(["prek"] if chosen else [])})
+    selection = ProjectSelection.from_items(CATALOG, skills=skills, docs_items=frozenset())
+
+    generate(Answers("my-app", target_dir, selection), PIN, CATALOG)
+
+    assert (target_dir / "prek.toml").is_file() == chosen
+    assert (target_dir / ".github" / "workflows" / "pre-commit.yml").is_file() == chosen
+
+
+def test_the_browser_workflow_may_read_a_private_pull_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-app"
+
+    generate(_answers(target_dir), PIN, CATALOG)
+
+    text = (target_dir / ".github/workflows/playwright.yml").read_text(encoding="utf-8")
+    assert "  changes:\n    permissions:\n      contents: read\n      pull-requests: read\n" in text
+
+
+def test_no_guide_sends_tests_to_the_owners_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-app"
+
+    generate(_answers(target_dir), PIN, CATALOG)
+
+    for guide, command in (
+        ("backend/README.md", "verify_app.py --only backend_checks"),
+        ("frontend/README.md", "test_site.py test"),
+    ):
+        text = (target_dir / guide).read_text(encoding="utf-8")
+        assert f"python3 .agents/skills/verify/scripts/{command}" in text
+        assert "down -v" not in text
+        assert not re.search(r"(?m)^(\$ )?(uv run|bunx|docker compose exec)\b.*test", text), text
+
+
+@pytest.mark.parametrize(
+    ("relative", "marker"),
+    [(path, old) for path, edits in UPSTREAM_EDITS.items() for old, _ in edits],
+)
+def test_generate_fails_when_upstream_changed_a_line_that_a_fix_replaces(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    _isolated_tempdir: Path,
+    relative: str,
+    marker: str,
+) -> None:
+    def _fetch_drifted(pin: UpstreamPin, dest: Path) -> Path:
+        _fake_fetch_ok(pin, dest)
+        text = (dest / relative).read_text(encoding="utf-8")
+        (dest / relative).write_text(text.replace(marker, "drifted\n"), encoding="utf-8")
+        return dest
+
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fetch_drifted)
+    target_dir = tmp_path / "my-app"
+
+    with pytest.raises(VerificationError, match="missing expected marker"):
         generate(_answers(target_dir), PIN, CATALOG)
 
     assert not target_dir.exists()
@@ -867,7 +1012,7 @@ def test_finalize_catches_an_upstream_collision_the_preflight_cannot_predict(
         pin: UpstreamPin, dest: Path
     ) -> Path:
         _fake_fetch_ok(pin, dest)
-        (dest / ".github").mkdir()
+        (dest / ".github").mkdir(exist_ok=True)
         (dest / ".github" / "workflow.yml").write_text("name: CI\n", encoding="utf-8")
         return dest
 

@@ -145,3 +145,8 @@ def test_init_applies_project_name_and_preserves_upstream_env_defaults(
         assert settings["FASTAPI_ENV"].strip("\"'") == "development"
         for key in ("SECRET_KEY", "POSTGRES_PASSWORD", "FIRST_SUPERUSER_PASSWORD"):
             assert settings[key].strip("\"'") == "changethis"
+        assert (target / ".env.example").read_bytes() == (target / ".env").read_bytes()
+        assert "/.env" in (target / ".gitignore").read_text(encoding="utf-8").splitlines()
+        routes = (target / "backend" / "app" / "api" / "main.py").read_text(encoding="utf-8")
+        assert routes.count("private.router") == 1
+        assert "settings.ENABLE_PRIVATE_ROUTES" in routes

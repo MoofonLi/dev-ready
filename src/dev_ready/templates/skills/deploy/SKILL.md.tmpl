@@ -79,7 +79,7 @@ The two supported Deployment Routes match upstream's workflows:
 
 Run all five checks before deploying. Stop immediately and report if any check fails:
 
-1. **Clean working tree**: `git status --porcelain` must be empty.
+1. **Clean working tree**: `git status --porcelain` must be empty. `.env` never belongs in Git, and no deployment needs it: when `git ls-files .env` names it, say in one plain sentence that the passwords in it are in Git, and suggest asking dev-ready to update the project. Its update mode moves everything together, with consent: `.env.example`, `.gitignore`, and the test workflows. Never only untrack `.env` here: a fresh clone and the tests on GitHub would stop working.
 2. **Secret Scan of the git history**, before anything is pushed or triggered. From the project root, with Docker running:
    ```bash
    docker run --rm -v "$PWD:/repo:ro" -w /repo {{gitleaks_image}} git . --redact --no-banner --verbose
@@ -87,7 +87,7 @@ Run all five checks before deploying. Stop immediately and report if any check f
    - Exit `0`: no secret in any commit; continue.
    - Exit `1`: **stop; do not push, open a pull request, or trigger a deployment.** Tell the user in plain words which `File`, `Line`, and `Commit` hold a possible secret (the value is redacted) and that anyone who can read the repository can read every past commit. Then guide them: first rotate the key at its provider so the leaked value stops working; then move the value out of tracked files (production values belong in GitHub Secrets, Section 2) and commit; and rewrite history only with their explicit agreement. Only when the user confirms a finding is a false alarm, add its `Fingerprint` (`<commit>:<file>:<rule>:<line>`) as a line in `.gitleaksignore`, commit it, and scan again.
    - If Docker is not running, ask the user to start Docker Desktop and scan again. Never push unscanned commits.
-3. **Backend and frontend tests and lint pass**: run every check of `/verify` with `python3 .agents/skills/verify/scripts/verify_app.py`, never with `--changed` or `--only`. When a layer says that the container runs other code than this project, restart the app with `python3 .agents/start/start_app.py` and check again; a `SKIP` there is not a pass either. Run the frontend Playwright tests too when the stack and browsers are available locally, only with `python3 .agents/skills/verify/scripts/test_site.py test`, which keeps test records out of the owner's data; CI must run them green in any case (check 5).
+3. **Backend and frontend tests and lint pass**: run every check of `/verify` with `python3 .agents/skills/verify/scripts/verify_app.py`, never with `--only` or `--test`. When a layer says that the container runs other code than this project, restart the app with `python3 .agents/start/start_app.py` and check again; a `SKIP` there is not a pass either. Run the frontend Playwright tests too when the stack and browsers are available locally, only with `python3 .agents/skills/verify/scripts/test_site.py test`, which keeps test records out of the owner's data; CI must run them green in any case (check 5).
 4. **Alembic migrations accounted for**:
    - Confirm any SQLModel change in `backend/app/models.py` has a corresponding migration under `backend/app/alembic/versions/`, and verify single-head consistency (`cd backend && uv run alembic heads`).
 5. **CI is green for the commit being deployed**, before anything reaches the deploy branch:
