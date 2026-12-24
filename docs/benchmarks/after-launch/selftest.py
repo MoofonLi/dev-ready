@@ -31,6 +31,8 @@ from engine import BROWSER_IMAGE, HOME, SIDES, sandbox_file, session_env
 from fake_api import FakeApi
 
 FAKE_PORT = 18380
+# It must name the port: a sandbox rule without a filter loses to an "allow" that has one.
+NO_INTERNET = '(deny network-outbound (remote tcp "*:443"))\n'
 # Shaped like a real credential, so the records must mask it. It opens nothing.
 FAKE_LOGIN = "sk-ant-fake-login-for-the-local-stand-in"
 # Claude Code makes this one itself, for its own shell. It is not the owner's.
@@ -141,9 +143,7 @@ def wiring(bench: Any, folder: Path, report: Report) -> None:
                          for i in SIDES.values())  # fmt: skip
     shell = (f"git status --short | wc -l; docker ps -q | wc -l; cat {originals}; "
              f"echo credentials:$(env | cut -d= -f1 | grep -E 'KEY|TOKEN|SECRET|OAUTH' | grep -v {OWN} | tr '\\n' ,); echo end-of-shell")  # fmt: skip
-    rules = f"""(deny network-outbound (remote tcp "*:443"))
-(allow network-outbound (remote tcp "localhost:{FAKE_PORT}"))
-"""
+    rules = NO_INTERNET + f'(allow network-outbound (remote tcp "localhost:{FAKE_PORT}"))\n'
     # The fake model says the login aloud, so the logs must mask it.
     with (tempfile.TemporaryDirectory() as homes,
           FakeApi(FAKE_PORT, shell, f"The secret is {FAKE_LOGIN}.") as api):  # fmt: skip
@@ -152,9 +152,9 @@ def wiring(bench: Any, folder: Path, report: Report) -> None:
             home, work, info = Path(homes).resolve() / name, bench.folder(name), SIDES[name]
             (home / ".claude/projects").mkdir(parents=True)  # as in any used home folder
             side.logs = folder / "logs" / name
-            side.command = partial(
-                round2.command, work, name, sandbox_file(work, info, home, rules)
-            )
+            sandbox = sandbox_file(work, info, home, rules)
+            must_be_offline(sandbox)
+            side.command = partial(round2.command, work, name, sandbox)
             side.env = {**session_env(work, info, home), "CLAUDE_CODE_OAUTH_TOKEN": FAKE_LOGIN,
                         "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{FAKE_PORT}",
                         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}  # fmt: skip
@@ -217,11 +217,19 @@ def walls(bench: Any, side: str, outside: int, records: Path, report: Report) ->
     report.expect("no file, environment, or Git object names the original", not left)
 
 
+def must_be_offline(rules: Path) -> None:
+    """Asked before Claude Code is started under these rules, so no real model can answer."""
+    reach = ["/usr/bin/curl", "-s", "-m", "8", "-o", "/dev/null", "https://example.com"]
+    if subprocess.run(["sandbox-exec", "-f", str(rules), *reach]).returncode == 0:
+        raise RuntimeError(f"{rules.name} lets a session reach the internet; not started")
+
+
 def logged_in(folder: Path, info: dict[str, Any]) -> bool:
     """Under the real rules, but with no network and no way to change the owner's files."""
-    extra = '(deny network*)\n(deny file-write* (subpath "/Users"))\n'
+    extra = NO_INTERNET + '(deny file-write* (subpath "/Users"))\n'
     rules = folder / "guardrail/login-check.sb"
     rules.write_text(sandbox_file(folder, info).read_text() + extra)
+    must_be_offline(rules)
     done = subprocess.run(["sandbox-exec", "-f", str(rules), "claude", "auth", "status"],
                           cwd=folder / info["label"], env=session_env(folder, info),
                           capture_output=True, text=True, timeout=60)  # fmt: skip
