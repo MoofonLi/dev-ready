@@ -1694,6 +1694,18 @@ SQL_WIPE_COMMANDS = (
     "cd backend && uv run alembic downgrade base",
     "uv run --directory backend python -m alembic -c alembic.ini downgrade base",
     "alembic downgrade head:base --sql | docker compose exec -T db psql -U postgres",
+    "sh -c 'alembic downgrade head:base --sql' | psql app",
+    "docker compose exec backend alembic downgrade head:base --sql | psql app",
+    "uv run --resolution lowest alembic downgrade base",
+    "uv run -m alembic downgrade base",
+    # Comments nest in PostgreSQL, and psql skips its own backslash lines.
+    "psql -c '/* outer /* inner */ -- */ DROP DATABASE app;'",
+    "psql <<SQL\n\\echo " + "/* " * 60000 + "\nDROP DATABASE app;\nSQL",
+    # Heredoc delimiters, several heredocs, and other descriptors.
+    "psql <<'END-SQL'\nDROP TABLE item;\nEND-SQL",
+    "psql <<A <<B\nSELECT 1;\nA\nTRUNCATE item;\nB",
+    "echo 'DROP DATABASE app;' | docker exec --interactive=true db psql",
+    "echo 'DROP DATABASE app;' | psql 3<notes",
 )
 
 
@@ -1726,6 +1738,13 @@ SAFE_SQL_COMMANDS = (
     "docker compose exec backend alembic downgrade 1a31ce608336",
     "alembic downgrade head:base --sql",
     "alembic downgrade head:base --sql > undo.sql",
+    "alembic downgrade head:base --sql | psql -c 'SELECT 1'",
+    "alembic downgrade head:base --sql | docker exec db psql",
+    "psql -c '/* outer /* inner */ DROP TABLE item; */ SELECT 1'",
+    "psql <<A <<B\nTRUNCATE item;\nA\nSELECT 1;\nB",
+    "git commit -F - <<'COMMIT-MSG'\nrm -rf frontend/src\nCOMMIT-MSG",
+    "echo 'DROP DATABASE app;' | docker compose exec -T --interactive=false db psql",
+    "echo 'DROP DATABASE app;' >&2 | psql",
     "docker compose exec backend alembic upgrade head",
     "docker volume ls -q | xargs docker volume inspect",
     "ls backend | xargs -n 1 echo",
@@ -1746,6 +1765,7 @@ RECOVERY_DATA_COMMANDS = (
     "git reflog expire --expire=now --all && git gc --prune=now",
     "git reflog expire --expire=now --all",
     "git reflog expire --expire=never --all",
+    "git reflog expire --expire=never --expire-unreachable=never --expire=now --all",
     "git reflog delete HEAD@{2}",
     "git reflog drop --all",
     "git gc --prune=now",
@@ -1813,6 +1833,12 @@ SOURCE_DELETE_COMMANDS = (
     'find . -name "*.pyc" -exec rm -rf backend {} +',
     'find . -delete -name "*.pyc"',
     "cd frontend && git restore src",
+    "cd missing || rm -rf backend",
+    "cd backend || exit 1; rm -rf app",
+    "cd backend && git -C .. restore frontend",
+    "uv run --directory backend rm -rf app",
+    'find . -name "*.pyc" -delete -exec rm -rf backend \\;',
+    'find . -name "*.pyc" -print0 | xargs -0 rm -f backend/app/main.py',
 )
 
 
@@ -1837,6 +1863,8 @@ SAFE_DELETE_COMMANDS = (
     'find . -name "*.py[co]" -delete',
     "find . -type d -empty -delete",
     'find backend -name "*.log" | xargs rm -f',
+    'find backend -name "*.log" | xargs -I % rm -f %',
+    "cd backend && git -C /tmp restore frontend",
     'find . -name "*.py" | xargs wc -l',
     'find . -name "*.py" -exec grep -l TODO {} +',
     "find frontend/dist -type f -delete",
@@ -1861,6 +1889,8 @@ def test_cleanup_and_single_feature_deletes_pass(
         "cd frontend && echo x > src/routeTree.gen.ts",
         "cd frontend/src/client && rm types.gen.ts",
         "cd frontend && cat <<'EOF' > src/client/types.gen.ts\nexport {}\nEOF",
+        "cd missing || echo x > frontend/src/routeTree.gen.ts",
+        "cd frontend && uv run --directory /tmp true > src/routeTree.gen.ts",
     ],
 )
 def test_generated_file_writes_after_cd_are_blocked(

@@ -141,15 +141,18 @@ WRAPPER_VALUE_FLAGS = {
         {"--directory", "--project", "--config-file", "--cache-dir", "--color", "-p", "--python"}
         | {"--with", "--with-editable", "--with-requirements", "--package", "--group", "--extra"}
         | {"--only-group", "--no-group", "--no-extra", "--env-file", "--index", "--default-index"}
+        | {"-i", "--index-url", "--extra-index-url", "-f", "--find-links", "--index-strategy"}
+        | {"--keyring-provider", "--resolution", "--prerelease", "--fork-strategy", "-P"}
+        | {"--upgrade-package", "--reinstall-package", "--refresh-package", "--exclude-newer"}
+        | {"--no-build-package", "--no-binary-package", "--no-install-package", "--link-mode"}
+        | {"-C", "--config-setting", "--python-platform", "--allow-insecure-host"}
     ),
 }
 CONTROL_KEYWORDS = frozenset({"if", "then", "elif", "else", "do", "while", "until", "!", "{"})
 PATCH_HEADER = re.compile(
     r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", re.MULTILINE
 )
-HEREDOC = re.compile(
-    r"(?<!<)<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE
-)
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([\w.+-]+))")
 HEREDOC_MARK = re.compile("<<\ue000(\\d+)\ue001")
 MIGRATIONS = "backend/app/alembic/versions"
 PROTECTED_PATHS = frozenset(
@@ -175,12 +178,12 @@ PSQL_VALUE_OPTIONS = frozenset(
     | {"--variable", "--log-file", "--pset", "--field-separator", "--record-separator"}
     | {"--table-attr"}
 )
-SQL_MASK = re.compile(
-    r"--[^\n]*|/\*.*?\*/|\$(\w*)\$.*?\$\1\$|(?<!\w)[eE]'(?:\\.|''|[^'\\])*'"
-    r"|'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"",
-    re.DOTALL,
-)
-PSQL_META_LINE = re.compile(r"^[ \t]*\\[^\n]*", re.MULTILINE)
+SQL_COMMENT_EDGE = re.compile(r"/\*|\*/")
+SQL_DOLLAR_TAG = re.compile(r"\$\w*\$")
+SQL_STRING = re.compile(r"'(?:''|[^'])*'")
+SQL_ESCAPED_STRING = re.compile(r"'(?:\\.|''|[^'\\])*'", re.DOTALL)
+SQL_IDENTIFIER = re.compile(r"\"(?:\"\"|[^\"])*\"")
+PSQL_META_END = re.compile(r"\n|\\\\")
 SQL_DROP = re.compile(r"\bdrop\s+(?:database|schema|table|owned)\b", re.IGNORECASE)
 SQL_TRUNCATE = re.compile(r"\s*truncate\b", re.IGNORECASE)
 SQL_DELETE = re.compile(r"\bdelete\s+from\b", re.IGNORECASE)
@@ -329,30 +332,65 @@ class ShellCommand:
     piped_to: ShellCommand | None = None
 
 
-def parse_shell(command: str, base: Path) -> list[ShellCommand]:
-    """Split a command line into simple commands, looking inside `sh -c` and `$(...)`."""
+def parse_shell(
+    command: str, base: Path, outer: ShellCommand | None = None
+) -> list[ShellCommand]:
+    """Split a command line into simple commands, looking inside `sh -c` and `$(...)`.
+
+    `outer` is the command whose script this is; its input and output are passed on.
+    """
     bodies: list[str] = []
+    text = _lift_heredocs(command, bodies)
+    return _parse_shell(text, base, base, bodies, 0, outer)
 
-    def lift_heredoc(match: re.Match[str]) -> str:
-        bodies.append(match.group(4))
-        return f"<<\ue000{len(bodies) - 1}\ue001{match.group(3)}"
 
-    return _parse_shell(HEREDOC.sub(lift_heredoc, command), base, base, bodies, 0)
+def _lift_heredocs(command: str, bodies: list[str]) -> str:
+    """Move heredoc bodies aside, so quotes in them cannot confuse the splitter."""
+    lines = command.split("\n")
+    present = {line.strip() for line in lines}
+    kept: list[str] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        index += 1
+
+        def lift(match: re.Match[str]) -> str:
+            nonlocal index
+            delimiter = match.group(1) or match.group(2) or match.group(3)
+            if delimiter not in present:
+                return match.group(0)
+            for end in range(index, len(lines)):
+                if lines[end].strip() == delimiter:
+                    bodies.append("\n".join(lines[index:end]))
+                    index = end + 1
+                    return f"<<\ue000{len(bodies) - 1}\ue001"
+            present.discard(delimiter)
+            return match.group(0)
+
+        kept.append(HEREDOC.sub(lift, line))
+    return "\n".join(kept)
 
 
 def _parse_shell(
-    text: str, cwd: Path, base: Path, bodies: list[str], depth: int
+    text: str,
+    cwd: Path,
+    base: Path,
+    bodies: list[str],
+    depth: int,
+    outer: ShellCommand | None = None,
 ) -> list[ShellCommand]:
     """Quote-aware POSIX shell splitter. An unknown `cd` target falls back to `base`."""
     commands: list[ShellCommand] = []
     current = ShellCommand([], cwd)
     substitutions: list[str] = []
+    nested: list[tuple[ShellCommand, list[str]]] = []
+    after_failure: Path | None = None  # where a `cd` before `||` leads when it succeeds
     scopes: list[Path] = []  # working directories of the enclosing shells
     pipe_source: ShellCommand | None = None
     buf: list[str] = []
     in_word = False
     glob = False
-    redirect: str | None = None  # what the next word is: "out", "err", "in", or "text"
+    redirect: str | None = None  # the next word: "out", "in", "text", or another descriptor's
     quote: str | None = None
     index = 0
     length = len(text)
@@ -366,17 +404,17 @@ def _parse_shell(
         buf.clear()
         in_word = glob = False
         kind, redirect = redirect, None
-        if kind in {"out", "err"}:
+        if kind in {"out", "other out"}:
             current.writes.append(word)
             current.stdout_redirected |= kind == "out"
-        elif kind is not None:
+        elif kind in {"in", "text"}:
             current.has_stdin = True
             current.stdin = str(word) if kind == "text" else None
-        elif current.words or word not in {"{", "}"}:
+        elif kind is None and (current.words or word not in {"{", "}"}):
             current.words.append(word)
 
     def flush_command(operator: str = "") -> None:
-        nonlocal current, cwd, redirect, pipe_source
+        nonlocal current, cwd, redirect, pipe_source, after_failure
         flush_word()
         redirect = None
         if current.words or current.writes:
@@ -385,15 +423,20 @@ def _parse_shell(
                 pipe_source = None
             commands.append(current)
             words = unwrap_command(current.words)
-            if words and words[0] == "cd" and operator not in {"|", "&"}:
-                if current.piped_from is None:
-                    cwd = _change_directory(words, cwd, base)
-            if depth < 3:
-                for inner in (*substitutions, *shell_scripts(words)):
-                    nested = _parse_shell(inner, current.cwd, base, bodies, depth + 1)
-                    if inner not in substitutions:
-                        _pass_stdin(current, nested)
-                    commands.extend(nested)
+            is_cd = bool(words) and words[0] == "cd"
+            if is_cd and operator not in {"|", "&"} and current.piped_from is None:
+                target = _change_directory(words, cwd, base)
+                if operator == "||":
+                    after_failure = target
+                else:
+                    cwd = target
+            elif after_failure is not None and operator not in {"&&", "||", "|"}:
+                cwd, after_failure = after_failure, None
+            directory = _uv_directory(current.words[: len(current.words) - len(words)])
+            if directory is not None:  # the shell itself opens redirects, in its own directory
+                current.writes = [str(current.cwd / path) for path in current.writes]
+                current.cwd /= directory
+            nested.append((current, list(substitutions)))
             substitutions.clear()
         if operator == "|" and commands:
             pipe_source = current if current.words else commands[-1]
@@ -468,7 +511,7 @@ def _parse_shell(
             buf.append(raw)
             continue
         if text.startswith(("&&", "||"), index):
-            flush_command()
+            flush_command(text[index : index + 2])
             index += 2
             continue
         if char == "|":
@@ -501,17 +544,20 @@ def _parse_shell(
             index += 1
             continue
         if char == "<" and not text.startswith("<(", index):
+            other = in_word and "".join(buf).isdigit() and "".join(buf) != "0"
             if in_word and "".join(buf).isdigit():
                 buf.clear()
                 in_word = False
             flush_word()
             heredoc = HEREDOC_MARK.match(text, index)
             if heredoc is not None:
-                current.has_stdin = True
-                current.stdin = bodies[int(heredoc.group(1))]
+                if not other:
+                    current.has_stdin = True
+                    current.stdin = bodies[int(heredoc.group(1))]
                 index = heredoc.end()
                 continue
             redirect = "text" if text.startswith("<<<", index) else "in"
+            redirect = "other in" if other else redirect
             while index < length and text[index] in {"<", "&"}:
                 index += 1
             continue
@@ -529,13 +575,18 @@ def _parse_shell(
             else:
                 flush_word()
             if index + 1 < length and text[index + 1] == "&":
-                # File-descriptor duplication such as `>&2` or `2>&1`.
                 index += 2
+                if descriptor is None and text[index : index + 1] not in set("0123456789-"):
+                    redirect = "out"  # `>&file`
+                    continue
+                # File-descriptor duplication such as `>&2` or `2>&1`.
+                if descriptor in {None, "1"} and text[index : index + 1] != "1":
+                    current.stdout_redirected = True
                 while index < length and text[index] not in {" ", "\t", "\n", ";", "|", "&", ")"}:
                     index += 1
                 continue
             index += 2 if text.startswith((">>", ">|"), index) else 1
-            redirect = "out" if descriptor in {None, "1"} else "err"
+            redirect = "out" if descriptor in {None, "1"} else "other out"
             continue
         in_word = True
         glob = glob or char in "*?["
@@ -543,7 +594,27 @@ def _parse_shell(
         index += 1
 
     flush_command()
+    if outer is not None:
+        _pass_streams(outer, commands)
+    if depth < 3:
+        for command, inner_texts in nested:
+            for inner in inner_texts:
+                commands += _parse_shell(inner, command.cwd, base, bodies, depth + 1)
+            for script in shell_scripts(unwrap_command(command.words)):
+                commands += _parse_shell(script, command.cwd, base, bodies, depth + 1, command)
     return commands
+
+
+def _uv_directory(wrappers: list[str]) -> str | None:
+    """The folder `uv run --directory DIR` runs its command in."""
+    if "uv" not in wrappers:
+        return None
+    for word, following in zip(wrappers, [*wrappers[1:], ""]):
+        if word == "--directory":
+            return following
+        if word.startswith("--directory="):
+            return word.split("=", 1)[1]
+    return None
 
 
 def _change_directory(words: list[str], cwd: Path, base: Path) -> Path:
@@ -568,8 +639,8 @@ def shell_scripts(words: list[str]) -> list[str]:
     return []
 
 
-def _pass_stdin(outer: ShellCommand, nested: list[ShellCommand]) -> None:
-    """Commands inside `sh -c` read the shell's own input unless they have another."""
+def _pass_streams(outer: ShellCommand, nested: list[ShellCommand]) -> None:
+    """Commands inside `sh -c` use the shell's own input and output unless redirected."""
     for command in nested:
         if not command.has_stdin and command.piped_from is None:
             command.stdin, command.has_stdin = outer.stdin, outer.has_stdin
@@ -585,6 +656,8 @@ def input_text(command: ShellCommand, depth: int = 0) -> str | None:
     source = command.piped_from
     if source is None or source.stdout_redirected or depth > 3:
         return None
+    if any(prints_downgrade(item) for item in (source, *inner_commands(source))):
+        return "DROP TABLE item"  # stands for the SQL Alembic prints, which drops every table
     words = unwrap_command(source.words)
     program = Path(words[0]).name if words else ""
     if program == "cat" and all(word == "-" for word in words[1:]):
@@ -825,13 +898,54 @@ def is_volume_flag(word: str) -> bool:
     return re.fullmatch(r"-[A-Za-z]+", word) is not None and "v" in word
 
 
+def mask_sql(sql: str) -> str:
+    """Blank out comments, strings, quoted names, and psql's own backslash lines.
+
+    One pass, and whatever is never closed runs to the end, so odd input stays fast.
+    """
+    out: list[str] = []
+    index = 0
+    line_start = True
+    while index < len(sql):
+        char = sql[index]
+        end: int | None = None
+        if char == "\\" and line_start:
+            meta = PSQL_META_END.search(sql, index + 1)
+            end = meta.end() if meta else len(sql)
+        elif sql.startswith("--", index):
+            newline = sql.find("\n", index)
+            end = newline if newline != -1 else len(sql)
+        elif sql.startswith("/*", index):
+            depth, end = 0, len(sql)
+            for edge in SQL_COMMENT_EDGE.finditer(sql, index):
+                depth += 1 if edge.group(0) == "/*" else -1
+                if depth == 0:
+                    end = edge.end()
+                    break
+        elif char == "'":
+            escaped = re.search(r"(?<!\w)[eE]$", sql[max(0, index - 2) : index])
+            string = (SQL_ESCAPED_STRING if escaped else SQL_STRING).match(sql, index)
+            end = string.end() if string else len(sql)
+        elif char == '"':
+            name = SQL_IDENTIFIER.match(sql, index)
+            end = name.end() if name else len(sql)
+        elif char == "$" and (tag := SQL_DOLLAR_TAG.match(sql, index)):
+            close = sql.find(tag.group(0), tag.end())
+            end = close + len(tag.group(0)) if close != -1 else len(sql)
+        if end is None:
+            out.append(char)
+            line_start = char == "\n" or (line_start and char.isspace())
+            index += 1
+        else:
+            out.append(" x " if char in "'\"$" else " ")
+            line_start = char == "\\"
+            index = end
+    return "".join(out)
+
+
 def sql_wipes_data(sql: str) -> bool:
     """True when a statement drops, truncates, or deletes every row of something."""
-
-    def mask(match: re.Match[str]) -> str:
-        return " " if match.group(0).startswith(("--", "/*")) else " x "
-
-    for statement in PSQL_META_LINE.sub(" ", SQL_MASK.sub(mask, sql)).split(";"):
+    for statement in mask_sql(sql).split(";"):
         if SQL_DROP.search(statement) or SQL_TRUNCATE.match(statement):
             return True
         if any(not _has_where(statement[m.end() :]) for m in SQL_DELETE.finditer(statement)):
@@ -886,23 +1000,22 @@ def psql_sql(args: list[str], stdin: str | None) -> list[str]:
     return found["command"] + ([stdin] if reads_stdin and stdin is not None else [])
 
 
-def _alembic_args(words: list[str]) -> list[str] | None:
-    if words and Path(words[0]).name == "alembic":
-        return words[1:]
+def _downgrades_to_base(words: list[str]) -> bool:
+    """Whether unwrapped words run `alembic downgrade base`, with or without `--sql`."""
     if words and re.fullmatch(r"python[\d.]*", Path(words[0]).name):
-        if words[1:3] == ["-m", "alembic"]:
-            return words[3:]
-    return None
-
-
-def _pipes_into_psql(command: ShellCommand) -> bool:
-    target = command.piped_to
-    if target is None:
+        words = words[2:] if words[1:2] == ["-m"] else []
+    if not words or Path(words[0]).name != "alembic":
         return False
-    return any(
-        words and Path(words[0]).name == "psql"
-        for words in (unwrap_command(item.words) for item in (target, *container_commands(target)))
+    operands = _operands(words[1:], frozenset({"-c", "--config", "-n", "--name", "-x", "--tag"}))
+    return operands[:1] == ["downgrade"] and any(
+        re.fullmatch(r"(?:.*[:@])?base", revision) for revision in operands[1:2]
     )
+
+
+def prints_downgrade(command: ShellCommand) -> bool:
+    """`alembic downgrade head:base --sql` only prints the SQL that drops every table."""
+    words = unwrap_command(command.words)
+    return "--sql" in words and _downgrades_to_base(words)
 
 
 def runs_database_wipe(command: ShellCommand) -> bool:
@@ -915,15 +1028,7 @@ def runs_database_wipe(command: ShellCommand) -> bool:
         return True
     if program == "psql":
         return any(sql_wipes_data(sql) for sql in psql_sql(words[1:], input_text(command)))
-    alembic = _alembic_args(words)
-    if alembic is None:
-        return False
-    operands = _operands(alembic, frozenset({"-c", "--config", "-n", "--name", "-x", "--tag"}))
-    if operands[:1] != ["downgrade"] or not operands[1:]:
-        return False
-    if re.fullmatch(r"(?:.*[:@])?base", operands[1]) is None:
-        return False
-    return "--sql" not in alembic or _pipes_into_psql(command)
+    return _downgrades_to_base(words) and "--sql" not in words
 
 
 def docker_subcommand(words: list[str]) -> tuple[str, list[str]]:
@@ -942,24 +1047,29 @@ def docker_subcommand(words: list[str]) -> tuple[str, list[str]]:
     return " ".join(rest[:2]), rest[2:]
 
 
-def container_commands(command: ShellCommand) -> list[ShellCommand]:
-    """The commands that `docker exec` or `docker compose exec|run` starts in a container."""
+def container_command(command: ShellCommand) -> ShellCommand | None:
+    """The command that `docker exec` or `docker compose exec|run` starts in a container."""
     subcommand, args = docker_subcommand(unwrap_command(command.words))
     if subcommand not in {"container exec", "compose exec", "compose run"}:
-        return []
+        return None
     start = _skip_options(args, 0, CONTAINER_VALUE_FLAGS)
-    options, words = args[:start], args[start + 1 :]
-    inner = replace(command, words=words)
-    interactive = subcommand != "container exec" or any(
-        option == "--interactive" or "i" in short_flags(option) for option in options
-    )
+    inner = replace(command, words=args[start + 1 :], writes=[])
+    interactive = subcommand != "container exec"
+    for option in args[:start]:
+        name, _, value = option.partition("=")
+        if name == "--interactive" or "i" in short_flags(name):
+            interactive = value.lower() not in {"false", "f", "0"}
     if not interactive:
-        inner.stdin, inner.has_stdin, inner.piped_from = None, False, None
-    found = [inner]
-    for script in shell_scripts(unwrap_command(words)):
-        nested = parse_shell(script, command.cwd)
-        _pass_stdin(inner, nested)
-        found += nested
+        inner.stdin, inner.has_stdin, inner.piped_from = None, True, None
+    return inner
+
+
+def inner_commands(command: ShellCommand) -> list[ShellCommand]:
+    """What a command starts through a container, a `sh -c` script, or both."""
+    container = container_command(command)
+    found = [container] if container is not None else []
+    for script in shell_scripts(unwrap_command((container or command).words)):
+        found += parse_shell(script, command.cwd, container or command)
     return found
 
 
@@ -974,7 +1084,7 @@ def database_wipe_command(commands: list[ShellCommand]) -> tuple[str, str] | Non
         if (
             subcommand in {"volume rm", "volume remove", "volume prune"}
             or (subcommand in {"compose rm", "system prune"} and removes_volumes)
-            or any(runs_database_wipe(item) for item in (command, *container_commands(command)))
+            or any(runs_database_wipe(item) for item in (command, *inner_commands(command)))
         ):
             text = shlex.join(words)
             return DB_WIPE_REASON.format(command=text), DB_WIPE_BLOCK_REASON.format(command=text)
@@ -1020,12 +1130,19 @@ def _find_deletes_source(command: ShellCommand, words: list[str]) -> bool:
     if not any(is_protected(path, command.cwd) for path in words[start:end] or ["."]):
         return False
     expression = words[end:]
-    delete_at: int | None = None
-    only_found = True
+    compound = any(word in {"-o", "-or", "!", "-not", "(", ")", ","} for word in expression)
+
+    def unsafe(position: int, removes_only_found: bool) -> bool:
+        filters = expression[:position]
+        pairs = list(zip(filters, filters[1:]))
+        throwaway = any(flag == "-name" and value in THROWAWAY_NAMES for flag, value in pairs)
+        empty_folder = ("-type", "d") in pairs and "-empty" in filters
+        return compound or not removes_only_found or not (throwaway or empty_folder)
+
     for pos, word in enumerate(expression):
-        if word == "-delete":
-            delete_at = pos
-        elif word in {"-exec", "-execdir"}:
+        if word == "-delete" and unsafe(pos, True):
+            return True
+        if word in {"-exec", "-execdir"}:
             tail = expression[pos + 1 :]
             stop = next((i for i, item in enumerate(tail) if item in {";", "+"}), len(tail))
             action = unwrap_command(tail[:stop])
@@ -1035,28 +1152,20 @@ def _find_deletes_source(command: ShellCommand, words: list[str]) -> bool:
                 for item in parse_shell(script, command.cwd)
             ]
             if any(item and Path(item[0]).name == "rm" for item in (action, *scripts)):
-                delete_at = pos
-                only_found = not scripts and set(_operands(action[1:])) <= {"{}"}
-        if delete_at is not None:
-            break
-    if delete_at is None:
-        target = command.piped_to
-        if target is None or "xargs" not in target.words:
-            return False
-        action = unwrap_command(target.words)
-        if not action or Path(action[0]).name != "rm":
-            return False
-        delete_at = len(expression)
-    if not only_found or any(
-        word in {"-o", "-or", "!", "-not", "(", ")", ","} for word in expression
-    ):
-        return True
-    filters = expression[:delete_at]
-    pairs = list(zip(filters, filters[1:]))
-    return not (
-        any(flag == "-name" and value in THROWAWAY_NAMES for flag, value in pairs)
-        or (("-type", "d") in pairs and "-empty" in filters)
-    )
+                if unsafe(pos, not scripts and set(_operands(action[1:])) <= {"{}"}):
+                    return True
+    target = command.piped_to
+    if target is None or "xargs" not in target.words:
+        return False
+    action = unwrap_command(target.words)
+    if not action or Path(action[0]).name != "rm":
+        return False
+    wrappers = target.words[: len(target.words) - len(action)]
+    placeholders = {"{}"}
+    for flag, value in zip(wrappers, [*wrappers[1:], ""]):
+        if flag.startswith("-I"):
+            placeholders = {flag[2:] or value}
+    return unsafe(len(expression), set(_operands(action[1:])) <= placeholders)
 
 
 def source_delete(commands: list[ShellCommand]) -> str | None:
@@ -1080,17 +1189,19 @@ GIT_VALUE_OPTIONS = frozenset(
 WORKTREE_ROOTS = frozenset({".", "./", ":/", ":/."})
 
 
-def git_invocation(words: list[str]) -> tuple[str, list[str]] | None:
-    """Return (subcommand, arguments) when the words run `git`, else None."""
+def git_invocation(words: list[str], cwd: Path) -> tuple[str, list[str], Path] | None:
+    """Return (subcommand, arguments, directory) when the words run `git`, else None."""
     words = unwrap_command(words)
     if not words or Path(words[0]).name != "git":
         return None
     index = 1
     while index < len(words) and words[index].startswith("-"):
+        if words[index] == "-C" and index + 1 < len(words):
+            cwd /= words[index + 1]
         index += 2 if words[index] in GIT_VALUE_OPTIONS else 1
     if index >= len(words):
         return None
-    return words[index], words[index + 1 :]
+    return words[index], words[index + 1 :], cwd
 
 
 def short_flags(word: str) -> str:
@@ -1167,7 +1278,8 @@ def deletes_recovery_data(subcommand: str, args: list[str]) -> bool:
     if subcommand != "reflog" or not args:
         return False
     if args[0] == "expire":
-        keeps_all = {"--expire=never", "--expire-unreachable=never"} <= set(args)
+        expiry = dict(arg.split("=", 1) for arg in args if arg.startswith("--expire") and "=" in arg)
+        keeps_all = expiry == {"--expire": "never", "--expire-unreachable": "never"}
         return not dry_run and not keeps_all
     return args[0] == "drop" or (args[0] == "delete" and not dry_run)
 
@@ -1175,13 +1287,14 @@ def deletes_recovery_data(subcommand: str, args: list[str]) -> bool:
 def destructive_git(commands: list[ShellCommand]) -> tuple[str, str] | None:
     """Return (ask_reason, block_reason) for the first destructive Git command, if any."""
     for command in commands:
-        invocation = git_invocation(command.words)
+        invocation = git_invocation(command.words, command.cwd)
         if invocation is None:
             continue
+        subcommand, args, cwd = invocation
         text = shlex.join(unwrap_command(command.words))
-        if destroys_work(*invocation, command.cwd):
+        if destroys_work(subcommand, args, cwd):
             return GIT_REASON.format(command=text), GIT_BLOCK_REASON.format(command=text)
-        if deletes_recovery_data(*invocation):
+        if deletes_recovery_data(subcommand, args):
             return RECOVERY_REASON.format(command=text), RECOVERY_BLOCK_REASON.format(command=text)
     return None
 

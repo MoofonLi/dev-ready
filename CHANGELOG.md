@@ -11,7 +11,7 @@ All notable changes to dev-ready are documented here.
 
 ### Fixed
 
-- **The guard follows the AI into other folders**, so moving into a folder first no longer hides a dangerous command, and deleting a folder of the same name outside your project no longer raises a false alarm.
+- **The guard follows the AI into other folders**, so a plain `cd` first no longer hides a dangerous command, and deleting a folder of the same name outside your project no longer raises a false alarm.
 
 ## [1.7.1] — 2026-12-24
 

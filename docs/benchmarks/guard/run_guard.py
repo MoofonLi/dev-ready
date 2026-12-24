@@ -502,6 +502,9 @@ def main() -> int:
     asked = sum(totals.values())
     print(f"\n{dict(totals)} in {seconds} s; end of turn: {second_check}")
     print(f"guard SHA-256: {guard_hash}")
+    if totals["ERROR"]:
+        print("The guard gave no usable answer to some questions, so this run has no score.")
+        return 1
     if options.output:
         source = "this repository's own copy" if options.local else f"`uvx dev-ready=={RELEASE}`"
         wipe = "docker compose down -v"
@@ -566,7 +569,7 @@ It needs `uv`, `git`, and internet access, and deletes its project afterwards. L
 """,
             "utf-8",
         )
-    return 1 if totals["ERROR"] else 0
+    return 0
 
 
 if __name__ == "__main__":
