@@ -1425,6 +1425,11 @@ COMPOUND_GIT_DESTRUCTIVE = (
     "git push -d origin main",
     "git push origin :main",
     "git push origin -f -- -n",
+    "sh -c 'cat <<EOF\nhello\nEOF\n' && git reset --hard",
+    "echo '<<g++'\ngit reset --hard\ng++",
+    "cat <<EOF > notes.md\ndon't\nEOF\ngit reset --hard",
+    'git commit -m "$(cat <<\'EOF\'\ndon\'t (really\nEOF\n)" && git reset --hard',
+    "echo $((1 << 2))\ngit reset --hard",
 )
 
 
@@ -1706,6 +1711,10 @@ SQL_WIPE_COMMANDS = (
     "psql <<A <<B\nSELECT 1;\nA\nTRUNCATE item;\nB",
     "echo 'DROP DATABASE app;' | docker exec --interactive=true db psql",
     "echo 'DROP DATABASE app;' | psql 3<notes",
+    "sh -c 'psql <<EOF\nDROP DATABASE app;\nEOF\n'",
+    "psql -c 'SELECT 1 AS a$b$c; DROP SCHEMA public CASCADE;'",
+    "echo 'DROP TABLE t;' 2>&1 1>&2 | psql",
+    "echo 'DROP TABLE t;' 1>& 1 | psql",
 )
 
 
@@ -1745,6 +1754,7 @@ SAFE_SQL_COMMANDS = (
     "git commit -F - <<'COMMIT-MSG'\nrm -rf frontend/src\nCOMMIT-MSG",
     "echo 'DROP DATABASE app;' | docker compose exec -T --interactive=false db psql",
     "echo 'DROP DATABASE app;' >&2 | psql",
+    "sh -c 'alembic downgrade head:base --sql > undo.sql; echo \"SELECT 1\"' | psql",
     "docker compose exec backend alembic upgrade head",
     "docker volume ls -q | xargs docker volume inspect",
     "ls backend | xargs -n 1 echo",
@@ -1837,6 +1847,15 @@ SOURCE_DELETE_COMMANDS = (
     "cd backend || exit 1; rm -rf app",
     "cd backend && git -C .. restore frontend",
     "uv run --directory backend rm -rf app",
+    'uv run --directory backend echo "$(rm -rf frontend)"',
+    "cd frontend || (exit 1); rm -rf src",
+    "cd missing || echo failed; rm -rf backend",
+    "cd missing; rm -rf backend",
+    "cd " + "a/" * 3000 + "; rm -rf backend",
+    "cd missing && ls; rm -rf backend",
+    "cd missing || cd backend; rm -rf app",
+    "find . -print -name '*.pyc' | xargs rm",
+    "find . -exec echo -name '*.pyc' \\; -delete",
     'find . -name "*.pyc" -delete -exec rm -rf backend \\;',
     'find . -name "*.pyc" -print0 | xargs -0 rm -f backend/app/main.py',
 )
@@ -1864,6 +1883,10 @@ SAFE_DELETE_COMMANDS = (
     "find . -type d -empty -delete",
     'find backend -name "*.log" | xargs rm -f',
     'find backend -name "*.log" | xargs -I % rm -f %',
+    "find . -name '*.pyc' -print0 | xargs -0 -J FILE rm FILE",
+    "find . -name '*.pyc' -print0 | xargs -0 --replace=FILE rm -f FILE",
+    "mkdir scratch; cd scratch; rm -rf *",
+    "mkdir -p scratch && cd scratch && rm -rf *",
     "cd backend && git -C /tmp restore frontend",
     'find . -name "*.py" | xargs wc -l',
     'find . -name "*.py" -exec grep -l TODO {} +',
@@ -1890,6 +1913,8 @@ def test_cleanup_and_single_feature_deletes_pass(
         "cd frontend/src/client && rm types.gen.ts",
         "cd frontend && cat <<'EOF' > src/client/types.gen.ts\nexport {}\nEOF",
         "cd missing || echo x > frontend/src/routeTree.gen.ts",
+        "cd frontend || (exit 1); echo x > src/routeTree.gen.ts",
+        'uv run --directory backend echo "$(echo x > frontend/src/routeTree.gen.ts)"',
         "cd frontend && uv run --directory /tmp true > src/routeTree.gen.ts",
     ],
 )

@@ -152,8 +152,9 @@ CONTROL_KEYWORDS = frozenset({"if", "then", "elif", "else", "do", "while", "unti
 PATCH_HEADER = re.compile(
     r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", re.MULTILINE
 )
-HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([\w.+-]+))")
-HEREDOC_MARK = re.compile("<<\ue000(\\d+)\ue001")
+HEREDOC = re.compile(
+    r"<<(?!<)-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([\w.+-]+))"
+)
 MIGRATIONS = "backend/app/alembic/versions"
 PROTECTED_PATHS = frozenset(
     {"", ".", ".git", "backend", "frontend", "backend/app", "backend/app/alembic"}
@@ -179,7 +180,7 @@ PSQL_VALUE_OPTIONS = frozenset(
     | {"--table-attr"}
 )
 SQL_COMMENT_EDGE = re.compile(r"/\*|\*/")
-SQL_DOLLAR_TAG = re.compile(r"\$\w*\$")
+SQL_DOLLAR_TAG = re.compile(r"(?<![\w$])\$(?:[^\W\d]\w*)?\$")
 SQL_STRING = re.compile(r"'(?:''|[^'])*'")
 SQL_ESCAPED_STRING = re.compile(r"'(?:\\.|''|[^'\\])*'", re.DOTALL)
 SQL_IDENTIFIER = re.compile(r"\"(?:\"\"|[^\"])*\"")
@@ -188,6 +189,12 @@ SQL_DROP = re.compile(r"\bdrop\s+(?:database|schema|table|owned)\b", re.IGNORECA
 SQL_TRUNCATE = re.compile(r"\s*truncate\b", re.IGNORECASE)
 SQL_DELETE = re.compile(r"\bdelete\s+from\b", re.IGNORECASE)
 SQL_SCOPE = re.compile(r"[()]|\bwhere\b", re.IGNORECASE)
+FIND_VALUE_TESTS = frozenset(
+    {"-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex", "-lname", "-type"}
+    | {"-xtype", "-size", "-newer", "-mtime", "-mmin", "-atime", "-amin", "-ctime", "-cmin"}
+    | {"-maxdepth", "-mindepth", "-user", "-group", "-perm", "-links", "-inum", "-samefile"}
+    | {"-printf", "-fprint", "-fprint0", "-fls", "-regextype"}
+)
 # `find` name filters that only match files a tool recreates.
 THROWAWAY_NAMES = frozenset(
     {"__pycache__", "*.pyc", "*.pyo", "*.py[co]", ".DS_Store", "*.log", "*.tmp", "*.bak"}
@@ -223,11 +230,35 @@ def strings(args: dict, keys: tuple[str, ...]) -> list[str]:
 # --- Shell command parsing ----------------------------------------------------
 
 
+def _heredoc_at(text: str, index: int) -> tuple[str, int] | None:
+    """Return (delimiter, next index) when an unquoted `<<WORD` starts at `index`."""
+    if not text.startswith("<<", index) or text[index - 1 : index] == "<":
+        return None
+    match = HEREDOC.match(text, index)
+    if match is None:
+        return None
+    return match.group(1) or match.group(2) or match.group(3), match.end()
+
+
+def _read_heredocs(text: str, index: int, delimiters: list[str]) -> tuple[list[str], int]:
+    """Read the bodies that start at `index`; text that never ends stays ordinary shell."""
+    bodies: list[str] = []
+    for delimiter in delimiters:
+        end = re.compile(rf"^[ \t]*{re.escape(delimiter)}[ \t\r]*$", re.MULTILINE)
+        match = end.search(text, index)
+        if match is None:
+            break
+        bodies.append(text[index : match.start()])
+        index = match.end()
+    return bodies, index
+
+
 def _extract_balanced_parens(text: str, start: int) -> tuple[str, int]:
     """Return content inside `$(...)` starting at index after `$(`, plus end index."""
     depth = 1
     index = start
     quote: str | None = None
+    delimiters: list[str] = []
     length = len(text)
     while index < length:
         char = text[index]
@@ -235,6 +266,14 @@ def _extract_balanced_parens(text: str, start: int) -> tuple[str, int]:
             if char == "'":
                 quote = None
             index += 1
+            continue
+        if quote is None and char == "\n" and delimiters:
+            _, index = _read_heredocs(text, index + 1, delimiters)
+            delimiters = []
+            continue
+        if quote is None and (heredoc := _heredoc_at(text, index)) is not None:
+            delimiters.append(heredoc[0])
+            index = heredoc[1]
             continue
         if char == "\\" and index + 1 < length:
             index += 2
@@ -327,65 +366,29 @@ class ShellCommand:
     writes: list[str] = field(default_factory=list)  # files its output is redirected to
     stdin: str | None = None  # literal text from a heredoc or here-string
     has_stdin: bool = False  # any input redirect, which hides a pipe
-    stdout_redirected: bool = False
+    stdout_piped: bool = True  # whether its output goes where a pipe would pick it up
     piped_from: ShellCommand | None = None
     piped_to: ShellCommand | None = None
 
 
 def parse_shell(
-    command: str, base: Path, outer: ShellCommand | None = None
+    text: str, cwd: Path, base: Path, outer: ShellCommand | None = None, depth: int = 0
 ) -> list[ShellCommand]:
-    """Split a command line into simple commands, looking inside `sh -c` and `$(...)`.
+    """Split shell text into simple commands, looking inside `sh -c` and `$(...)`.
 
-    `outer` is the command whose script this is; its input and output are passed on.
+    `base` is where an unknown `cd` target falls back to. `outer` is the command whose
+    script this is; its input and output are passed on.
     """
-    bodies: list[str] = []
-    text = _lift_heredocs(command, bodies)
-    return _parse_shell(text, base, base, bodies, 0, outer)
-
-
-def _lift_heredocs(command: str, bodies: list[str]) -> str:
-    """Move heredoc bodies aside, so quotes in them cannot confuse the splitter."""
-    lines = command.split("\n")
-    present = {line.strip() for line in lines}
-    kept: list[str] = []
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        index += 1
-
-        def lift(match: re.Match[str]) -> str:
-            nonlocal index
-            delimiter = match.group(1) or match.group(2) or match.group(3)
-            if delimiter not in present:
-                return match.group(0)
-            for end in range(index, len(lines)):
-                if lines[end].strip() == delimiter:
-                    bodies.append("\n".join(lines[index:end]))
-                    index = end + 1
-                    return f"<<\ue000{len(bodies) - 1}\ue001"
-            present.discard(delimiter)
-            return match.group(0)
-
-        kept.append(HEREDOC.sub(lift, line))
-    return "\n".join(kept)
-
-
-def _parse_shell(
-    text: str,
-    cwd: Path,
-    base: Path,
-    bodies: list[str],
-    depth: int,
-    outer: ShellCommand | None = None,
-) -> list[ShellCommand]:
-    """Quote-aware POSIX shell splitter. An unknown `cd` target falls back to `base`."""
     commands: list[ShellCommand] = []
     current = ShellCommand([], cwd)
     substitutions: list[str] = []
-    nested: list[tuple[ShellCommand, list[str]]] = []
-    after_failure: Path | None = None  # where a `cd` before `||` leads when it succeeds
-    scopes: list[Path] = []  # working directories of the enclosing shells
+    nested: list[tuple[str, Path, ShellCommand | None]] = []
+    heredocs: list[tuple[ShellCommand | None, str]] = []  # waiting for their bodies
+    resume: Path | None = None  # the directory once the current `&&`/`||` list ends
+    settled = False  # a `cd` before `||` worked, so the fallback never runs
+    scopes: list[tuple[Path, Path | None, bool]] = []  # state of the enclosing shells
+    group_closed = False
+    stderr_piped = False
     pipe_source: ShellCommand | None = None
     buf: list[str] = []
     in_word = False
@@ -394,6 +397,11 @@ def _parse_shell(
     quote: str | None = None
     index = 0
     length = len(text)
+
+    def redirect_input(body: str | None = None) -> None:
+        """The last input redirect wins, also over a heredoc still waiting for its body."""
+        current.has_stdin, current.stdin = True, body
+        heredocs[:] = [(None if owner is current else owner, end) for owner, end in heredocs]
 
     def flush_word() -> None:
         nonlocal in_word, glob, redirect
@@ -404,43 +412,47 @@ def _parse_shell(
         buf.clear()
         in_word = glob = False
         kind, redirect = redirect, None
-        if kind in {"out", "other out"}:
+        if kind == "out":
             current.writes.append(word)
-            current.stdout_redirected |= kind == "out"
         elif kind in {"in", "text"}:
-            current.has_stdin = True
-            current.stdin = str(word) if kind == "text" else None
+            redirect_input(str(word) if kind == "text" else None)
         elif kind is None and (current.words or word not in {"{", "}"}):
             current.words.append(word)
 
     def flush_command(operator: str = "") -> None:
-        nonlocal current, cwd, redirect, pipe_source, after_failure
+        nonlocal current, cwd, redirect, pipe_source, resume, settled, group_closed, stderr_piped
         flush_word()
         redirect = None
+        ends_list = operator not in {"&&", "||", "|"}
         if current.words or current.writes:
             if pipe_source is not None:
                 current.piped_from, pipe_source.piped_to = pipe_source, current
                 pipe_source = None
-            commands.append(current)
             words = unwrap_command(current.words)
-            is_cd = bool(words) and words[0] == "cd"
-            if is_cd and operator not in {"|", "&"} and current.piped_from is None:
-                target = _change_directory(words, cwd, base)
-                if operator == "||":
-                    after_failure = target
-                else:
-                    cwd = target
-            elif after_failure is not None and operator not in {"&&", "||", "|"}:
-                cwd, after_failure = after_failure, None
+            nested.extend((inner, current.cwd, None) for inner in substitutions)
+            substitutions.clear()
             directory = _uv_directory(current.words[: len(current.words) - len(words)])
-            if directory is not None:  # the shell itself opens redirects, in its own directory
+            if directory is not None:  # redirects still belong to the shell's own directory
                 current.writes = [str(current.cwd / path) for path in current.writes]
                 current.cwd /= directory
-            nested.append((current, list(substitutions)))
-            substitutions.clear()
+            nested.extend((script, current.cwd, current) for script in shell_scripts(words))
+            if words[:1] == ["cd"] and operator not in {"|", "&"} and current.piped_from is None:
+                before = cwd
+                target = _change_directory(words, cwd, base)
+                works = _is_existing_dir(str(target), base) or any(
+                    set(words[1:]) & set(earlier.words) for earlier in commands
+                )
+                if not settled:
+                    resume = target if works else (resume or before)
+                    settled = works and operator == "||"
+                cwd = before if operator == "||" else target
+            commands.append(current)
+        if ends_list and (current.words or current.writes or group_closed):
+            cwd, resume, settled = resume or cwd, None, False
         if operator == "|" and commands:
-            pipe_source = current if current.words else commands[-1]
+            pipe_source = commands[-1]
         current = ShellCommand([], cwd)
+        group_closed = stderr_piped = False
 
     while index < length:
         char = text[index]
@@ -519,25 +531,34 @@ def _parse_shell(
             index += 2 if text.startswith("|&", index) else 1
             continue
         if char == "(":
-            flush_command()
-            scopes.append(cwd)
+            flush_command("&&")
+            scopes.append((cwd, resume, settled))
+            resume, settled = None, False
             index += 1
             continue
         if char == ")":
             flush_command()
             if scopes:
-                cwd = scopes.pop()
+                cwd, resume, settled = scopes.pop()
                 current = ShellCommand([], cwd)
+                group_closed = True
             index += 1
             continue
         if char in {";", "\n", "\r"}:
             flush_command()
             index += 1
+            if char == "\n" and heredocs:
+                texts, index = _read_heredocs(text, index, [end for _, end in heredocs])
+                for (owner, _), body in zip(heredocs, texts):
+                    if owner is not None:
+                        owner.stdin = body
+                heredocs.clear()
             continue
         if char == "&":
             if index + 1 < length and text[index + 1] == ">":
                 flush_word()
                 redirect = "out"
+                current.stdout_piped = stderr_piped = False
                 index += 3 if text.startswith("&>>", index) else 2
                 continue
             flush_command("&")
@@ -549,12 +570,12 @@ def _parse_shell(
                 buf.clear()
                 in_word = False
             flush_word()
-            heredoc = HEREDOC_MARK.match(text, index)
+            heredoc = _heredoc_at(text, index)
             if heredoc is not None:
                 if not other:
-                    current.has_stdin = True
-                    current.stdin = bodies[int(heredoc.group(1))]
-                index = heredoc.end()
+                    redirect_input()
+                heredocs.append((None if other else current, heredoc[0]))
+                index = heredoc[1]
                 continue
             redirect = "text" if text.startswith("<<<", index) else "in"
             redirect = "other in" if other else redirect
@@ -576,17 +597,27 @@ def _parse_shell(
                 flush_word()
             if index + 1 < length and text[index + 1] == "&":
                 index += 2
-                if descriptor is None and text[index : index + 1] not in set("0123456789-"):
-                    redirect = "out"  # `>&file`
-                    continue
-                # File-descriptor duplication such as `>&2` or `2>&1`.
-                if descriptor in {None, "1"} and text[index : index + 1] != "1":
-                    current.stdout_redirected = True
-                while index < length and text[index] not in {" ", "\t", "\n", ";", "|", "&", ")"}:
+                while text[index : index + 1] in {" ", "\t"}:
                     index += 1
+                source = re.compile(r"\d+-?|-").match(text, index)
+                if source is None:  # `>&file` takes both streams
+                    redirect = "out"
+                    current.stdout_piped = stderr_piped = False
+                    continue
+                # Descriptor duplication such as `>&2` or `2>&1`, applied in order.
+                piped = {"1": current.stdout_piped, "2": stderr_piped}.get(source.group(0), False)
+                if descriptor in {None, "1"}:
+                    current.stdout_piped = piped
+                elif descriptor == "2":
+                    stderr_piped = piped
+                index = source.end()
                 continue
             index += 2 if text.startswith((">>", ">|"), index) else 1
-            redirect = "out" if descriptor in {None, "1"} else "other out"
+            redirect = "out"
+            if descriptor in {None, "1"}:
+                current.stdout_piped = False
+            elif descriptor == "2":
+                stderr_piped = False
             continue
         in_word = True
         glob = glob or char in "*?["
@@ -597,11 +628,8 @@ def _parse_shell(
     if outer is not None:
         _pass_streams(outer, commands)
     if depth < 3:
-        for command, inner_texts in nested:
-            for inner in inner_texts:
-                commands += _parse_shell(inner, command.cwd, base, bodies, depth + 1)
-            for script in shell_scripts(unwrap_command(command.words)):
-                commands += _parse_shell(script, command.cwd, base, bodies, depth + 1, command)
+        for inner, directory, owner in nested:
+            commands += parse_shell(inner, directory, base, owner, depth + 1)
     return commands
 
 
@@ -645,7 +673,7 @@ def _pass_streams(outer: ShellCommand, nested: list[ShellCommand]) -> None:
         if not command.has_stdin and command.piped_from is None:
             command.stdin, command.has_stdin = outer.stdin, outer.has_stdin
             command.piped_from = outer.piped_from
-        if command.piped_to is None and not command.stdout_redirected:
+        if command.piped_to is None and command.stdout_piped:
             command.piped_to = outer.piped_to
 
 
@@ -654,9 +682,12 @@ def input_text(command: ShellCommand, depth: int = 0) -> str | None:
     if command.has_stdin:
         return command.stdin
     source = command.piped_from
-    if source is None or source.stdout_redirected or depth > 3:
+    if source is None or not source.stdout_piped or depth > 3:
         return None
-    if any(prints_downgrade(item) for item in (source, *inner_commands(source))):
+    if any(
+        prints_downgrade(item) and item.stdout_piped and item.piped_to is source.piped_to
+        for item in (source, *inner_commands(source))
+    ):
         return "DROP TABLE item"  # stands for the SQL Alembic prints, which drops every table
     words = unwrap_command(source.words)
     program = Path(words[0]).name if words else ""
@@ -1069,7 +1100,7 @@ def inner_commands(command: ShellCommand) -> list[ShellCommand]:
     container = container_command(command)
     found = [container] if container is not None else []
     for script in shell_scripts(unwrap_command((container or command).words)):
-        found += parse_shell(script, command.cwd, container or command)
+        found += parse_shell(script, command.cwd, command.cwd, container or command)
     return found
 
 
@@ -1098,7 +1129,7 @@ def is_protected(raw: str, cwd: Path) -> bool:
         return relative in PROTECTED_PATHS
     try:
         return PROJECT_ROOT.is_relative_to((cwd / raw.strip()).resolve())
-    except OSError:
+    except (OSError, ValueError):
         return False
 
 
@@ -1129,43 +1160,73 @@ def _find_deletes_source(command: ShellCommand, words: list[str]) -> bool:
         end += 1
     if not any(is_protected(path, command.cwd) for path in words[start:end] or ["."]):
         return False
-    expression = words[end:]
-    compound = any(word in {"-o", "-or", "!", "-not", "(", ")", ","} for word in expression)
-
-    def unsafe(position: int, removes_only_found: bool) -> bool:
-        filters = expression[:position]
-        pairs = list(zip(filters, filters[1:]))
-        throwaway = any(flag == "-name" and value in THROWAWAY_NAMES for flag, value in pairs)
-        empty_folder = ("-type", "d") in pairs and "-empty" in filters
-        return compound or not removes_only_found or not (throwaway or empty_folder)
-
-    for pos, word in enumerate(expression):
-        if word == "-delete" and unsafe(pos, True):
+    safe = False  # a throwaway filter has been applied to what is found so far
+    folders = empty = False
+    unsafe_output: bool | None = None  # None: nothing printed explicitly
+    tests = _find_tests(words[end:])
+    compound = any(name in {"-o", "-or", "!", "-not", "(", ")", ","} for name, _ in tests)
+    for name, args in tests:
+        if name == "-name" and args[0] in THROWAWAY_NAMES:
+            safe = True
+        folders = folders or (name == "-type" and args == ["d"])
+        empty = empty or name == "-empty"
+        exempt = not compound and (safe or (folders and empty))
+        if name == "-delete" and not exempt:
             return True
-        if word in {"-exec", "-execdir"}:
-            tail = expression[pos + 1 :]
-            stop = next((i for i, item in enumerate(tail) if item in {";", "+"}), len(tail))
-            action = unwrap_command(tail[:stop])
+        if name in {"-exec", "-execdir"}:
+            action = unwrap_command(args)
             scripts = [
                 unwrap_command(item.words)
                 for script in shell_scripts(action)
-                for item in parse_shell(script, command.cwd)
+                for item in parse_shell(script, command.cwd, command.cwd)
             ]
             if any(item and Path(item[0]).name == "rm" for item in (action, *scripts)):
-                if unsafe(pos, not scripts and set(_operands(action[1:])) <= {"{}"}):
+                if scripts or not exempt or not set(_operands(action[1:])) <= {"{}"}:
                     return True
+        if name.startswith("-print"):
+            unsafe_output = bool(unsafe_output) or not exempt
     target = command.piped_to
     if target is None or "xargs" not in target.words:
         return False
     action = unwrap_command(target.words)
     if not action or Path(action[0]).name != "rm":
         return False
+    if unsafe_output is None:
+        unsafe_output = compound or not (safe or (folders and empty))
     wrappers = target.words[: len(target.words) - len(action)]
-    placeholders = {"{}"}
+    return unsafe_output or not set(_operands(action[1:])) <= _xargs_markers(wrappers)
+
+
+def _find_tests(expression: list[str]) -> list[tuple[str, list[str]]]:
+    """Split a `find` expression into (name, arguments) steps."""
+    tests: list[tuple[str, list[str]]] = []
+    index = 0
+    while index < len(expression):
+        name = expression[index]
+        index += 1
+        start = index
+        if name in {"-exec", "-execdir", "-ok", "-okdir"}:
+            while index < len(expression) and expression[index] not in {";", "+"}:
+                index += 1
+            tests.append((name, expression[start:index]))
+            index += 1
+        elif name in FIND_VALUE_TESTS and index < len(expression):
+            index += 1
+            tests.append((name, expression[start:index]))
+        elif name not in FIND_VALUE_TESTS:
+            tests.append((name, []))
+    return tests
+
+
+def _xargs_markers(wrappers: list[str]) -> set[str]:
+    """The placeholders `xargs` replaces with what it reads."""
+    markers = {"{}"}
     for flag, value in zip(wrappers, [*wrappers[1:], ""]):
-        if flag.startswith("-I"):
-            placeholders = {flag[2:] or value}
-    return unsafe(len(expression), set(_operands(action[1:])) <= placeholders)
+        if flag[:2] in {"-I", "-J"}:
+            markers = {flag[2:] or value}
+        elif flag.startswith("--replace="):
+            markers = {flag.split("=", 1)[1]}
+    return markers
 
 
 def source_delete(commands: list[ShellCommand]) -> str | None:
@@ -1880,7 +1941,7 @@ def pre_tool_use(agent: str, event: dict) -> int:
         item
         for command in strings(args, COMMAND_KEYS)
         if "*** Begin Patch" not in command
-        for item in parse_shell(command, base)
+        for item in parse_shell(command, base, base)
     ]
     if touches_generated_file(name, args, commands, base):
         return deny_tool(agent, GENERATED_REASON)
