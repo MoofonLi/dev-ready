@@ -2,6 +2,21 @@
 
 All notable changes to dev-ready are documented here.
 
+## [1.7.1] — 2026-12-24
+
+### Changed
+
+- **The guard catches more dangerous commands.** It now also stops the AI before it deletes Docker volumes, drops a database, removes your project, `.git`, `backend`, or `frontend` folder, force-switches branches, discards a whole folder of changes, clears stashed work, or deletes a branch by force or on GitHub. Claude and Antigravity ask you first; Codex refuses. Undoing a single file still works without a question.
+- **The guard blocks two more quick fixes** in frontend code: `as any`, and `@ts-expect-error` without a reason.
+- **Existing projects get the new guard** the next time you ask dev-ready to update them. If you edited the guard yourself, you are asked first.
+
+### Fixed
+
+- **Dangerous commands no longer slip past the guard** when they are split over several lines or wrapped in brackets or an `if`, and generated files are now protected from shell commands such as `cp`, `mv`, `sed -i`, and `rm`.
+- **No more false alarms on quoted text.** A commit message that contains `;`, `&&`, or the name of a dangerous command now passes.
+- **Two projects on one computer no longer overwrite each other's Docker image.** New projects put their own name in front of the backend image and the Traefik router and service names. Existing projects keep their current Docker files.
+- **The progress line stays on one line** in narrow terminals instead of repeating down the screen.
+
 ## [1.7.0] — 2026-12-23
 
 ### Added

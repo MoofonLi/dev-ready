@@ -96,5 +96,5 @@ The Scenario Bundle (Must-Ask 7) maps to the skill items. Recommend by default `
 
 ### CLI flags and exit codes
 
-- `uvx dev-ready==1.7.0 init [PROJECT_NAME] [--dir PATH] [--flow ID] [--with IDS]`
+- `uvx dev-ready==1.7.1 init [PROJECT_NAME] [--dir PATH] [--flow ID] [--with IDS]`
 - Exit codes: `0` success, `1` unexpected error, `2` invalid arguments, `3` upstream tarball fetch failed, `4` destination collision, `5` verification failed.
