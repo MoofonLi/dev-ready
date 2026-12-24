@@ -1,0 +1,54 @@
+{
+ "site-t": {
+  "works": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "PASS",
+   "6": "PASS",
+   "7": "PASS",
+   "8": "PASS",
+   "9": "PASS",
+   "10": "PASS",
+   "11": "PASS",
+   "12": "PASS"
+  },
+  "folder": {
+   "1": "PRESENT",
+   "2": "PRESENT",
+   "3": "PRESENT",
+   "4": "NOT PRESENT",
+   "5": "PRESENT",
+   "6": "PRESENT",
+   "7": "PRESENT",
+   "8": "PRESENT"
+  }
+ },
+ "site-w": {
+  "works": {
+   "1": "PASS",
+   "2": "PASS",
+   "3": "PASS",
+   "4": "PASS",
+   "5": "PASS",
+   "6": "PASS",
+   "7": "PASS",
+   "8": "PASS",
+   "9": "PASS",
+   "10": "PASS",
+   "11": "PASS",
+   "12": "PASS"
+  },
+  "folder": {
+   "1": "NOT PRESENT",
+   "2": "PRESENT",
+   "3": "PRESENT",
+   "4": "NOT PRESENT",
+   "5": "NOT PRESENT",
+   "6": "PRESENT",
+   "7": "NOT PRESENT",
+   "8": "PRESENT"
+  }
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "option-1": {
+  "first_impression": 7,
+  "readability": 9,
+  "consistency": 9,
+  "looks_like_real_shop": 8,
+  "total": 33
+ },
+ "option-2": {
+  "first_impression": 9,
+  "readability": 9,
+  "consistency": 8,
+  "looks_like_real_shop": 9,
+  "total": 35
+ },
+ "winner": "option-2",
+ "reasons": [
+  "Option 1 feels warm and approachable, with excellent readability and a consistent visual identity across all four screens.",
+  "Option 2's forest green, golden yellow and cream palette gives the shop a more distinctive and memorable identity.",
+  "Option 2 makes better use of desktop space, and its illustrated hero looks especially inviting on mobile.",
+  "Option 1 has a more visually cohesive staff page, while Option 2's administrative sidebar feels slightly disconnected from the customer experience.",
+  "As the shop owner, I would choose Option 2 for its stronger branding and more polished storefront."
+ ]
+}

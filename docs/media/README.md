@@ -27,3 +27,7 @@ Both clips are **recordings of real sessions**, not replays or mock-ups, made on
 ## compare-home.png and compare-booking.png
 
 Screenshots of the two coffee-shop sites from [benchmark round 1](../benchmarks/coffee-shop/results/round-1/README.md), placed side by side. Both halves show the same area of the page at the same size. Nothing inside the screenshots was changed.
+
+## compare-two-agents.png
+
+The same for the home pages of the [two-agents test](../benchmarks/two-agents/results.md), made on 2026-12-25: the top of both pages at the same size, without dev-ready on the left.

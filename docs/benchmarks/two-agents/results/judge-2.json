@@ -1,0 +1,24 @@
+{
+ "option-1": {
+  "first_impression": 9,
+  "readability": 9,
+  "consistency": 8,
+  "looks_like_real_shop": 9,
+  "total": 35
+ },
+ "option-2": {
+  "first_impression": 8,
+  "readability": 9,
+  "consistency": 9,
+  "looks_like_real_shop": 8,
+  "total": 34
+ },
+ "winner": "option-1",
+ "reasons": [
+  "Option 1's deep green, mustard yellow and cream palette gives the shop a distinctive, memorable identity.",
+  "The illustrated kettle and prominent booking button make Option 1 especially inviting on mobile.",
+  "Option 1's menu resembles a printed café menu, with clear currency labels and attractive typography.",
+  "Option 2 has stronger visual consistency across all four screens, particularly its staff page.",
+  "Option 2's warm terracotta palette is appealing, but its narrow desktop layout and subdued hero leave a weaker first impression."
+ ]
+}

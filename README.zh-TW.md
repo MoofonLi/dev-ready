@@ -8,7 +8,9 @@
 
 跟你的 AI 寫程式工具說你想做什麼，dev-ready 就會幫你做出一個馬上能跑的 FastAPI + React 應用程式，而且已經設定好，可以直接跟 AI 一起開發。
 
-我們公開每一次測試：[哪裡做得好、哪裡輸了、限制是什麼，全部都在這裡](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（英文）。
+![同一個 AI 做的兩個咖啡店首頁，左邊沒用 dev-ready，右邊有用](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-two-agents.png)
+
+*一個 AI 扮演咖啡店老闆，另一個 AI 幫忙做網站：左邊沒用 dev-ready，右邊有用。兩個網站的 12 項功能檢查都全部通過。兩位不知道哪個是哪個的 AI 評審都比較喜歡右邊，不過差距很小（滿分 40，右邊 35、35，左邊 33、34）。只有右邊附上資料庫升級、沒有錯誤的程式碼檢查，以及在 AI 刪掉你的資料之前會出手的護欄。代價是 AI 用量約 4 倍。兩邊各只做一次：[完整結果與限制](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/two-agents/results.md)，也看看[其他每一次測試，包括輸掉的那次](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（皆為英文）。*
 
 ## 快速開始
 

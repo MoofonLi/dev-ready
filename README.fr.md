@@ -8,7 +8,9 @@
 
 Dites à votre agent de code ce que vous voulez construire. dev-ready vous livre une application FastAPI + React qui tourne, déjà prête pour développer avec l'IA.
 
-Nos essais sont publics : [ce qui a bien marché, ce qui a moins bien marché et les limites](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md) (en anglais).
+![Deux pages d'accueil d'un café créées par la même IA, sans et avec dev-ready](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-two-agents.png)
+
+*Une IA a joué la propriétaire d'un café, une autre a créé le site, une fois sans dev-ready (à gauche) et une fois avec (à droite). Les deux sites ont réussi les 12 contrôles de fonctionnement. Deux juges IA, qui ne savaient pas lequel était lequel, ont préféré celui de droite, de peu (35 et 35 contre 33 et 34 sur 40). Seul celui de droite contenait aussi des migrations de base de données, un lint et des types sans erreur, et un garde-fou qui intervient avant qu'une IA n'efface vos données. Il a aussi utilisé environ quatre fois plus d'IA. Un seul essai de chaque côté : [résultats complets et limites](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/two-agents/results.md), et [tous les autres essais, y compris celui que dev-ready a perdu](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md) (en anglais).*
 
 ## Démarrage rapide
 

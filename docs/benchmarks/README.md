@@ -1,9 +1,10 @@
 # Tests of dev-ready
 
-Six small tests, with their scripts, results, and limits.
+Seven small tests, with their scripts, results, and limits.
 
 | Test | Result | Main limit |
 | --- | --- | --- |
+| [A shop owner and a builder, with and without dev-ready](two-agents/results.md) | Works 12 of 12 on both sides. Looks 35 and 35 against 33 and 34 of 40, both judges preferred dev-ready. dev-ready's folder had 7 of 8 things for a growing project, the other 4. dev-ready used 4.1 times as much AI and asked the owner more questions. | One try per side; the owner, the judges, and the checker are AIs |
 | [Same website, with and without dev-ready](coffee-shop/results/round-1/README.md) | Function 10 of 10 on both sides. Looks 36 against 31 of 40 for dev-ready. AI usage 2.3 times higher with dev-ready. | One site per side; AI judges; dev-ready 1.7.0 |
 | [Five changes after launch, with and without dev-ready](after-launch/results.md) | No clear difference. Both sides did 5 of 5 requests and lost no customer data. dev-ready took 1.8 times as long and used 1.9 times as much AI. | One run per side on a small site; dev-ready 1.7.0 with the 1.7.2 guard |
 | [One vague prompt, with and without dev-ready](one-prompt/results.md) | Without dev-ready looked better (35 and 36 against 31 and 32 of 40), worked better (8 against 6 of 8), and used a third of the AI. dev-ready had more of what a growing site needs (6 against 2 of 8). | One try per side; AI judges; 1.7.3 before its release |
