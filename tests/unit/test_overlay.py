@@ -1541,15 +1541,28 @@ def test_every_flow_sends_the_browser_suite_to_the_test_site(
     review = content[".agents/skills/second-review/SKILL.md"].decode("utf-8")
     for text in (agents, verify, deploy):
         assert "test_site.py" in text
-    assert "test_site.py start --copy-data" in agents
+    assert "test_site.py start" in agents
     assert "--only live_health,alembic_migrations" in agents
-    assert "--changed" in verify
     assert "Test Site" in review
 
     for path, data in content.items():
         if path.endswith(".md"):
             text = data.decode("utf-8")
             assert "PLAYWRIGHT_BASE_URL=http://localhost:8000" not in text, path
+        if path.startswith((".agents/skills/verify/", ".agents/skills/deploy/", "AGENTS", "README")):
+            # Taken out before the release: no text may still promise it.
+            for gone in ("--copy-data", "--changed", "app_e2e", "app_test"):
+                assert gone not in data.decode("utf-8"), (path, gone)
+
+
+def test_no_generated_text_calls_the_settings_file_tracked(tmp_path: Path) -> None:
+    content = build_overlay_content(_answers(tmp_path), CATALOG)
+
+    for path in ("AGENTS.md", "README.md"):
+        text = content[path].decode("utf-8")
+        assert not re.search(r"`\.env` is tracked|tracked `\.env`", text), path
+        assert re.search(r"Git ignores it", text), path
+        assert "`.env.example` is tracked" in text, path
 
 
 @pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])

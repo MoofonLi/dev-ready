@@ -31,6 +31,7 @@ REQUIRED_UPSTREAM_PATHS: tuple[str, ...] = (
     "compose.yml",
     "compose.override.yml",
     ".env",
+    ".env.example",
     "LICENSE",
 )
 

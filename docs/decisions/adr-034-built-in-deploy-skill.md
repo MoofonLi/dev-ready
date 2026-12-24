@@ -7,7 +7,7 @@
 ## Context
 
 A generated project is an app, and for an app "releasing" means putting a new version online, not publishing a package. The three Engineering Flows cover shipping unevenly. `addyosmani` has `shipping-and-launch` and `superpowers` has `finishing-a-development-branch`, both generic, and `mattpocock` has nothing. None of them knows this stack's specifics:
-- Production secrets live in GitHub Secrets and Variables, never in the tracked `.env`.
+- Production secrets live in GitHub Secrets and Variables, never in `.env` (which Git ignores since [ADR-042](adr-042-local-secrets-and-test-only-route.md)).
 - Migrations run through `prestart.sh`.
 - There are two upstream routes, `deploy.yml` (FastAPI Cloud) and `deploy-docker-compose.yml` (self-hosted runner on a VM).
 - The health check lives at `/api/v1/utils/health-check/`.

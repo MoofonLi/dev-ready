@@ -32,7 +32,7 @@
 
 ## Changing configuration
 
-- `.env` is tracked by git and holds local-development defaults only (`FASTAPI_ENV=development`); upstream refuses `changethis` placeholders outside development.
+- `.env` holds this computer's settings and passwords for local development (`FASTAPI_ENV=development`). Git ignores it: never commit it. `.env.example` is tracked and holds the defaults only; add every new setting there too, without its real value. The start script copies it to `.env` in a fresh clone. Upstream refuses `changethis` placeholders outside development. Never set `ENABLE_PRIVATE_ROUTES` there: it opens a route that creates accounts without signing in, and only the Test Site, the backend tests, and CI turn it on.
 - The backend creates the superuser (`FIRST_SUPERUSER` / `FIRST_SUPERUSER_PASSWORD`) on first start via `scripts/prestart.sh` and the user is looked up by email. Editing `FIRST_SUPERUSER_PASSWORD` after the first start has no effect unless the database is reset, and `docker compose down -v` destroys all database data — never run `docker compose down -v` without the user's explicit consent.
 - Local Compose captures email in Mailpit (`http://localhost:8025`).
 - Keep deployment secrets where `deployment.md` and `deployment-docker-compose.md` specify, never in `.env`.
@@ -43,7 +43,7 @@ This `AGENTS.md` is the project's Standards Source; keep it short. Follow the **
 
 - Never hand-edit the generated frontend API client or the generated route tree; regenerate them with `bash scripts/generate-client.sh` (the upstream client-generation script).
 - A model change requires an Alembic migration. The backend tests mirror the application package's layout.
-- When something is broken, read the logs, run `python3 .agents/skills/verify/scripts/verify_app.py --only live_health,alembic_migrations` on the real stack, then repeat the failing action on `python3 .agents/skills/verify/scripts/test_site.py start --copy-data`. Passing tests on `app_test` never prove that the real database is healthy.
+- When something is broken, read the logs, run `python3 .agents/skills/verify/scripts/verify_app.py --only live_health,alembic_migrations` on the real stack, then enter the same case on `python3 .agents/skills/verify/scripts/test_site.py start` and repeat the failing action. Passing tests on a new database never prove that the real database is healthy.
 
 **Verification Evidence.** Before claiming user-visible, API, schema, or bug-fix work complete, run `/verify` and hand over what it found: screenshots in `.scratch/evidence/`, real test counts, a clean `alembic check` after model changes, and every skipped check with its reason. Only look at the owner's site (`http://localhost:8000`, or the port `docker compose port backend 8000` prints): the browser suite, and any browser walk that creates or changes records, runs on the Test Site (`test_site.py`). Its Secret Scan (gitleaks, also run by `/deploy` before any push) fails on any credential in project files: move it out and rotate it, never silence it. Mid-task questions need none of this.
 

@@ -891,7 +891,7 @@ def test_deployment_workflows_are_not_pruned(workflow: str) -> None:
 
 
 def test_root_ignore_file_is_not_pruned() -> None:
-    """Upstream owns the root .gitignore and tracks .env by design."""
+    """The generator adds `.env` to upstream's own root .gitignore."""
     pin = load_default_manifest().upstream["base_template"]
     assert "/.gitignore" not in pin.prune
     assert ".gitignore" not in pin.prune

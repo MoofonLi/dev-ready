@@ -25,6 +25,7 @@ from dev_ready.generate import (
 )
 from dev_ready.manifest import load_default_manifest
 from dev_ready.intent import Answers
+from project_factory import write_upstream_edit_targets
 
 CATALOG = load_default_manifest().components
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
@@ -771,6 +772,7 @@ def test_init_generates_into_a_non_ascii_folder_with_an_explicit_ascii_name(
 
     def _fake_fetch(_pin: object, dest: Path) -> Path:
         dest.mkdir(parents=True)
+        write_upstream_edit_targets(dest)
         for relative in REQUIRED_UPSTREAM_PATHS:
             path = dest / relative
             if relative in {"backend", "frontend"}:
