@@ -127,6 +127,7 @@ strict = true
         "import sentry_sdk\n"
         "from app.api.main import api_router\n"
         "from app.core.config import settings\n\n"
+        'FRONTEND_DIR = Path(__file__).parent / "frontend"\n'
         "if settings.SENTRY_DSN and settings.FASTAPI_ENV != \"development\":\n"
         "    sentry_sdk.init(dsn=str(settings.SENTRY_DSN), enable_tracing=True)\n\n"
         "app = FastAPI()\n"
@@ -169,6 +170,7 @@ strict = true
         encoding="utf-8",
     )
     (project / "backend" / "app" / "core" / "config.py").write_text(
+        'env_file="../.env"\n'
         'API_V1_STR: str = "/api/v1"\n'
         "DATABASE_URL: PostgresDsn\n"
         'FRONTEND_HOST: str = "http://localhost:5173"\n'
@@ -369,7 +371,8 @@ _VERIFY_SKILL_TEXT = (
 )
 _VERIFY_RUNNER_TEXT = (
     'HEALTH = "/api/v1/utils/health-check/"\n'
-    'URL = "${DATABASE_URL%%?*}/app_test"  # createdb, backend:/app/backend/tests\n'
+    'ASK = """dotenv_values("../.env"); from app.core.db import engine"""\n'
+    'URL = settings.DATABASE_URL  # app_test, createdb, backend:/app/backend/tests\n'
     'LAYERS = ("live_health", "alembic_migrations")\n'
 )
 _TEST_SITE_TEXT = (
@@ -378,6 +381,7 @@ _TEST_SITE_TEXT = (
     'PREPARE = "bash scripts/prestart.sh"; HEALTH = "/api/v1/utils/health-check/"\n'
     'BACKEND = {"FRONTEND_HOST": url, "SMTP_HOST": "mailpit", "SMTP_PORT": "1025"}\n'
     'SUITE = ("PLAYWRIGHT_BASE_URL", "VITE_API_URL", "MAILPIT_HOST")\n'
+    'BUILD = {"VITE_API_URL": ""}; BUILT = "frontend", "baseURL"\n'
 )
 
 
@@ -406,6 +410,10 @@ def _write_verify_sources(project: Path) -> None:
         "const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'\n",
         encoding="utf-8",
     )
+    (project / "frontend" / "src").mkdir(parents=True, exist_ok=True)
+    (project / "frontend" / "src" / "main.tsx").write_text(
+        'client.setConfig({ baseURL: import.meta.env.VITE_API_URL ?? "" })\n', encoding="utf-8"
+    )
     utils = project / "frontend" / "tests" / "utils"
     utils.mkdir(parents=True, exist_ok=True)
     (utils / "privateApi.ts").write_text(
@@ -413,7 +421,7 @@ def _write_verify_sources(project: Path) -> None:
     )
     (utils / "mailpit.ts").write_text("const host = process.env.MAILPIT_HOST\n", encoding="utf-8")
     (project / "backend" / "Dockerfile").write_text(
-        "FROM oven/bun:1 AS frontend-build\nRUN bun run build\nFROM python:3.14\n"
+        "FROM oven/bun:1 AS frontend-build\nARG VITE_API_URL=\nRUN bun run build\nFROM python:3.14\n"
         "COPY --from=frontend-build /app/backend/app/frontend /app/backend/app/frontend\n"
         "WORKDIR /app/backend/\n",
         encoding="utf-8",
@@ -1071,6 +1079,8 @@ def test_verify_playwright_base_url_drift_fails_guard(tmp_path: Path) -> None:
         ("frontend/tests/utils/mailpit.ts", "MAILPIT_HOST", "MAIL", "browser suite settings"),
         ("frontend/tests/utils/privateApi.ts", "VITE_API_URL", "API", "browser suite settings"),
         ("backend/app/core/db.py", "engine = create_engine(", "db = make(", "second backend"),
+        ("backend/Dockerfile", "ARG VITE_API_URL=", "ARG API_URL=", "frontend build"),
+        ("frontend/src/main.tsx", "VITE_API_URL", "VITE_URL", "frontend build"),
         ("compose.yml", "@db:5432/app", "@db:5432/main", "second backend"),
     ],
 )
@@ -1102,3 +1112,13 @@ def test_verify_skill_missing_fails_guard(tmp_path: Path) -> None:
 
     failures = check_stack_facts.check_stack_facts(project)
     assert any("authored claim file missing: .agents/skills/verify/SKILL.md" in f for f in failures)
+
+
+def test_the_settings_file_the_runner_reads_is_pinned(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    config = project / "backend" / "app" / "core" / "config.py"
+    text = config.read_text(encoding="utf-8")
+    config.write_text(text.replace('env_file="../.env"', 'env_file=".env"'), encoding="utf-8")
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any("runner isolated test database" in f for f in failures)

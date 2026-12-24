@@ -102,6 +102,8 @@ if args[:2] == ["image", "rm"]:
         images.pop(ref)
     save()
     leave()
+if args[:1] == ["port"]:
+    leave(0, state.get("mail_port", "0.0.0.0:18025\n[::]:18025") if args[1:] == [state["mail"], "8025"] else "")
 if args[:3] == ["network", "inspect", "bridge"]:
     leave(0, json.dumps([{"IPAM": {"Config": [{"Gateway": state.get("gateway", "")}]}}]))
 if args[:2] == ["compose", "config"]:
@@ -184,7 +186,7 @@ if args[:2] == ["compose", "-p"]:  # the Test Site's own Compose project, config
             "com.docker.compose.project": args[2],
             "com.docker.compose.service": service,
         },
-        "running": False, "exit": 0, "log": "Traceback: boom",
+        "running": False, "exit": 0, "log": state.get("log", "Traceback: boom"),
     }
     words = " ".join(definition.get("entrypoint") or [])
     if "ports" in definition:
@@ -361,6 +363,7 @@ class Site:
             daemon=True,
             secret=SECRET,
             db=DB,
+            mail=MAILPIT,
             config=_config(),
             images=OWNERS_IMAGES,
             databases=OWNERS_DATABASE,
@@ -906,13 +909,145 @@ def test_test_points_the_suite_at_the_test_site_and_removes_it(site: Site) -> No
     assert ran["answer"] == "true"
     base = ran["env"]["PLAYWRIGHT_BASE_URL"]
     assert ran["env"]["VITE_API_URL"] == base != "http://localhost:8000"
-    assert ran["env"]["MAILPIT_HOST"] == "http://localhost:18025"
+    assert ran["env"]["MAILPIT_HOST"] == "http://127.0.0.1:18025"
     assert ran["env"]["PLAYWRIGHT_HTML_OPEN"] == "never"  # a report server would never exit
     assert ran["env"]["DATABASE_URL"] == ""
     assert ran["env"]["PGDATABASE"] is None
     assert ran["state"]["databases"]["app_e2e"]["content"] == "seeded"
     assert "Running 3 tests" in output
     site.assert_untouched()
+
+
+def test_the_suite_never_reads_another_projects_mail(site: Site) -> None:
+    site.write(mail_port="")
+
+    assert "Mailpit's port 8025" in site.refuses("test")
+
+
+# --- The built frontend talks to its own site only -----------------------------------------------
+
+
+@pytest.mark.parametrize("arguments", [None, {"VITE_API_URL": "http://localhost:50000", "A": "b"}])
+def test_the_frontend_is_built_for_its_own_site(
+    without_bun: Site, arguments: dict[str, str] | None
+) -> None:
+    for name in ("backend", "playwright"):
+        without_bun.service(name, build={"args": arguments})
+    without_bun.write(images={**OWNERS_IMAGES, "shop-playwright": {}})
+
+    assert without_bun.run("test")[0] == 0
+
+    built = [each for each in without_bun.derived if each["verb"] == "build"]
+    assert len(built) == 2
+    for each in built:
+        given = each["services"][each["service"]]["build"]["args"]
+        assert given == {**(arguments or {}), "VITE_API_URL": ""}
+
+
+@pytest.mark.parametrize("command", ["start", "test"])
+def test_a_built_frontend_with_another_address_is_refused(site: Site, command: str) -> None:
+    site.write(prepare_exit=77, log="frontend: contains //localhost:50000")
+
+    code, output = site.run(command)
+
+    assert code == 3, output
+    assert "contains //localhost:50000" in output
+    assert "Test Site:" not in output and "Browser Tool:" not in output
+    assert not (site.home / "bunx.json").exists()
+    site.assert_untouched()
+
+
+FAKE_APP = {
+    "sqlalchemy.py": (
+        "import os\ntext = str\n"
+        "class create_engine:\n"
+        "    def __init__(self, url): pass\n"
+        "    def __enter__(self): return self\n"
+        "    def __exit__(self, *_): pass\n"
+        "    def connect(self): return self\n"
+        "    def scalar(self, _): return os.environ['MARK']\n"
+    ),
+    "app/__init__.py": "",
+    "app/core/__init__.py": "",
+    "app/core/config.py": "from types import SimpleNamespace\nsettings = SimpleNamespace(DATABASE_URL='')\n",
+    "app/core/db.py": "from sqlalchemy import create_engine\nengine = create_engine('')\n",
+}
+
+
+@pytest.mark.parametrize(
+    ("bundle", "found"),
+    [
+        ("f.setConfig({baseURL:``,auth:1});x=`http://localhost`;y=`http://www.w3.org/2000/svg`", None),
+        ("a({baseURL:o,x:1});b=`https://react.dev/errors/`", None),
+        ("f.setConfig({baseURL:`http://localhost:50000`})", "localhost:50000"),
+        ('f.setConfig({baseURL:"https://api.shop.example"})', "api.shop.example"),
+        ("f.setConfig({baseURL:'//api.shop.example'})", "api.shop.example"),
+        ("f.setConfig({baseURL:`http://localhost`})", "http://localhost"),
+        ("var u=`http://127.0.0.1:8000`;fetch(u)", "127.0.0.1:8000"),
+        ("new WebSocket(`ws://host.docker.internal:8000/ws`)", "host.docker.internal:8000"),
+        ("fetch(`https://shop.example/api/v1/items/`)", "shop.example/api/v1"),
+        ("fetch(`https://staging.example/b$1`+x)", "staging.example/b$1"),  # frontend/.env.production
+        ("fetch(`https://args.example`+x)", "args.example"),  # a build argument
+        (None, "is not in app/frontend"),
+    ],
+)
+def test_what_counts_as_another_address_in_the_built_frontend(
+    site: Site, tmp_path: Path, bundle: str | None, found: str | None
+) -> None:
+    (site.root / "frontend" / "src").mkdir()
+    (site.root / "frontend" / ".env").write_text("VITE_API_URL=http://localhost:8000\n")
+    (site.root / "frontend" / ".env.production").write_text(
+        "VITE_API_URL='https://staging.example/b$1'\n", encoding="utf-8"
+    )
+    site.service("backend", build={"args": {"VITE_API_URL": "https://args.example/"}})
+    assert site.run("start")[0] == 0
+    probe = site.up("prepare")["entrypoint"][-1].replace("$$", "$")
+    inside = tmp_path / "inside"
+    for name, body in FAKE_APP.items():
+        (inside / name).parent.mkdir(parents=True, exist_ok=True)
+        (inside / name).write_text(body, encoding="utf-8")
+    if bundle is not None:
+        (inside / "app" / "frontend" / "assets").mkdir(parents=True)
+        (inside / "app" / "frontend" / "index.html").write_text("<html></html>")
+        (inside / "app" / "frontend" / "assets" / "index.js").write_text(bundle, encoding="utf-8")
+    mark = site.state["databases"]["app_e2e"]["comment"]
+
+    done = subprocess.run(
+        [sys.executable, "-c", probe], cwd=inside, env={"MARK": mark},
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+
+    assert done.returncode == (77 if found else 0), done
+    assert (found or "") in done.stdout
+
+
+def test_links_the_backend_makes_stay_on_the_test_site(site: Site) -> None:
+    links = {
+        "SUCCESS_URL": "http://localhost:8000/thanks",
+        "ORIGINS": "http://127.0.0.1:8000,http://localhost:80001",
+    }
+    site.service("backend", environment=links)
+
+    _, output = site.run("start")
+
+    base = re.search(r"Test Site: +(\S+)", output).group(1)
+    environment = site.up("site")["environment"]
+    assert environment["SUCCESS_URL"] == f"{base}/thanks"
+    assert environment["ORIGINS"] == f"{base},http://localhost:80001"
+
+
+def test_a_backend_without_a_port_keeps_its_links(site: Site) -> None:
+    site.service("backend", ports=[], environment={"SHOP_URL": "http://localhost:5173"})
+
+    assert site.run("start")[0] == 0
+    assert site.up("site")["environment"]["SHOP_URL"] == "http://localhost:5173"
+
+
+@pytest.mark.parametrize("value", ["http://host.docker.internal:8000/x", "host.docker.internal:8000"])
+def test_it_refuses_the_owners_backend_by_its_port_on_this_computer(site: Site, value: str) -> None:
+    site.service("backend", environment={"CALLBACK_URL": value})
+
+    assert "real site's backend" in site.refuses("start")
 
 
 def test_failing_tests_keep_their_exit_code_and_still_clean_up(site: Site) -> None:

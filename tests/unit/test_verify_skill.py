@@ -8,6 +8,7 @@ ephemeral ``127.0.0.1`` HTTP stubs and stub ``docker`` / ``bunx`` binaries on
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -17,6 +18,7 @@ import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -153,6 +155,8 @@ HEALTHY_DOCKER = [
     ("alembic heads", "1a2b3c (head)", 0),
     ("alembic check", "No new upgrade operations detected.", 0),
     ("compose cp", "", 0),
+    ("dotenv_values", "server: 7\nUserWarning: a default is used", 0),  # what the app's own settings reach
+    ("-Atc", "postgres|7\ntime=x level=warning msg=unset", 0),  # the project's own database container
     ("scripts/lint.sh", "Success: no issues found", 0),
     ("createdb", "", 0),
     ("scripts/tests-start.sh", "======= 128 passed, 3 warnings in 9.1s =======", 0),
@@ -366,8 +370,8 @@ def test_backend_tests_never_touch_the_development_database(
     calls = _calls(tmp_path)
     assert "docker compose exec -T db createdb -U postgres app_test" in calls
     (tests_call,) = [line for line in calls.splitlines() if "tests-start.sh" in line]
-    assert 'export DATABASE_URL="${base%/*}/app_test"' in tests_call
     assert tests_call.index("app_test") < tests_call.index("alembic upgrade head")
+    assert calls.index("dotenv_values") < calls.index("createdb")
 
 
 @POSIX_ONLY
@@ -762,12 +766,18 @@ def test_a_fault_in_the_database_is_still_reported_by_an_older_container(
 
 
 CONTAINER = """#!{python}
-import os, subprocess, sys
+import os, shutil, subprocess, sys
 args = sys.argv[1:]
 if "code_files" in " ".join(args):  # run it for real, on a copy of the image's files
     code = args[args.index("-c") + 1].replace("/app/backend", {inside!r})
     done = subprocess.run([sys.executable, "-c", code], input=sys.stdin.read(), text=True)
     sys.exit(done.returncode)
+if "mountinfo" in " ".join(args):
+    code = args[args.index("-c") + 1].replace("/app/backend", {inside!r})
+    code = code.replace("/proc/self/mountinfo", {inside!r} + "-mounts")
+    sys.exit(subprocess.run([sys.executable, "-c", code]).returncode)
+if args[:2] == ["compose", "cp"]:
+    shutil.copytree("backend/tests", {inside!r} + "/tests", dirs_exist_ok=True)
 sys.exit(subprocess.run([{fallback!r}, *args]).returncode)
 """
 UV = """#!{python}
@@ -797,7 +807,8 @@ sys.exit(1)
         ("backend/app/frontend/index.html", None),  # the built frontend is made in the image
         ("backend/app/__pycache__/main.pyc", None),
         ("-backend/app/old.py", "app/old.py"),
-        ("-backend/tests/test_old.py", "tests/test_old.py"),
+        ("-backend/tests/test_old.py", None),  # a deleted or renamed test leaves no copy
+        ("-backend/tests", None),
     ],
 )
 def test_what_the_container_runs_is_compared_with_the_disk(
@@ -819,6 +830,7 @@ def test_what_the_container_runs_is_compared_with_the_disk(
         (project / relative).write_text(text, encoding="utf-8")
     inside = tmp_path / "inside"
     shutil.copytree(project / "backend", inside)
+    (tmp_path / "inside-mounts").write_text(f"1 0 0:1 / / rw\n2 1 0:2 / {inside}/htmlcov rw\n")
     env = _env(tmp_path, docker=_docker())
     stub = tmp_path / "bin" / "docker"
     fallback = stub.rename(tmp_path / "docker-stub")
@@ -829,12 +841,11 @@ def test_what_the_container_runs_is_compared_with_the_disk(
         path.write_text(text, encoding="utf-8")
         path.chmod(0o755)
     if change and change.startswith("-"):
-        (project / change[1:]).unlink()
+        gone = project / change[1:]
+        shutil.rmtree(gone) if gone.is_dir() else gone.unlink()
     elif change:
         (project / change).parent.mkdir(parents=True, exist_ok=True)
         (project / change).write_text("changed\n", encoding="utf-8")
-        if "tests" in change:  # what `docker compose cp` does
-            shutil.copy(project / change, inside / "tests")
 
     _, layers = _verify(project, env, "--only", "backend_checks")
 
@@ -919,60 +930,280 @@ def test_app_test_as_the_real_database_is_refused(project: Path, tmp_path: Path)
 
 
 @POSIX_ONLY
-@pytest.mark.parametrize(("code", "expected"), [(78, "real database"), (79, "could not show")])
-def test_the_container_refuses_before_anything_is_deleted(
-    project: Path, tmp_path: Path, code: int, expected: str
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (("dotenv_values", "real 7", 0), "real database"),
+        (("dotenv_values", "refused: DATABASE_URL has settings after the name", 0), "has settings"),
+        (("dotenv_values", "password=hunter2", 1), "could not show"),
+        (("dotenv_values", "", 0), "could not show"),
+        (("dotenv_values", "server: 8", 0), "own `db` container"),
+        (("-Atc", "", 1), "own `db` container"),
+    ],
+)
+def test_nothing_is_written_before_the_app_shows_its_own_database(
+    project: Path, tmp_path: Path, answer: tuple[str, str, int], expected: str
 ) -> None:
-    refused = ("scripts/tests-start.sh", "", code)
+    _project_code(project)
+    (project / "backend" / "tests").mkdir(parents=True, exist_ok=True)
+
+    result, layers = _verify(
+        project, _env(tmp_path, docker=_docker(answer)), "--test", "tests/test_x.py"
+    )
+
+    assert result.returncode == 1
+    assert expected in layers["backend_checks"]["detail"]
+    assert "hunter2" not in result.stdout
+    for forbidden in ("createdb", "compose cp", "mountinfo", "pytest", "alembic upgrade"):
+        assert forbidden not in _calls(tmp_path)
+
+
+@POSIX_ONLY
+def test_tests_do_not_run_when_app_test_is_not_reached(project: Path, tmp_path: Path) -> None:
+    refused = ("scripts/tests-start.sh", "", 79)
 
     result, layers = _verify(project, _env(tmp_path, docker=_docker(refused)))
 
     assert result.returncode == 1
-    assert expected in layers["backend_checks"]["detail"]
+    assert "could not show" in layers["backend_checks"]["detail"]
+
+
+# The parts of the app, SQLAlchemy, and dotenv that the scripts use. An engine connects as
+# libpq does: `dbname` in the query wins over the path.
+FAKE_APP = {
+    "dotenv.py": (
+        "import re\n"
+        "def dotenv_values(path):\n"
+        "    try:\n"
+        "        return dict(re.findall(r'(?m)^(\\w+)=(.*)$', open(path).read()))\n"
+        "    except OSError:\n"
+        "        return {}\n"
+    ),
+    "sqlalchemy.py": (
+        "import contextlib, os\n"
+        "from urllib.parse import parse_qs, urlsplit\n"
+        "text = str\n"
+        "class Engine:\n"
+        "    def __init__(self, url): self.url = url\n"
+        "    def __enter__(self): return self\n"
+        "    def __exit__(self, *_): pass\n"
+        "    def connect(self): return self\n"
+        "    def execute(self, _): return self\n"
+        "    def one(self):\n"
+        "        parts = urlsplit(self.url)\n"
+        "        if parts.hostname != 'db': raise OSError('no server')\n"
+        "        return parse_qs(parts.query).get('dbname', [parts.path[1:]])[0], 7\n"
+        "create_engine = Engine\n"
+    ),
+    "app/__init__.py": "",
+    "app/core/__init__.py": "",
+    "app/core/config.py": (
+        "import os\nfrom types import SimpleNamespace\n"
+        "settings = SimpleNamespace(DATABASE_URL=os.environ['DATABASE_URL'])\n"
+    ),
+    "app/core/db.py": (
+        "import os\nfrom sqlalchemy import create_engine\n"
+        "from app.core.config import settings\n"
+        "fixed = os.environ.get('ENGINE_DATABASE')\n"
+        "engine = create_engine(f'postgresql://db/{fixed}' if fixed else settings.DATABASE_URL)\n"
+    ),
+}
+
+
+def _inside(project: Path, tmp_path: Path) -> tuple[ModuleType, Path]:
+    """The rendered script as a module, and a folder that stands for /app/backend."""
+    spec = importlib.util.spec_from_file_location("verify_app", project / RUNNER)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["verify_app"] = module
+    spec.loader.exec_module(module)
+    backend = tmp_path / "container" / "backend"
+    for name, body in FAKE_APP.items():
+        (backend / name).parent.mkdir(parents=True, exist_ok=True)
+        (backend / name).write_text(body, encoding="utf-8")
+    return module, backend
+
+
+@pytest.mark.parametrize(
+    ("settings", "answer"),
+    [
+        ({}, "server: 7"),
+        ({"DATABASE_URL": "postgresql://u:hunter2@db/app?sslmode=disable"}, "server: 7"),
+        ({"DATABASE_URL": "postgresql://u:hunter2@db/app?dbname=app_test"}, "refused: DATABASE_URL"),
+        ({"DATABASE_URL": "postgresql://u:hunter2@db/app?dbname=app"}, "refused: DATABASE_URL"),
+        ({"DATABASE_URL": "postgresql://u:hunter2@db/app?options=-csearch_path"}, "refused: DATABASE"),
+        ({"DATABASE_URL": "postgresql://u:hunter2@db/app_test"}, "real 7"),
+        ({"PGDATABASE": "app_test"}, "refused: PGDATABASE"),
+        ({"PGOPTIONS": ""}, "refused: PGOPTIONS"),
+        ({"POSTGRES_DB": "app_test"}, "refused: POSTGRES_DB"),
+        ({"REPORTS_URL": "postgresql://u:hunter2@db/app"}, "refused: REPORTS_URL"),
+        ({"ENGINE_DATABASE": "app_test"}, "refused: the app connects"),
+        ({"DOTENV": "PGSERVICE=x"}, "refused: PGSERVICE"),
+        ({"DATABASE_URL": "postgresql://u:hunter2@elsewhere/app"}, None),
+    ],
+)
+def test_the_question_to_the_app_about_its_own_database(
+    project: Path, tmp_path: Path, settings: dict[str, str], answer: str | None
+) -> None:
+    module, backend = _inside(project, tmp_path)
+    if "DOTENV" in settings:
+        (backend.parent / ".env").write_text(settings.pop("DOTENV") + "\n", encoding="utf-8")
+    env = {"PATH": "/usr/bin", "DATABASE_URL": "postgresql://u:hunter2@db:5432/app", **settings}
+
+    done = subprocess.run(
+        [sys.executable, "-c", module.ASK],
+        cwd=backend, env=env, capture_output=True, text=True, timeout=30, check=False,
+    )
+
+    assert (done.returncode == 0) == (answer is not None), done.stderr
+    assert done.stdout.startswith(answer or ""), done.stdout
+    assert "hunter2" not in done.stdout
 
 
 @POSIX_ONLY
 @pytest.mark.parametrize(
-    ("url", "code", "used"),
+    ("settings", "code", "used"),
     [
-        ("postgresql://u:p@db:5432/app", 0, "postgresql://u:p@db:5432/app_test"),
-        ("postgresql://u:p@db/app?dbname=app&x=/y", 0, "postgresql://u:p@db/app_test"),
-        ("postgresql://u:p@db/app_test", 78, ""),
-        ("postgresql://u:p@db/app_test?sslmode=disable", 78, ""),
-        ("postgresql://u:p@db/app REACHES", 79, ""),
+        ({}, 0, "postgresql://u:p@db:5432/app_test"),
+        (
+            {"DATABASE_URL": "postgresql://u:p@db/app?sslmode=disable"},
+            0,
+            "postgresql://u:p@db/app_test?sslmode=disable",
+        ),
+        ({"ENGINE_DATABASE": "app"}, 79, ""),
+        ({"SERVER": "8"}, 79, ""),
+        ({"DATABASE_URL": "postgresql://u:p@elsewhere/app"}, 79, ""),
     ],
 )
 def test_the_shell_that_selects_app_test(
-    project: Path, tmp_path: Path, url: str, code: int, used: str
+    project: Path, tmp_path: Path, settings: dict[str, str], code: int, used: str
 ) -> None:
-    _verify(project, _env(tmp_path, docker=_docker()), "--only", "backend_checks")
-    (call,) = [line for line in _calls(tmp_path).splitlines() if "tests-start.sh" in line]
-    script = call.partition(" -c ")[2].strip()
-    bin_dir = tmp_path / "container"
-    (bin_dir / "scripts").mkdir(parents=True)
+    module, backend = _inside(project, tmp_path)
     log = tmp_path / "used"
-    for name, body in (
-        # Stands for the app connecting: it reports whether it reached app_test.
-        ("python", 'case "$DATABASE_URL" in *REACHES*) exit 1;; esac'),
-        ("alembic", "true"),
-        ("scripts/tests-start.sh", f'printf %s "$DATABASE_URL" > {log}'),
-    ):
-        text = body
-        if name == "python" and "REACHES" in url:
-            text = "exit 1"
-        (bin_dir / name).write_text(f"#!/bin/sh\n{text}\n", encoding="utf-8")
-        (bin_dir / name).chmod(0o755)
+    bin_dir = tmp_path / "container" / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "python").symlink_to(sys.executable)
+    (bin_dir / "alembic").write_text(f'#!/bin/sh\nprintf %s "$DATABASE_URL" > {log}\n')
+    (bin_dir / "alembic").chmod(0o755)
+    script = module.USE_TEST_DATABASE.replace("SERVER", settings.pop("SERVER", "7")) + "true"
 
     done = subprocess.run(
         ["bash", "-c", script],
-        cwd=bin_dir,
-        env={"PATH": f"{bin_dir}:{os.environ['PATH']}", "DATABASE_URL": url},
+        cwd=backend,
+        env={
+            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "PYTHONPATH": str(backend),
+            "DATABASE_URL": "postgresql://u:p@db:5432/app",
+            **settings,
+        },
         capture_output=True, text=True, timeout=30, check=False,
     )
 
     assert done.returncode == code, done
     assert (log.read_text() if log.exists() else "") == used
-    assert "current_database()" in script
+
+
+def test_both_scripts_judge_addresses_with_the_same_lines(project: Path) -> None:
+    def shared(name: str) -> str:
+        text = (project / RUNNER).with_name(name).read_text(encoding="utf-8")
+        return text.partition("# --- Addresses:")[2].partition("# --- End of the same lines")[0]
+
+    assert "def address_problem" in shared("verify_app.py")
+    assert shared("verify_app.py") == shared("test_site.py")
+
+
+@POSIX_ONLY
+def test_mounted_tests_are_neither_cleared_nor_written(project: Path, tmp_path: Path) -> None:
+    module, backend = _inside(project, tmp_path)
+    (backend / "tests").mkdir()
+    (backend / "tests" / "test_owner.py").write_text("", encoding="utf-8")
+    mounts = tmp_path / "mounts"
+    code = module.CLEAR_TESTS.replace("/app/backend", str(backend))
+    code = code.replace("/proc/self/mountinfo", str(mounts))
+    run = [sys.executable, "-c", code]
+    for mounted in (backend, backend / "tests", backend / "tests" / "data", backend.parent):
+        mounts.write_text(f"1 0 0:1 / / rw\n2 1 0:2 /x {mounted} rw\n", encoding="utf-8")
+        assert subprocess.check_output(run, text=True).strip() == "mounted"
+        assert (backend / "tests" / "test_owner.py").exists()
+    mounts.write_text(f"1 0 0:1 / / rw\n2 1 0:2 /x {backend}/htmlcov rw\n", encoding="utf-8")
+    assert subprocess.check_output(run, text=True).strip() == ""
+    assert not (backend / "tests").exists()
+
+    (project / "backend" / "tests").mkdir(parents=True)
+    _verify(project, _env(tmp_path, docker=_docker(("mountinfo", "mounted\nlevel=warning", 0))))
+    assert "compose cp" not in _calls(tmp_path)
+
+
+# --- Never another project's port ----------------------------------------------------------------
+
+
+def _live(project: Path, env: dict[str, str], *args: str) -> dict[str, str]:
+    done = subprocess.run(
+        [sys.executable, str(project / RUNNER), "--json", "--only", "live_health", *args],
+        cwd=project, env=env, capture_output=True, text=True, timeout=60, check=False,
+    )
+    return json.loads(done.stdout)["layers"][0]
+
+
+@POSIX_ONLY
+def test_live_health_asks_the_ports_of_this_projects_containers(
+    project: Path, tmp_path: Path, server: dict[str, object]
+) -> None:
+    port = str(server["url"]).rpartition(":")[2]
+    docker = _docker(
+        ("compose port backend 8000", f"0.0.0.0:{port}", 0),
+        ("compose port mailpit 8025", f"127.0.0.1:{port}", 0),
+    )
+
+    layer = _live(project, _env(tmp_path, docker=docker))
+
+    assert layer["status"] == "PASS", layer
+    assert f"http://127.0.0.1:{port}/api" in layer["detail"]
+    assert f"Mailpit reachable at http://127.0.0.1:{port}" in layer["detail"]
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("answer", [("", 1), ("", 0), (":0", 0), ("0.0.0.0:0", 0)])
+@pytest.mark.parametrize("missing", ["backend 8000", "mailpit 8025"])
+def test_live_health_never_passes_on_a_default_port(
+    project: Path, tmp_path: Path, server: dict[str, object], missing: str, answer: tuple[str, int]
+) -> None:
+    port = str(server["url"]).rpartition(":")[2]
+    docker = _docker(
+        (f"compose port {missing}", *answer), ("compose port", f"0.0.0.0:{port}", 0)
+    )
+
+    layer = _live(project, _env(tmp_path, docker=docker))
+
+    assert layer["status"] == "SKIP", layer
+    assert "this project's" in layer["detail"]
+    assert "8000/" not in layer["detail"] and "localhost" not in layer["detail"]
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("answer", ["server: 7", "server: 8"])
+def test_the_local_route_needs_this_projects_own_database(
+    project: Path, tmp_path: Path, answer: str
+) -> None:
+    """Another project's PostgreSQL may listen on the port in `.env`."""
+    _project_code(project)
+    tools = project / "backend" / ".venv" / "bin"
+    tools.mkdir(parents=True)
+    log = tmp_path / "calls.log"
+    _stub(tools, "python", log, [("dotenv_values", answer, 0)])
+    _stub(tools, "alembic", log, [("heads", "1a (head)", 0), ("check", "", 0)])
+    _stub(tmp_path, "bash", log, [("lint.sh", "", 0), ("tests-start.sh", "=== 5 passed ===", 0)])
+    docker = _docker(("-q backend", "", 1))
+    env = _env(tmp_path, docker=docker)
+    (tmp_path / "bin" / "bash").unlink()
+    (tmp_path / "bash").rename(tmp_path / "bin" / "bash")
+
+    _, layers = _verify(project, env, "--only", "alembic_migrations,backend_checks")
+
+    own = answer == "server: 7"
+    assert layers["alembic_migrations"]["status"] == ("PASS" if own else "SKIP"), layers
+    assert layers["backend_checks"]["status"] == ("PASS" if own else "FAIL"), layers
+    assert ("createdb" in _calls(tmp_path)) == own
 
 
 @POSIX_ONLY

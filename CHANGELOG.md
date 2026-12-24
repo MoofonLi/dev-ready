@@ -12,12 +12,12 @@ All notable changes to dev-ready are documented here.
 ### Changed
 
 - **Small changes are checked faster.** `/verify` can skip the backend or the frontend checks when nothing they check has changed since they last passed, and says so. The first check of a feature and every deployment still check everything.
-- **`/verify` never passes on old code.** When the running app is older than your files, it says so and asks for a restart instead of reporting a pass. It also stops before running backend tests that would empty your app's own database.
+- **`/verify` never passes on old code.** When the running app is older than your files, it says so and asks for a restart instead of reporting a pass. It also stops before running backend tests that would empty your app's own database, and it only asks your own app whether it is healthy, never another project that happens to use the usual port.
 - **Existing projects get all of this** the next time you ask dev-ready to update them.
 
 ### Fixed
 
-- **`/verify` no longer fails on files the browser tests leave behind,** and no longer calls a lost database connection a difference in the database.
+- **`/verify` no longer fails on files the browser tests leave behind,** and no longer calls a lost database connection a difference in the database. Renaming or deleting a backend test no longer needs a restart.
 
 ## [1.7.2] — 2026-12-24
 

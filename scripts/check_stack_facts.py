@@ -452,6 +452,16 @@ GENERATED_CONFIG_FACTS = (
                 ),
             ),
             (
+                "Test Site frontend build",
+                _TEST_SITE,
+                ('"VITE_API_URL": ""', "baseURL", '"frontend"'),
+                (
+                    _file("backend/Dockerfile", "ARG VITE_API_URL=", "RUN bun run build"),
+                    _file("frontend/src/main.tsx", "baseURL: import.meta.env.VITE_API_URL"),
+                    _file("backend/app/main.py", 'FRONTEND_DIR = Path(__file__).parent / "frontend"'),
+                ),
+            ),
+            (
                 "Test Site second backend",
                 _TEST_SITE,
                 (
@@ -516,8 +526,17 @@ GENERATED_CONFIG_FACTS = (
             (
                 "runner isolated test database",
                 _VERIFY_RUNNER,
-                ('${DATABASE_URL%%', "app_test", "createdb", "backend:/app/backend/tests"),
                 (
+                    "settings.DATABASE_URL",
+                    "from app.core.db import engine",
+                    'dotenv_values("../.env")',
+                    "app_test",
+                    "createdb",
+                    "backend:/app/backend/tests",
+                ),
+                (
+                    _file("backend/app/core/config.py", "DATABASE_URL: PostgresDsn", 'env_file="../.env"'),
+                    _file("backend/app/core/db.py", "engine = create_engine("),
                     _file("compose.yml", "DATABASE_URL: postgresql://", "@db:5432/app"),
                     _file("backend/Dockerfile", "WORKDIR /app/backend/"),
                     _file("backend/tests/conftest.py", "delete(Item)", "delete(User)"),

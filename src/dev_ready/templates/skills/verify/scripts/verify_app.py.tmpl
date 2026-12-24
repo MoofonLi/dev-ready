@@ -7,7 +7,8 @@ layer, so a completion claim rests on what actually ran:
 1. guard_rules         Agent Guard Hooks anti-slop and Project Guard Rules checks
 2. secret_scan         the Secret Scan: gitleaks over tracked and untracked-but-not-
                        ignored files, at the pinned image, honouring .gitleaksignore
-3. live_health         the running app at --base-url (and Mailpit reachability)
+3. live_health         this project's running app and Mailpit, at the ports its containers
+                       publish, or at --base-url and --mailpit-url
 4. alembic_migrations  exactly one Alembic head, and `alembic check` finds no drift
 5. backend_checks      `scripts/lint.sh` and `scripts/tests-start.sh`
 6. frontend_checks     biome + strict TypeScript, or `docker compose build backend`
@@ -38,7 +39,6 @@ import json
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -48,6 +48,7 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Literal
+from urllib.parse import parse_qsl, urlsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 BACKEND = PROJECT_ROOT / "backend"
@@ -68,22 +69,115 @@ SCAN_MAX_BYTES = 5 * 1024 * 1024
 # ast-grep runs through uvx at the version dev-ready pins (ADR-039).
 AST_GREP_REQUIREMENT = "{{ast_grep_requirement}}"
 AST_GREP_RULES = PROJECT_ROOT / ".ast-grep" / "rules"
-# Show that the app itself reaches the test database before the tests delete anything.
-REAL_DATABASE, NOT_SHOWN = 78, 79
+# --- Addresses: these lines are the same in test_site.py and verify_app.py ---------------
+# Settings that send a PostgreSQL client somewhere else than its address says.
+PG_SETTING = re.compile(r"PG(HOST|HOSTADDR|PORT|DATABASE|SERVICE|SERVICEFILE|SYSCONFDIR|OPTIONS)")
+OTHER_DATABASE_SETTING = re.compile(PG_SETTING.pattern + r"|POSTGRES_(DB|HOST|SERVER)")
+POSTGRES_ADDRESS = re.compile(r"postgres\w*(\+\w+)?://", re.I)
+HARMLESS_QUERY = {"application_name", "connect_timeout", "sslmode"}
+
+
+def address_problem(address: str) -> str:
+    """Why a PostgreSQL address may lead somewhere else than its host and path say."""
+    try:
+        parts = urlsplit(address)
+        plain = parts.port is None or parts.port > 0
+        names = {name for name, _ in parse_qsl(parts.query, keep_blank_values=True)}
+    except ValueError:
+        return "is not one plain PostgreSQL address"
+    if not plain or not parts.scheme.startswith("postgres") or not parts.path.strip("/"):
+        return "is not one plain PostgreSQL address"
+    if names - HARMLESS_QUERY or parts.fragment:
+        return "has settings after the database name that can lead to another one"
+    return ""
+
+
+def published_address(listing: str) -> str:
+    """The first address Docker lists for a container's port, as this computer opens it."""
+    found = re.search(r"(?m)^(\S+):([1-9]\d*)$", listing)
+    if not found:
+        return ""
+    # Not `localhost`: another program may answer there on the other IP version.
+    host = {"0.0.0.0": "127.0.0.1", "[::]": "[::1]", "::": "[::1]"}.get(found[1], found[1])
+    return f"http://{host}:{found[2]}"
+
+
+# --- End of the same lines ----------------------------------------------------------------
+
+
+# The question to the app: which database do your own settings reach? It runs where the tests
+# will run, before anything is written, and only reads. It prints no setting's value.
+REACHED = "SELECT current_database(), system_identifier FROM pg_control_system()"
+ASK = """
+import os, re, sys
+from urllib.parse import parse_qsl, urlsplit
+
+SAME_LINES
+
+def refuse(why):
+    sys.exit(print("refused:", why))
+
+
+from dotenv import dotenv_values
+for source in (dotenv_values("../.env"), os.environ):
+    for key, value in source.items():
+        if key == "DATABASE_URL":
+            if why := address_problem(value or ""):
+                refuse("DATABASE_URL " + why)
+        elif OTHER_DATABASE_SETTING.fullmatch(key) or POSTGRES_ADDRESS.search(value or ""):
+            refuse(key + " can lead to a database other than the one in DATABASE_URL")
+from sqlalchemy import create_engine, text
+from app.core.config import settings
+from app.core.db import engine
+if why := address_problem(str(settings.DATABASE_URL)):
+    refuse("the app's DATABASE_URL " + why)
+reached = set()
+for each in (engine, create_engine(str(settings.DATABASE_URL))):
+    with each.connect() as connection:
+        reached.add(tuple(connection.execute(text("REACHED")).one()))
+if len(reached) != 1:
+    refuse("the app connects to another database than the one in DATABASE_URL")
+((name, server),) = reached
+print("real" if name == "TEST_DATABASE" else "server:", server)
+"""
+ASK = ASK.replace("REACHED", REACHED).replace("TEST_DATABASE", TEST_DATABASE).replace(
+    "SAME_LINES",
+    Path(__file__).read_text(encoding="utf-8").split("# --- Addresses:")[1].split("# --- End")[0]
+    .partition("\n")[2],
+)
+# Point the app at the test database, and let it show that it arrived there.
+NOT_SHOWN = 79
+SELECT = (
+    "from urllib.parse import urlsplit; from app.core.config import settings; "
+    f"print(urlsplit(str(settings.DATABASE_URL))._replace(path='/{TEST_DATABASE}').geturl())"
+)
 PROVE = (
     "import sys; from sqlalchemy import text; from app.core.db import engine; "
-    "name = engine.connect().scalar(text('SELECT current_database()')); "
-    f"sys.exit(name != '{TEST_DATABASE}')"
+    f"name, server = engine.connect().execute(text('{REACHED}')).one(); "
+    f"sys.exit((name, str(server)) != ('{TEST_DATABASE}', 'SERVER'))"
 )
-SHOW_TEST_DATABASE = f'python -c "{PROVE}" || exit {NOT_SHOWN}; alembic upgrade head && '
-# Leave out the query: it can name another database.
-CONTAINER_DATABASE = (
-    'base="${DATABASE_URL%%\\?*}"; '
-    f'case "$base" in */{TEST_DATABASE}) exit {REAL_DATABASE};; esac; '
-    'export DATABASE_URL="${base%/*}/' + TEST_DATABASE + '"; '
+USE_TEST_DATABASE = (
+    f'DATABASE_URL="$(python -c "{SELECT}" | tail -n 1)"; export DATABASE_URL; '
+    f'python -c "{PROVE}" || exit {NOT_SHOWN}; alembic upgrade head && '
 )
+# Tests from an earlier run would stay next to renamed ones. What is mounted is not a copy.
+CLEAR_TESTS = """
+import shutil
+from pathlib import Path
+tests = Path("/app/backend/tests")
+mounts = [Path(line.split()[4]) for line in open("/proc/self/mountinfo")]
+if any(
+    each != Path("/") and (each == tests or each in tests.parents or tests in each.parents)
+    for each in mounts
+):
+    print("mounted")
+elif tests.is_symlink():
+    tests.unlink()
+elif tests.exists():
+    shutil.rmtree(tests)
+"""
 REAL_DATABASE_REASON = (
-    f"tests NOT run: `{TEST_DATABASE}` is this project's real database, and the tests delete "
+    f"`{TEST_DATABASE}` is this project's real database, and the tests delete "
     "every user and item in it. Give the project's own database another name"
 )
 
@@ -152,12 +246,16 @@ def docker_daemon_running() -> bool:
     return binary is not None and run([binary, "info"], timeout=30).returncode == 0
 
 
-def port_open(port: int, host: str = "localhost") -> bool:
-    try:
-        with socket.create_connection((host, port), timeout=2):
-            return True
-    except OSError:
-        return False
+def published(service: str, port: int) -> str:
+    """Where this project's own running container answers; "" when that is not known.
+
+    Never a default port: another project may be the one that answers there.
+    """
+    binary = docker()
+    if binary is None:
+        return ""
+    listed = run([binary, "compose", "port", service, str(port)], timeout=30)
+    return published_address(listed.output) if listed.returncode == 0 else ""
 
 
 def dotenv(key: str) -> str | None:
@@ -385,6 +483,13 @@ def fetch(url: str) -> tuple[int | None, bytes, str]:
 
 
 def live_health(base_url: str, mailpit_url: str) -> Layer:
+    base_url = base_url or published("backend", 8000)
+    if not base_url:
+        return Layer(
+            "live_health",
+            "SKIP",
+            f"this project's backend is not running or opens no port here; {START_HINT}",
+        )
     health_url = base_url + HEALTH_PATH
     status, body, error = fetch(health_url)
     if status is None:
@@ -399,6 +504,14 @@ def live_health(base_url: str, mailpit_url: str) -> Layer:
     root_status, _, _ = fetch(base_url + "/")
     if root_status != 200:
         problems.append(f"{base_url}/ returned HTTP {root_status}, expected 200")
+    mailpit_url = mailpit_url or published("mailpit", 8025)
+    if not mailpit_url and not problems:
+        return Layer(
+            "live_health",
+            "SKIP",
+            f"{health_url} -> 200 true, but this project's Mailpit is not running or opens no "
+            f"port here, so emails were NOT checked; {START_HINT}",
+        )
     mailpit_status, _, _ = fetch(mailpit_url + "/")
     mailpit = (
         f"Mailpit reachable at {mailpit_url}"
@@ -431,10 +544,13 @@ def alembic_migrations() -> Layer:
         heads = run(backend_exec("alembic", "heads"), timeout=120)
         check = run(backend_exec("alembic", "check"), timeout=120)
         where = "in the running backend container"
-    elif local_alembic.is_file() and port_open(5432):
+    elif local_alembic.is_file() and service_running("db"):
+        _, refused = real_server([], local_backend_env())
+        if refused:
+            return Layer("alembic_migrations", "SKIP", f"NOT checked: {refused}")
         heads = run([str(local_alembic), "heads"], cwd=BACKEND, timeout=120)
         check = run([str(local_alembic), "check"], cwd=BACKEND, timeout=120)
-        where = "with backend/.venv against localhost:5432"
+        where = "with backend/.venv against this project's `db` container"
     else:
         reason = "no running backend container and no local backend/.venv with a reachable database"
         if pending_table_edits():
@@ -495,73 +611,70 @@ def test_counts(output: str) -> str:
     return ", ".join(f"{number} {label}" for number, label in counts)
 
 
-def ensure_test_database() -> Outcome:
-    outcome = run(
-        [
-            docker() or "docker",
-            "compose",
-            "exec",
-            "-T",
-            "db",
-            "createdb",
-            "-U",
-            "postgres",
-            TEST_DATABASE,
-        ],
-        timeout=60,
-    )
-    if outcome.returncode != 0 and "already exists" in outcome.output:
-        return Outcome(0, outcome.output)
-    return outcome
+def in_database(*command: str) -> Outcome:
+    return run([docker() or "docker", "compose", "exec", "-T", "db", *command], timeout=60)
 
 
-def run_with_test_db(
-    command: list[str], cwd: Path = PROJECT_ROOT, env: dict[str, str] | None = None
-) -> Outcome:
-    database = ensure_test_database()
-    if database.returncode != 0:
-        return Outcome(
-            database.returncode, f"could not create `{TEST_DATABASE}`: {database.output}"
-        )
-    return run(command, cwd=cwd, timeout=1200, env=env)
+def real_server(prefix: list[str], env: dict[str, str] | None = None) -> tuple[str, str]:
+    """The PostgreSQL server the app itself uses, or why it cannot be told apart for certain."""
+    answer = run([*prefix, "python", "-c", ASK], cwd=BACKEND if env else PROJECT_ROOT, env=env)
+    # The app's own warnings may surround the answer.
+    said = re.search(r"(?m)^(refused:|real|server:) (.+)$", answer.output)
+    if answer.returncode != 0 or not said:
+        return "", "the app could not show which database its own settings reach"
+    if said[1] != "server:":
+        return "", said[2] if said[1] == "refused:" else REAL_DATABASE_REASON
+    own = in_database("psql", "-X", "-U", "postgres", "-Atc", REACHED)
+    if own.returncode != 0 or f"postgres|{said[2]}" not in own.output.splitlines():
+        return "", "the app's DATABASE_URL does not lead to this project's own `db` container"
+    return said[2], ""
+
+
+def run_with_test_db(command: list[str], env: dict[str, str] | None = None) -> Outcome:
+    made = in_database("createdb", "-U", "postgres", TEST_DATABASE)
+    if made.returncode != 0 and "already exists" not in made.output:
+        return Outcome(made.returncode, f"could not create `{TEST_DATABASE}`: {made.output}")
+    return run(command, cwd=BACKEND if env else PROJECT_ROOT, timeout=1200, env=env)
+
+
+def copy_tests() -> Outcome:
+    """Give the running container exactly the tests on disk; the image has none."""
+    cleared = run(backend_exec("python", "-c", CLEAR_TESTS), timeout=60)
+    mounted = "mounted" in cleared.output.splitlines()
+    if cleared.returncode != 0 or mounted or not (BACKEND / "tests").is_dir():
+        return cleared
+    copy = ("cp", "backend/tests/.", "backend:/app/backend/tests")
+    return run([docker() or "docker", "compose", *copy], timeout=120)
 
 
 def backend_checks(selected: list[str]) -> Layer:
     """Lint and all tests, or only the selected tests."""
     if re.search(rf"/{TEST_DATABASE}/?(\?|$)", dotenv("DATABASE_URL") or ""):
-        return Layer("backend_checks", "FAIL", REAL_DATABASE_REASON)
+        return Layer("backend_checks", "FAIL", f"tests NOT run: {REAL_DATABASE_REASON}")
     suite = 'python -m pytest "$@"' if selected else "bash scripts/tests-start.sh"
     lint = Outcome(0, "")
     if service_running("backend"):
-        if (BACKEND / "tests").is_dir():
-            copy = run(
-                [
-                    docker() or "docker",
-                    "compose",
-                    "cp",
-                    "backend/tests/.",
-                    "backend:/app/backend/tests",
-                ],
-                timeout=120,
+        server, refused = real_server(backend_exec())
+        if refused:
+            return Layer("backend_checks", "FAIL", f"NOT run: {refused}")
+        copy = copy_tests()
+        if copy.returncode != 0:
+            return Layer(
+                "backend_checks", "FAIL", f"could not copy backend/tests:\n{tail(copy.output)}"
             )
-            if copy.returncode != 0:
-                return Layer(
-                    "backend_checks", "FAIL", f"could not copy backend/tests:\n{tail(copy.output)}"
-                )
         if problem := container_problem("tests"):
             return Layer("backend_checks", problem[0], f"NOT run: {problem[1]}")
         if not selected:
             lint = run(backend_exec("bash", "scripts/lint.sh"), timeout=600)
-        script = CONTAINER_DATABASE + SHOW_TEST_DATABASE + suite
         words = ("pytest", *selected) if selected else ()
+        script = USE_TEST_DATABASE.replace("SERVER", server) + suite
         tests = run_with_test_db(backend_exec("bash", "-c", script, *words))
         where = f"in the running backend container, tests on the `{TEST_DATABASE}` database"
     elif (BACKEND / ".venv" / "bin").is_dir():
         env = local_backend_env()
         if not selected:
             lint = run(["bash", "scripts/lint.sh"], cwd=BACKEND, timeout=600, env=env)
-        password = dotenv("POSTGRES_PASSWORD")
-        if not (service_running("db") and port_open(5432) and password):
+        if not service_running("db"):
             status: Literal["FAIL", "SKIP"] = "FAIL" if lint.returncode != 0 else "SKIP"
             return Layer(
                 "backend_checks",
@@ -570,10 +683,11 @@ def backend_checks(selected: list[str]) -> Layer:
                 f"tests NOT run: the `db` container is not running; {START_HINT}"
                 + (f"\n{tail(lint.output)}" if lint.returncode else ""),
             )
-        env["DATABASE_URL"] = f"postgresql://postgres:{password}@localhost:5432/{TEST_DATABASE}"
-        tests = run_with_test_db(
-            ["bash", "-c", SHOW_TEST_DATABASE + suite, "pytest", *selected], cwd=BACKEND, env=env
-        )
+        server, refused = real_server([], env)
+        if refused:
+            return Layer("backend_checks", "FAIL", f"tests NOT run: {refused}")
+        script = USE_TEST_DATABASE.replace("SERVER", server) + suite
+        tests = run_with_test_db(["bash", "-c", script, "pytest", *selected], env)
         where = f"with backend/.venv, tests on the `{TEST_DATABASE}` database"
     else:
         return Layer(
@@ -584,9 +698,7 @@ def backend_checks(selected: list[str]) -> Layer:
     failures = []
     if lint.returncode != 0:
         failures.append(f"scripts/lint.sh failed:\n{tail(lint.output)}")
-    if tests.returncode == REAL_DATABASE:
-        failures.append(REAL_DATABASE_REASON)
-    elif tests.returncode == NOT_SHOWN:
+    if tests.returncode == NOT_SHOWN:
         failures.append(
             f"tests NOT run: the app could not show that it uses `{TEST_DATABASE}`, and the tests "
             f"delete every user and item in the database they use:\n{tail(tests.output)}"
@@ -901,8 +1013,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run /verify checks and report evidence.")
     parser.add_argument("--screenshot", action="append", default=[], metavar="PATH")
     parser.add_argument("--skip-docker-build", action="store_true")
-    parser.add_argument("--base-url", default="http://localhost:8000")
-    parser.add_argument("--mailpit-url", default="http://localhost:8025")
+    own = "(default: where this project's own container answers)"
+    parser.add_argument("--base-url", default="", help=f"the running app {own}")
+    parser.add_argument("--mailpit-url", default="", help=f"Mailpit {own}")
     parser.add_argument("--json", action="store_true")
     parser.add_argument(
         "--only", type=layer_names, metavar="LAYER[,LAYER]", help="run only these layers"

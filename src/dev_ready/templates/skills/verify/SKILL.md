@@ -21,7 +21,7 @@ Match the effort to the change. While you work, run only the single test that co
 ## 1. Use the real stack
 
 - The app runs with Docker Compose. If it is not running, start it first with `python3 .agents/start/start_app.py`: it starts the stack and proves it answers (when a port is taken, ask the user before the `--stop-conflicting` rerun it suggests). For live reload while you work, keep `docker compose watch` running; it rebuilds on frontend changes and syncs backend code.
-- FastAPI serves the built frontend and the API together at `http://localhost:8000`. This is **the owner's site**, with the owner's data. Mailpit shows every email the app sends at `http://localhost:8025`.
+- FastAPI serves the built frontend and the API together at `http://localhost:8000`. This is **the owner's site**, with the owner's data. Mailpit shows every email the app sends at `http://localhost:8025`. When the project publishes other ports, another project may answer on these: `docker compose port backend 8000` and `docker compose port mailpit 8025` print this project's own, to use wherever this skill says `8000` or `8025`.
 - **Never** start a separate Vite dev server on port `5173` to verify integrated work; it is not what the user runs.
 - Log in with `FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` from `.env` (local defaults only).
 - If the start script cannot start the app, relay what it reported in plain words. Do not pretend the live checks passed.
@@ -39,9 +39,9 @@ Match the effort to the change. While you work, run only the single test that co
 
 It builds the current code under an image name of its own, sends all SMTP email to Mailpit, and leaves the project's containers and images alone. Only this computer can open it. Uploaded files are not copied, and other services, such as payments or a queue, are the real site's: do not trigger those.
 
-When it stops with exit code `3`, it could not keep this project apart from the real data for certain. Tell the user the reason it gives. **Never** work around it by running the tests against the owner's site, and never remove an `app_e2e` it did not make without asking the user.
+When it stops with exit code `3`, it could not keep this project apart from the real data for certain, or the built frontend contains a fixed address that leads to another site. Tell the user the reason it gives. **Never** work around it by running the tests against the owner's site, and never remove an `app_e2e` it did not make without asking the user.
 
-**Never** create test databases of your own. The Test Site and `app_test` cover every case and clean up after themselves; the guard stops you from removing any other database.
+**Never** create test databases of your own. The Test Site and `app_test` cover every case. The Test Site removes its `app_e2e` again; the backend tests reuse `app_test`, which stays. The guard stops you from removing a database yourself.
 
 ## 2. Look at it in a browser
 
@@ -72,7 +72,7 @@ Repeat `--screenshot` for each capture. Add `--changed` as described above, `--o
 |---|---|
 | `guard_rules` | No new `useEffect` in routes or components (installed ones in `components/motion/` excepted), no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in changed files |
 | `secret_scan` | The Secret Scan: the pinned gitleaks image finds no credential in tracked or untracked-but-not-ignored files, the tracked `.env` included. Values are redacted. `SKIP` when Docker is not running |
-| `live_health` | `http://localhost:8000/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit is reachable |
+| `live_health` | At the ports this project's own containers publish, `/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit is reachable. `SKIP` when a port is not known. `--base-url` and `--mailpit-url` name other addresses |
 | `alembic_migrations` | Exactly one Alembic head, and `alembic check` finds no difference between the models and the database |
 | `backend_checks` | `scripts/lint.sh` (mypy, ty, ruff) and `scripts/tests-start.sh` (pytest with coverage) |
 | `frontend_checks` | `biome check` and `tsc -p tsconfig.build.json` with local Bun, else `docker compose build backend`, which runs the same `tsc` and `vite build` |
@@ -80,7 +80,7 @@ Repeat `--screenshot` for each capture. Add `--changed` as described above, `--o
 | `ast_grep` | Only when the project chose it: the pinned `ast-grep` finds no `error` match for the rules in `.ast-grep/rules/`. `SKIP` until there is a rule |
 | `screenshots` | Every screenshot exists under `.scratch/evidence/` and is a real PNG, JPEG, or WebP image |
 
-- Backend tests run in a separate `app_test` database. Upstream's test suite deletes every user and item in the database it uses, so **never** run `scripts/tests-start.sh` or `pytest` directly: the runner selects `app_test`, lets the app show that it is connected to it, and refuses when that is the project's own database.
+- Backend tests run in a separate `app_test` database. Upstream's test suite deletes every user and item in the database it uses, so **never** run `scripts/tests-start.sh` or `pytest` directly: the runner first asks the app which database its own settings reach, refuses when that is `app_test` or not certain, then selects `app_test` and lets the app show that it is connected to it. The container always gets exactly the tests on disk, so renamed and deleted ones just work.
 - When a layer says that the container runs other code than this project, restart the app with the start script and check again. Do that before `/deploy` too: an older container never counts as checked.
 - `.scratch/evidence/` holds its own `.gitignore`, so screenshots never show up in `git status` or block `/deploy`.
 - For a `secret_scan` `FAIL`, move each value out of tracked files (production values go in GitHub Secrets through `/deploy`) and tell the user to rotate any real key. Add a finding's fingerprint to `.gitleaksignore` only for a false alarm the user confirms. The first run downloads the small gitleaks image.

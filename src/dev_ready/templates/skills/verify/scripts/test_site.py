@@ -60,10 +60,20 @@ HEALTH_PATH = "/api/v1/utils/health-check/"
 START_HINT = "start the app first with `python3 .agents/start/start_app.py`"
 COPY_SECONDS = 600  # the longest a copy may read the real database
 COPY_GRACE = 15
-WRONG_DATABASE = 78
-# Runs in the backend's image: connect as the app and as Alembic do, then read the mark.
+WRONG_FRONTEND, WRONG_DATABASE = 77, 78
+# Runs in the backend's image: look for foreign addresses in the frontend a browser will get,
+# then connect as the app and as Alembic do, and read the mark.
 PROBE = """
-import sys
+import re, sys
+from pathlib import Path
+import app
+built = Path(list(app.__path__)[0], "frontend")
+if HAS_FRONTEND and not (built / "index.html").is_file():
+    sys.exit(print("frontend: is not in app/frontend, where it can be checked") or 77)
+for path in sorted(built.rglob("*")):
+    if path.suffix in (".html", ".js", ".mjs"):
+        if found := re.search(FOREIGN, path.read_text("utf-8", "replace")):
+            sys.exit(print("frontend: contains", found[0]) or 77)
 from sqlalchemy import create_engine, text
 from app.core.config import settings
 from app.core.db import engine
@@ -84,12 +94,46 @@ COPIED = (
 COPIED_BUILD = (
     *("additional_contexts", "args", "context", "dockerfile", "dockerfile_inline", "target"),
 )
+# An address in the built frontend that leads away from the site that serves it.
+LOCAL_ADDRESS = r"//(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1?\]|host\.docker\.internal):\d+"
+API_ADDRESS = r"""(\bbaseURL\s*:\s*["'`](\w+:)?//[^"'`\s@]+|//[^"'`\s/@]+/api/v1\b)"""
+EXIT_OK, EXIT_FAILED, EXIT_REFUSED, EXIT_NOT_READY = 0, 1, 3, 4
+
+
+# --- Addresses: these lines are the same in test_site.py and verify_app.py ---------------
 # Settings that send a PostgreSQL client somewhere else than its address says.
 PG_SETTING = re.compile(r"PG(HOST|HOSTADDR|PORT|DATABASE|SERVICE|SERVICEFILE|SYSCONFDIR|OPTIONS)")
 OTHER_DATABASE_SETTING = re.compile(PG_SETTING.pattern + r"|POSTGRES_(DB|HOST|SERVER)")
 POSTGRES_ADDRESS = re.compile(r"postgres\w*(\+\w+)?://", re.I)
 HARMLESS_QUERY = {"application_name", "connect_timeout", "sslmode"}
-EXIT_OK, EXIT_FAILED, EXIT_REFUSED, EXIT_NOT_READY = 0, 1, 3, 4
+
+
+def address_problem(address: str) -> str:
+    """Why a PostgreSQL address may lead somewhere else than its host and path say."""
+    try:
+        parts = urlsplit(address)
+        plain = parts.port is None or parts.port > 0
+        names = {name for name, _ in parse_qsl(parts.query, keep_blank_values=True)}
+    except ValueError:
+        return "is not one plain PostgreSQL address"
+    if not plain or not parts.scheme.startswith("postgres") or not parts.path.strip("/"):
+        return "is not one plain PostgreSQL address"
+    if names - HARMLESS_QUERY or parts.fragment:
+        return "has settings after the database name that can lead to another one"
+    return ""
+
+
+def published_address(listing: str) -> str:
+    """The first address Docker lists for a container's port, as this computer opens it."""
+    found = re.search(r"(?m)^(\S+):([1-9]\d*)$", listing)
+    if not found:
+        return ""
+    # Not `localhost`: another program may answer there on the other IP version.
+    host = {"0.0.0.0": "127.0.0.1", "[::]": "[::1]", "::": "[::1]"}.get(found[1], found[1])
+    return f"http://{host}:{found[2]}"
+
+
+# --- End of the same lines ----------------------------------------------------------------
 
 
 class Stop(Exception):
@@ -236,6 +280,7 @@ class Project:
     user: str = ""
     database: str = ""  # the ID of the container it runs in
     mailpit: str = ""
+    mailbox: str = ""  # Mailpit's address on this computer
     run: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
     @property
@@ -291,17 +336,9 @@ def load_project() -> Project:
 
 def split_address(key: str, value: str):
     """The parts of a PostgreSQL address that leads where its host and path say, only."""
-    try:
-        parts = urlsplit(value)
-        plain = parts.port is None or parts.port > 0
-        names = {name for name, _ in parse_qsl(parts.query, keep_blank_values=True)}
-    except ValueError:
-        plain, names = False, set()
-    if not plain or not parts.scheme.startswith("postgres") or not parts.path.strip("/"):
-        raise refuse(f"the backend's {key} is not one plain PostgreSQL address")
-    if names - HARMLESS_QUERY or parts.fragment:
-        raise refuse(f"{key} has settings after the database name that can lead to another one")
-    return parts
+    if problem := address_problem(value):
+        raise refuse(f"{key} {problem}")
+    return urlsplit(value)
 
 
 def find_database(project: Project) -> None:
@@ -461,6 +498,8 @@ def reaches(text: str, service: str) -> bool:
 def isolated_environment(project: Project, service: dict, changes: dict[str, str]) -> dict:
     """The service's settings, with every way to the real database led to the test one."""
     found = {**environment_of(service), **changes}
+    ports = [str(each.get("published")) for each in project.service("backend").get("ports") or []]
+    outside = "host.docker.internal"
     for key, value in found.items():
         text = str(value or "")
         if OTHER_DATABASE_SETTING.fullmatch(key) or re.search(r"\bdbname\s*=", text):
@@ -473,8 +512,10 @@ def isolated_environment(project: Project, service: dict, changes: dict[str, str
             address = project.database[:12] + address[len(project.host) :]
             led = parts._replace(netloc=login + at + address, path=f"/{DATABASE}")
             found[key] = urlunsplit(led)
-        elif reaches(text, "backend") or (
-            "VITE_API_URL" in changes and reaches(text, "host.docker.internal")
+        elif (
+            reaches(text, "backend")
+            or ("VITE_API_URL" in changes and reaches(text, outside))
+            or any(re.search(rf"{outside}:{port}\b", text) for port in ports)
         ):
             raise refuse(f"{key} leads to the real site's backend")
     return found
@@ -513,12 +554,15 @@ def isolated(project: Project, name: str, role: str, changes: dict[str, str]) ->
     build = service.get("build")
     if not isinstance(build, dict):
         raise refuse(f"`{name}` has no `build` section, so the current code cannot be built")
+    copied = {key: build[key] for key in COPIED_BUILD if build.get(key)}
+    # The site's own pages talk to the site that serves them, whatever the project sets.
+    copied["args"] = {**(build.get("args") or {}), "VITE_API_URL": ""}
     labels = {LABEL: project.name}
     networks = project.service("backend").get("networks") or ["default"]
     return {
         **{key: service[key] for key in COPIED if service.get(key)},
         "image": f"{project.site}:{project.run}-{role}",
-        "build": {**{key: build[key] for key in COPIED_BUILD if build.get(key)}, "labels": labels},
+        "build": {**copied, "labels": labels},
         "pull_policy": "never",
         "labels": {**labels, "traefik.enable": "false"},
         # No aliases: the real services keep their own names.
@@ -529,7 +573,16 @@ def isolated(project: Project, name: str, role: str, changes: dict[str, str]) ->
 
 
 def backend_service(project: Project, port: int = 0) -> dict:
+    backend = project.service("backend")
+    ports = [re.escape(str(each.get("published"))) for each in backend.get("ports") or []]
+    owners = re.compile(rf"//(localhost|127\.0\.0\.1):({'|'.join(ports) or 'none'})\b")
     changes = {
+        # Links a browser follows, such as the page after a payment, stay on the Test Site too.
+        **{
+            key: owners.sub(f"//localhost:{port}", str(value))
+            for key, value in environment_of(backend).items()
+            if owners.search(str(value or ""))
+        },
         **{"SMTP_HOST": project.mailpit[:12], "SMTP_PORT": "1025", "SMTP_USER": ""},
         **{"SMTP_PASSWORD": "", "SMTP_TLS": "false", "SMTP_SSL": "false"},
         # Links in emails lead back to the Test Site, not to the owner's site.
@@ -652,14 +705,36 @@ def remove(project: Project) -> bool:
 # --- Starting it ------------------------------------------------------------------------------
 
 
+def foreign_addresses(project: Project) -> str:
+    """What the built frontend must not contain, as one pattern."""
+    texts = [str((project.service("backend").get("build") or {}).get("args") or "")]
+    for path in (*FRONTEND.glob(".env*"), *PROJECT_ROOT.glob(".env*"), *PROJECT_ROOT.glob("*/Dockerfile*")):
+        if path.is_file():
+            texts.append(path.read_text(encoding="utf-8", errors="replace"))
+    named = re.findall(r"""VITE_API_URL['"]?\s*[:=]\s*['"]?(\w+://[^\s'",}]+)""", "\n".join(texts))
+    # Axios itself contains this one.
+    own = {re.escape(each.rstrip("/")) for each in named} - {"http://localhost"}
+    return "|".join((API_ADDRESS, LOCAL_ADDRESS, *sorted(own)))
+
+
 def prepare(project: Project, service: dict, seed: bool) -> None:
     """Let the app prove that it uses the test database, and only then migrate and seed it."""
     probe = PROBE.replace("MARK", repr(project.mark(project.run)))
+    probe = probe.replace("HAS_FRONTEND", repr((FRONTEND / "src").is_dir()))
+    probe = probe.replace("FOREIGN", repr(foreign_addresses(project))).replace("$", "$$")
     steps = 'python -c "$$0"' + (" && bash scripts/prestart.sh" if seed else "")
     # As the entrypoint, so that one of the project's own cannot write anything first.
     once = {**service, "entrypoint": ["bash", "-c", steps, probe], "command": []}
     container = launch(project, "dev-ready-prepare", once)
     code = finished(project, container, 900)
+    if code == WRONG_FRONTEND:
+        said = re.search(r"(?m)^\s*frontend: (.*)$", log_of(project, container))
+        raise Stop(
+            EXIT_REFUSED,
+            f"the built frontend {said[1] if said else 'contains a fixed address'}, so clicks "
+            "could reach another site than the Test Site. Let the frontend use the address in "
+            "VITE_API_URL only. No Test Site was started",
+        )
     if code == WRONG_DATABASE:
         raise Stop(
             EXIT_REFUSED,
@@ -758,8 +833,15 @@ def local_playwright() -> list[str] | None:
 
 
 def require_runner(project: Project, build_runner: bool) -> None:
-    """Without a local Playwright, the project's image has to be known and safe to copy."""
+    """Know how the suite can run, and where it reads emails, before anything is built."""
     if local_playwright():
+        listed = run([project.docker, "port", project.mailpit, "8025"])
+        project.mailbox = published_address(listed.stdout) if listed.returncode == 0 else ""
+        if not project.mailbox:
+            raise refuse(
+                "Mailpit's port 8025 is not open on this computer, so tests that read emails "
+                "could read those of another project"
+            )
         return
     if not project.service("playwright"):
         raise Stop(EXIT_NOT_READY, "Playwright is not installed: run `bun install`, then try again")
@@ -790,9 +872,7 @@ def run_suite(project: Project, url: str, container: str, arguments: list[str]) 
     env.update(PLAYWRIGHT_BASE_URL=url, VITE_API_URL=url)
     env["PLAYWRIGHT_HTML_OPEN"] = "never"  # a report server would keep the site alive
     env["DATABASE_URL"] = ""  # a test that opens the database itself must not find the real one
-    for entry in project.service("mailpit").get("ports") or []:
-        if entry.get("target") == 8025 and entry.get("published"):
-            env["MAILPIT_HOST"] = f"http://localhost:{entry['published']}"
+    env["MAILPIT_HOST"] = project.mailbox
     return stream([*local, "playwright", "test", *arguments], FRONTEND, env)
 
 

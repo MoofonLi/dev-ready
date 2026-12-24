@@ -1,6 +1,6 @@
 # FR-96–FR-98 — v1.7.3: Checks that leave no trace, and diagnosis on the real database
 
-Status: **Accepted** by Moofon (2026-12-24), **amended during review** (2026-12-24): item 8, the guard exception, is dropped, and the Test Site refuses every setup it cannot keep apart from the real data for certain. Scoped as patch release v1.7.3.
+Status: **Accepted** by Moofon (2026-12-24), **amended during review** (2026-12-24): item 8, the guard exception, is dropped, and the Test Site refuses every setup it cannot keep apart from the real data for certain. A second review the same day added item 10 and made items 1, 4, and 9 stricter. Scoped as patch release v1.7.3.
 
 Governing decisions: [ADR-037](../../decisions/adr-037-evidence-verification-docker-guards-and-guardrail-ratchet.md) and [ADR-041](../../decisions/adr-041-project-scoped-compose-identity-and-guard-parsing.md). This spec changes none of their trade-offs.
 
@@ -26,13 +26,15 @@ In the [after-launch test](../../benchmarks/after-launch/results.md) the side wi
    - `stop` removes the container, the image, and the database. It touches nothing else, and refuses when `app_e2e` is the database the project itself uses.
    - Only what carries an explicit mark (database comment, container and image labels) is its own. An `app_e2e` without the mark is refused and left alone.
    - Before the first write, the app itself connects and has to show, by reading the mark, that it reached `app_e2e` on the project's own database container. Setups that cannot be kept apart for certain are refused with exit 3 and one sentence saying why. The browser runner is isolated like the backend.
+   - Its frontend is always built to talk to the site that serves it, whatever Compose, `.env` files, or the Dockerfile say. A built frontend that still contains another address of an API, or a port of this computer, is refused before an address is printed. Backend settings that name the owner's site at its published port name the Test Site instead.
+   - Local browser tests read email from the port this project's own Mailpit container publishes.
    - The site listens on the loopback address only, on Linux also on Docker's bridge gateway when it is found.
 2. The `verify` skill and the generated `AGENTS.md` send the browser suite, and any browser walk that creates or changes records, to the Test Site. The owner's site is only looked at.
 3. The upstream Playwright files stay unedited.
 
 ### FR-97: diagnose on the real database
 
-4. `verify_app.py` gains `--only <layer>[,<layer>]`.
+4. `verify_app.py` gains `--only <layer>[,<layer>]`. Without `--base-url` and `--mailpit-url`, `live_health` asks the ports that this project's running containers publish. When they are not known it is a `SKIP`, never a pass from a default port.
 5. The generated `AGENTS.md` and the `verify` skill gain one rule for "something is broken": read the logs, run `--only live_health,alembic_migrations` on the real stack, then repeat the failing action on `test_site.py start --copy-data`. Passing tests on `app_test` never prove that the real database is healthy.
 
 ### FR-98: less work for small changes, and cleaning up
@@ -40,7 +42,8 @@ In the [after-launch test](../../benchmarks/after-launch/results.md) the side wi
 6. `verify_app.py --changed` skips the backend checks when nothing under `backend/` or in the root dependency and Compose files changed, and the frontend checks likewise. A skipped layer is reported as `SKIP (no change)`. When Git cannot tell, everything runs. A backend container that runs other code, scripts, or dependencies than the project never gives a pass. `/deploy` and the first `/verify` of a feature always run everything.
 7. The skill asks for one full or `--changed` run at the end, single tests while working, and one screenshot per changed screen. The Second Review rule is unchanged.
 8. *Dropped during review.* The guard was to let `dropdb` and `DROP DATABASE` pass for plainly named test databases. Review found ways around every version of that rule, and `test_site.py` removes its own database without the guard ever seeing it. The guard stays the v1.7.2 file, byte for byte, and the skill tells the agent to use the Test Site instead of making test databases.
-9. The generated backend test command goes through `verify_app.py`, which selects `app_test`, lets the app show that it is connected to it, and refuses when `app_test` is the project's real database. `--test <path>` runs single backend tests the same way.
+9. The generated backend test command goes through `verify_app.py`, which first judges the app's own settings by the same rule as the Test Site and asks the app which database and server they reach. It refuses when that is `app_test`, is not this project's `db` container, or cannot be read. Then it selects `app_test` and lets the app show that it arrived there. `app_test` stays for the next run. `--test <path>` runs single backend tests the same way.
+10. The tests copied into the backend container by an earlier run are cleared first, so a renamed or deleted test just works. Mounted folders are neither cleared nor written to.
 
 ## Testing Decisions
 
