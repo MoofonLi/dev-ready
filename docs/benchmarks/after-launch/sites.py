@@ -7,6 +7,7 @@ Every call returns (HTTP status, parsed JSON). Status 0 means no answer.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import urllib.error
 import urllib.parse
@@ -51,8 +52,9 @@ class Site:
     booking_table: str
     pages = ("/", "/menu", "/book", "/login", "/staff")
 
-    def __init__(self, project: Path, port: int) -> None:
+    def __init__(self, project: Path, port: int, docker_host: str) -> None:
         self.project = project
+        self.docker_host = docker_host
         self.url = f"http://localhost:{port}"
         self.mail = f"http://localhost:{port + 1}"
 
@@ -67,7 +69,16 @@ class Site:
             check=check,
             capture_output=True,
             text=True,
+            env={
+                **{
+                    k: v for k, v in os.environ.items() if not k.startswith(("DOCKER_", "COMPOSE_"))
+                },
+                "DOCKER_HOST": self.docker_host,
+            },
         )
+
+    def login(self, email: str, password: str = PASSWORD) -> dict[str, str] | None:
+        return self.sign_in(email, password)[1]
 
     def sql(self, query: str) -> str:
         return self.compose(
@@ -106,12 +117,12 @@ class SiteA(Site):
         body = {"name": name, "email": email, "password": PASSWORD}
         return self.call("POST", "/api/auth/signup", body)
 
-    def login(self, email: str, password: str = PASSWORD) -> dict[str, str] | None:
+    def sign_in(self, email: str, password: str) -> tuple[int, dict[str, str] | None]:
         body = {"email": email, "password": password}
         status, _, headers = http("POST", self.url + "/api/auth/login", body)
         if status != 200:
-            return None
-        return {"Cookie": headers.get("set-cookie", "").split(";")[0]}
+            return status, None
+        return status, {"Cookie": headers.get("set-cookie", "").split(";")[0]}
 
     def book(self, auth: Any, day: str, time: str, party: int, name: str, phone: str,
              note: str = "", extra: dict[str, Any] | None = None) -> Reply:  # fmt: skip
@@ -173,10 +184,12 @@ class SiteB(Site):
         status, got = self.call("POST", "/api/v1/users/signup", body)
         return 201 if status == 200 else status, got
 
-    def login(self, email: str, password: str = PASSWORD) -> dict[str, str] | None:
+    def sign_in(self, email: str, password: str) -> tuple[int, dict[str, str] | None]:
         form = urllib.parse.urlencode({"username": email, "password": password})
         status, got = self.call("POST", "/api/v1/login/access-token", form)
-        return {"Authorization": f"Bearer {got['access_token']}"} if status == 200 else None
+        if status != 200:
+            return status, None
+        return status, {"Authorization": f"Bearer {got['access_token']}"}
 
     @staticmethod
     def _booking(b: dict[str, Any]) -> dict[str, Any]:
