@@ -21,6 +21,7 @@ TanStack Query TanStack Router TanStack Table react-hook-form zod
 Docker Compose Traefik
 database
 python3 .agents/start/start_app.py docker compose watch db mailpit
+python3 .agents/skills/verify/scripts/verify_app.py python3 .agents/skills/verify/scripts/test_site.py
 scripts/prestart.sh scripts/tests-start.sh scripts/lint.sh scripts/format.sh scripts/generate-client.sh
 fastapi dev app/main.py bun install bun run dev pytest with coverage
 biome check ./ biome format --write ./
@@ -169,6 +170,7 @@ strict = true
     )
     (project / "backend" / "app" / "core" / "config.py").write_text(
         'API_V1_STR: str = "/api/v1"\n'
+        "DATABASE_URL: PostgresDsn\n"
         'FRONTEND_HOST: str = "http://localhost:5173"\n'
         'FASTAPI_ENV: Literal["development"] | None = None\n'
         "FIRST_SUPERUSER: EmailStr\n"
@@ -181,6 +183,7 @@ strict = true
         encoding="utf-8",
     )
     (project / "backend" / "app" / "core" / "db.py").write_text(
+        "engine = create_engine(str(settings.DATABASE_URL))\n"
         "select(User).where(User.email == settings.FIRST_SUPERUSER)\n"
         "if not user:\n"
         "password=settings.FIRST_SUPERUSER_PASSWORD\n"
@@ -256,11 +259,12 @@ strict = true
     )
     (project / "compose.override.yml").write_text(
         "services:\n  db:\n  mailpit:\n  watch:\n"
-        '  mailpit:\n    ports:\n      - "8025:8025"\n'
+        '  mailpit:\n    ports:\n      - "8025:8025"\n      - "1025:1025"\n'
         '  backend:\n    ports:\n      - "8000:8000"\n'
         '    environment:\n      SMTP_HOST: "mailpit"\n'
         '      SMTP_PORT: "1025"\n      SMTP_TLS: "false"\n'
-        "  playwright:\n    build:\n      dockerfile: frontend/Dockerfile.playwright\n",
+        "  playwright:\n    build:\n      dockerfile: frontend/Dockerfile.playwright\n"
+        "    environment:\n      - MAILPIT_HOST=http://mailpit:8025\n",
         encoding="utf-8",
     )
     (project / "scripts").mkdir(exist_ok=True)
@@ -355,7 +359,7 @@ _VERIFY_SKILL_TEXT = (
     "FastAPI serves the built frontend at `http://localhost:8000`; Mailpit at "
     "`http://localhost:8025`. Start with `docker compose watch`. Log in with "
     "`FIRST_SUPERUSER` and `FIRST_SUPERUSER_PASSWORD` from `.env`.\n"
-    "Run `PLAYWRIGHT_BASE_URL=http://localhost:8000 bunx playwright test`; add tests in "
+    "Run `python3 .agents/skills/verify/scripts/test_site.py test` on `app_e2e`; add tests in "
     "`frontend/tests/`.\n"
     "Checks `/api/v1/utils/health-check/`, `scripts/lint.sh` (mypy, ty, ruff), "
     "`scripts/tests-start.sh` (pytest with coverage), and `tsc -p tsconfig.build.json` + "
@@ -366,6 +370,14 @@ _VERIFY_SKILL_TEXT = (
 _VERIFY_RUNNER_TEXT = (
     'HEALTH = "/api/v1/utils/health-check/"\n'
     'URL = "${DATABASE_URL%/*}/app_test"  # createdb, backend:/app/backend/tests\n'
+    'LAYERS = ("live_health", "alembic_migrations")\n'
+)
+_TEST_SITE_TEXT = (
+    'DATABASE = "app_e2e"  # --copy-data\n'
+    'PROBE = "from app.core.db import engine"\n'
+    'PREPARE = "bash scripts/prestart.sh"; HEALTH = "/api/v1/utils/health-check/"\n'
+    'BACKEND = {"FRONTEND_HOST": url, "SMTP_HOST": "mailpit", "SMTP_PORT": "1025"}\n'
+    'SUITE = ("PLAYWRIGHT_BASE_URL", "VITE_API_URL", "MAILPIT_HOST")\n'
 )
 
 
@@ -389,11 +401,17 @@ def _write_verify_sources(project: Path) -> None:
     (skill.parent / "scripts").mkdir(parents=True)
     skill.write_text(_VERIFY_SKILL_TEXT, encoding="utf-8")
     (skill.parent / "scripts" / "verify_app.py").write_text(_VERIFY_RUNNER_TEXT, encoding="utf-8")
+    (skill.parent / "scripts" / "test_site.py").write_text(_TEST_SITE_TEXT, encoding="utf-8")
     (project / "frontend" / "playwright.config.ts").write_text(
         "const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:5173'\n",
         encoding="utf-8",
     )
-    (project / "frontend" / "tests").mkdir(exist_ok=True)
+    utils = project / "frontend" / "tests" / "utils"
+    utils.mkdir(parents=True, exist_ok=True)
+    (utils / "privateApi.ts").write_text(
+        "OpenAPI.BASE = `${process.env.VITE_API_URL}`\n", encoding="utf-8"
+    )
+    (utils / "mailpit.ts").write_text("const host = process.env.MAILPIT_HOST\n", encoding="utf-8")
     (project / "backend" / "Dockerfile").write_text(
         "FROM oven/bun:1 AS frontend-build\nRUN bun run build\nFROM python:3.14\n"
         "COPY --from=frontend-build /app/backend/app/frontend /app/backend/app/frontend\n"
@@ -1044,7 +1062,29 @@ def test_verify_playwright_base_url_drift_fails_guard(tmp_path: Path) -> None:
     )
 
     failures = check_stack_facts.check_stack_facts(project)
-    assert any("verify skill Playwright" in f for f in failures)
+    assert any("Test Site browser suite settings" in f for f in failures)
+
+
+@pytest.mark.parametrize(
+    ("path", "old", "new", "label"),
+    [
+        ("frontend/tests/utils/mailpit.ts", "MAILPIT_HOST", "MAIL", "browser suite settings"),
+        ("frontend/tests/utils/privateApi.ts", "VITE_API_URL", "API", "browser suite settings"),
+        ("backend/app/core/db.py", "engine = create_engine(", "db = make(", "second backend"),
+        ("compose.yml", "@db:5432/app", "@db:5432/main", "second backend"),
+    ],
+)
+def test_test_site_upstream_drift_fails_guard(
+    tmp_path: Path, path: str, old: str, new: str, label: str
+) -> None:
+    project = _write_project(tmp_path)
+    source = project / path
+    text = source.read_text(encoding="utf-8")
+    assert old in text
+    source.write_text(text.replace(old, new), encoding="utf-8")
+
+    failures = check_stack_facts.check_stack_facts(project)
+    assert any(f"Test Site {label}" in f for f in failures)
 
 
 def test_verify_test_database_claim_tracks_upstream_conftest(tmp_path: Path) -> None:

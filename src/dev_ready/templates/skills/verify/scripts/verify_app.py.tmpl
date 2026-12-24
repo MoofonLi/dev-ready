@@ -15,6 +15,10 @@ layer, so a completion claim rests on what actually ran:
 8. ast_grep            when the project has `sgconfig.yml`: its rules find no error
 9. screenshots         every --screenshot is a real image under .scratch/evidence/
 
+`--only live_health,alembic_migrations` runs just the named layers. `--changed` skips
+backend_checks and frontend_checks when no file they depend on changed since they last
+passed here; when Git cannot tell, they run.
+
 Standard library only. It never installs anything and never starts or stops the
 app's containers (`.agents/start/start_app.py` starts the app); the Secret Scan runs one
 throwaway gitleaks container. Backend tests run against a separate `app_test`
@@ -27,6 +31,7 @@ Exit code: 0 when no layer failed, 1 when any layer failed.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -37,9 +42,9 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Callable, Literal
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 BACKEND = PROJECT_ROOT / "backend"
@@ -72,6 +77,8 @@ class Layer:
     name: str
     status: Literal["PASS", "FAIL", "SKIP"]
     detail: str
+    reason: str = ""  # shown as `SKIP (<reason>)`
+    counts: bool = field(default=True, repr=False)  # whether `--changed` may rely on this pass
 
 
 @dataclass
@@ -369,9 +376,11 @@ def alembic_migrations() -> Layer:
         return Layer(
             "alembic_migrations",
             "FAIL",
-            "`alembic check` found model changes without a migration (or the database "
-            "is not upgraded). From `backend/`, run `uv run alembic revision "
-            '--autogenerate -m "<change>"`, review it, then `uv run alembic upgrade head`:\n'
+            "`alembic check` found that the models and the real database differ. If you "
+            "changed a model, it has no migration yet: from `backend/`, run `uv run alembic "
+            'revision --autogenerate -m "<change>"`, review it, then `uv run alembic upgrade '
+            "head`. If you did not change a model, the database itself was changed: that is a "
+            "fault to explain to the user, not a migration to generate:\n"
             + tail(check.output),
         )
     return Layer("alembic_migrations", "PASS", f"1 head; `alembic check` clean ({where})")
@@ -419,8 +428,28 @@ def run_with_test_db(
     return run(command, cwd=cwd, timeout=1200, env=env)
 
 
+def container_runs_this_code() -> bool | None:
+    """Whether the running backend has the code on disk; None when it cannot be told."""
+    listed = run(
+        backend_exec(
+            "sh", "-c", "cd /app/backend && find app -name '*.py' -type f -exec sha256sum {} +"
+        ),
+        timeout=60,
+    )
+    if listed.returncode != 0:
+        return None
+    inside = {tuple(line.split(None, 1)[::-1]) for line in listed.output.splitlines() if line}
+    outside = {
+        (path.relative_to(BACKEND).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest())
+        for path in (BACKEND / "app").rglob("*.py")
+    }
+    return inside == outside
+
+
 def backend_checks() -> Layer:
+    current: bool | None = True  # whether what was checked is what is on disk
     if service_running("backend"):
+        current = container_runs_this_code()
         if (BACKEND / "tests").is_dir():
             copy = run(
                 [
@@ -474,11 +503,15 @@ def backend_checks() -> Layer:
         )
     if failures:
         return Layer("backend_checks", "FAIL", "\n".join(failures))
-    return Layer(
-        "backend_checks",
-        "PASS",
-        f"lint.sh passed; tests: {test_counts(tests.output)} ({where})",
-    )
+    detail = f"lint.sh passed; tests: {test_counts(tests.output)} ({where})"
+    if current is False:
+        detail += (
+            "; NOTE: the container runs older code than backend/app, so this says nothing about "
+            "your latest change. Run `python3 .agents/start/start_app.py`, then check again"
+        )
+    layer = Layer("backend_checks", "PASS", detail)
+    layer.counts = current is True
+    return layer
 
 
 # --- Layer 6: frontend lint, types, and build ---------------------------------
@@ -495,7 +528,13 @@ def frontend_checks(skip_docker_build: bool) -> Layer:
     runner = bunx()
     installed = (FRONTEND / "node_modules").is_dir() or (PROJECT_ROOT / "node_modules").is_dir()
     if runner and installed:
-        lint = run([*runner, "biome", "check", "./"], cwd=FRONTEND, timeout=300)
+        # Playwright leaves reports and a login file behind that git ignores; so does Biome.
+        ignores = (
+            ("--vcs-enabled=true", "--vcs-client-kind=git", "--vcs-use-ignore-file=true")
+            if (FRONTEND / ".gitignore").is_file()
+            else ()
+        )
+        lint = run([*runner, "biome", "check", "./", *ignores], cwd=FRONTEND, timeout=300)
         types = run([*runner, "tsc", "-p", "tsconfig.build.json"], cwd=FRONTEND, timeout=600)
         failures = [
             f"`{label}` failed:\n{tail(outcome.output)}"
@@ -653,7 +692,107 @@ def screenshots(paths: list[str]) -> Layer:
     return Layer("screenshots", "PASS", f"{len(paths)} screenshot(s): " + ", ".join(paths))
 
 
+# --- What changed since a layer last passed --------------------------------------
+
+# Compose, dependency, and environment files at the root can change either side.
+ROOT_INPUTS = (
+    *("pyproject.toml", "uv.lock", ".python-version", "package.json", "bun.lock", "bunfig.toml"),
+    *(".env", ".dockerignore", ":(glob)compose*.yml", ":(glob)compose*.yaml"),
+    *(":(glob)docker-compose*.yml", ":(glob)docker-compose*.yaml"),
+)
+INPUTS = {
+    "backend_checks": ("backend", *ROOT_INPUTS),
+    "frontend_checks": ("frontend", "packages", "backend/Dockerfile", *ROOT_INPUTS),
+}
+
+
+def git_output(*arguments: str) -> str | None:
+    if shutil.which("git") is None:
+        return None
+    outcome = run(["git", *arguments], timeout=60)
+    return outcome.output if outcome.returncode == 0 else None
+
+
+def fingerprint(layer: str) -> str | None:
+    """One value for the content of every file a layer depends on, committed or not."""
+    listed = git_output("ls-files", "-z", "-co", "--exclude-standard", "--", *INPUTS[layer])
+    if not listed:
+        return None
+    total = hashlib.sha256()
+    # `.env` counts even when the project keeps it out of git.
+    for name in sorted({".env", *filter(None, listed.split("\0"))}):
+        path = PROJECT_ROOT / name
+        try:
+            content = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "-"
+        except OSError:
+            return None
+        total.update(f"{name}\0{content}\0".encode("utf-8", "surrogateescape"))
+    return total.hexdigest()
+
+
+def record_path() -> Path | None:
+    inside = git_output("rev-parse", "--git-path", "dev-ready-verify.json")
+    return PROJECT_ROOT / inside if inside else None
+
+
+def passes() -> dict[str, str]:
+    """The fingerprint each layer had when it last passed on this computer."""
+    path = record_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path else None
+    except (OSError, ValueError):
+        data = None
+    return data if isinstance(data, dict) else {}
+
+
+def remember(layer: Layer, before: str | None) -> None:
+    path = record_path()
+    if path is None:
+        return
+    known = passes()
+    known.pop(layer.name, None)
+    if layer.status == "PASS" and layer.counts and before:
+        known[layer.name] = before
+    try:
+        path.write_text(json.dumps(known), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def tracked(name: str, check: Callable[[], Layer], changed_only: bool) -> Layer:
+    """Run a layer and remember what it passed on, or skip it when nothing changed."""
+    before = fingerprint(name)
+    if changed_only and before and passes().get(name) == before:
+        return Layer(name, "SKIP", "nothing it checks changed since it last passed", "no change")
+    layer = check()
+    remember(layer, before)
+    return layer
+
+
 # --- Report -------------------------------------------------------------------
+
+
+def layer_names(value: str) -> list[str]:
+    names = [name.strip() for name in value.split(",")]
+    if unknown := [name for name in names if name not in LAYERS]:
+        raise argparse.ArgumentTypeError(
+            f"unknown layer {unknown[0]!r}; choose from {', '.join(LAYERS)}"
+        )
+    return names
+
+
+LAYERS = (
+    *("guard_rules", "secret_scan", "live_health", "alembic_migrations", "backend_checks"),
+    *("frontend_checks", "knip", "ast_grep", "screenshots"),
+)
+
+
+def not_chosen(name: str) -> Layer:
+    return Layer(name, "SKIP", "this project does not use it")
+
+
+def shown(layer: Layer) -> dict[str, str]:
+    return {key: value for key, value in asdict(layer).items() if key != "counts"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -663,37 +802,58 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default="http://localhost:8000")
     parser.add_argument("--mailpit-url", default="http://localhost:8025")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--only", type=layer_names, metavar="LAYER[,LAYER]", help="run only these layers"
+    )
+    parser.add_argument(
+        "--changed",
+        action="store_true",
+        help="skip backend or frontend checks when nothing they check changed since they passed",
+    )
     options = parser.parse_args(argv)
 
     ensure_evidence_dir()
-    layers = [
-        guard_rules(),
-        secret_scan(),
-        live_health(options.base_url.rstrip("/"), options.mailpit_url.rstrip("/")),
-        alembic_migrations(),
-        backend_checks(),
-        frontend_checks(options.skip_docker_build),
-        *([knip()] if knip_configured() else []),
-        *([ast_grep()] if ast_grep_configured() else []),
-        screenshots(options.screenshot),
-    ]
+    checks: dict[str, Callable[[], Layer]] = {
+        "guard_rules": guard_rules,
+        "secret_scan": secret_scan,
+        "live_health": lambda: live_health(
+            options.base_url.rstrip("/"), options.mailpit_url.rstrip("/")
+        ),
+        "alembic_migrations": alembic_migrations,
+        "backend_checks": lambda: tracked("backend_checks", backend_checks, options.changed),
+        "frontend_checks": lambda: tracked(
+            "frontend_checks",
+            lambda: frontend_checks(options.skip_docker_build),
+            options.changed,
+        ),
+        "knip": knip if knip_configured() else lambda: not_chosen("knip"),
+        "ast_grep": ast_grep if ast_grep_configured() else lambda: not_chosen("ast_grep"),
+        "screenshots": lambda: screenshots(options.screenshot),
+    }
+    if options.only:
+        chosen = [name for name in LAYERS if name in options.only]
+    else:
+        optional = {"knip": knip_configured(), "ast_grep": ast_grep_configured()}
+        chosen = [name for name in LAYERS if optional.get(name, True)]
+    layers = [checks[name]() for name in chosen]
     counts = {
         status: sum(layer.status == status for layer in layers)
         for status in ("PASS", "FAIL", "SKIP")
     }
     if options.json:
-        print(
-            json.dumps({"layers": [asdict(layer) for layer in layers], "summary": counts}, indent=2)
-        )
+        print(json.dumps({"layers": [shown(layer) for layer in layers], "summary": counts}, indent=2))
     else:
         print("Verification report (/verify)")
         for layer in layers:
-            print(f"{layer.status:<4}  {layer.name}: {layer.detail}")
+            status = f"{layer.status} ({layer.reason})" if layer.reason else layer.status
+            print(f"{status:<4}  {layer.name}: {layer.detail}")
         print(f"Summary: {counts['PASS']} PASS, {counts['FAIL']} FAIL, {counts['SKIP']} SKIP")
         print(
             "Report every layer to the user: link the screenshots, give the test counts, "
             "and state each SKIP and its reason. Never present a SKIP as a pass."
         )
+        if options.only:
+            print("Only the layers above ran; this is not a full /verify.")
     return 1 if counts["FAIL"] else 0
 
 

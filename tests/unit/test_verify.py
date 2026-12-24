@@ -222,6 +222,7 @@ def test_verify_rejects_missing_canonical_rules(tmp_path: Path) -> None:
         ".agents/hooks/project-rules.json",
         ".agents/skills/verify/SKILL.md",
         ".agents/skills/verify/scripts/verify_app.py",
+        ".agents/skills/verify/scripts/test_site.py",
         ".agents/start/start_app.py",
         ".agents/skills/guide/SKILL.md",
         ".agents/skills/second-review/SKILL.md",

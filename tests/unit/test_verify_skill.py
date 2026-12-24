@@ -8,6 +8,7 @@ ephemeral ``127.0.0.1`` HTTP stubs and stub ``docker`` / ``bunx`` binaries on
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -178,7 +179,10 @@ def test_verify_skill_ships_model_and_user_invocable(project: Path) -> None:
         "docker compose watch",
         "python3 .agents/start/start_app.py",
         "--stop-conflicting",
-        "PLAYWRIGHT_BASE_URL=http://localhost:8000 bunx playwright test",
+        "scripts/test_site.py test",
+        "scripts/test_site.py start --copy-data",
+        "--only live_health,alembic_migrations",
+        "--changed",
         ".scratch/evidence/",
         "Verification Evidence",
         "ask the user before downloading",
@@ -469,6 +473,16 @@ def test_local_bun_runs_biome_and_strict_tsc(
     assert "bunx tsc -p tsconfig.build.json" in calls
 
 
+@POSIX_ONLY
+def test_biome_ignores_what_a_browser_run_leaves_behind(project: Path, tmp_path: Path) -> None:
+    (project / "frontend" / "node_modules").mkdir(parents=True)
+    (project / "frontend" / ".gitignore").write_text("/test-results/\n", encoding="utf-8")
+
+    _verify(project, _env(tmp_path, bunx=[("", "", 0)]), "--only", "frontend_checks")
+
+    assert "biome check ./ --vcs-enabled=true" in _calls(tmp_path)
+
+
 # --- Screenshot evidence ------------------------------------------------------------
 
 
@@ -529,6 +543,225 @@ def test_an_existing_evidence_gitignore_gains_the_wildcard(project: Path, tmp_pa
     _verify(project, _env(tmp_path))
 
     assert (evidence / ".gitignore").read_text(encoding="utf-8") == "*.tmp\n*\n"
+
+
+# --- One layer, or only what changed (FR-97, FR-98) ------------------------------------------
+
+
+def _project_code(project: Path) -> None:
+    for relative, text in {
+        "backend/app/main.py": "app = 1\n",
+        "frontend/src/main.tsx": "export {}\n",
+        "pyproject.toml": "[project]\n",
+        "bun.lock": "{}\n",
+        "compose.yml": "services: {}\n",
+        "docs/notes.md": "x\n",
+    }.items():
+        (project / relative).parent.mkdir(parents=True, exist_ok=True)
+        (project / relative).write_text(text, encoding="utf-8")
+    _commit_all(project)
+
+
+def _current_container(project: Path) -> tuple[str, str, int]:
+    """What `sha256sum` prints in a container that runs exactly the code on disk."""
+    lines = [
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  "
+        f"{path.relative_to(project / 'backend').as_posix()}"
+        for path in sorted((project / "backend" / "app").rglob("*.py"))
+    ]
+    return ("sha256sum", "\n".join(lines), 0)
+
+
+def _changed(project: Path, tmp_path: Path, *args: str) -> dict[str, dict[str, str]]:
+    """Run `--changed` and return the layers, with a container that is up to date."""
+    env = _env(tmp_path, docker=_docker(_current_container(project)))
+    return _verify(project, env, "--changed", *args)[1]
+
+
+@POSIX_ONLY
+def test_only_runs_the_named_layers_against_the_real_stack(project: Path, tmp_path: Path) -> None:
+    drift = ("alembic check", "New upgrade operations detected: remove_column booking_source", 1)
+
+    result, layers = _verify(
+        project, _env(tmp_path, docker=_docker(drift)), "--only", "live_health,alembic_migrations"
+    )
+
+    assert result.returncode == 1
+    assert list(layers) == ["live_health", "alembic_migrations"]
+    assert layers["alembic_migrations"]["status"] == "FAIL"
+    assert "booking_source" in layers["alembic_migrations"]["detail"]
+    # Nobody changed a model: making a migration would write the fault into the code.
+    assert "did not change a model" in layers["alembic_migrations"]["detail"]
+    for forbidden in ("tests-start.sh", "createdb", "compose build", " run "):
+        assert forbidden not in _calls(tmp_path)
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("value", ["alembic", "", "live_health,,x"])
+def test_only_rejects_an_unknown_layer(project: Path, tmp_path: Path, value: str) -> None:
+    result = subprocess.run(
+        [sys.executable, str(project / RUNNER), "--only", value],
+        capture_output=True,
+        text=True,
+        cwd=project,
+        env=_env(tmp_path),
+        timeout=60,
+        check=False,
+    )
+
+    assert result.returncode == 2
+    assert "alembic_migrations" in result.stderr
+
+
+@POSIX_ONLY
+def test_only_names_a_tool_the_project_does_not_have(project: Path, tmp_path: Path) -> None:
+    (project / "frontend" / "knip.json").unlink(missing_ok=True)
+
+    result, layers = _verify(project, _env(tmp_path), "--only", "knip")
+
+    assert result.returncode == 0
+    assert layers["knip"]["status"] == "SKIP"
+
+
+@POSIX_ONLY
+def test_the_first_changed_run_runs_everything(project: Path, tmp_path: Path) -> None:
+    _project_code(project)
+
+    layers = _changed(project, tmp_path)
+
+    assert layers["backend_checks"]["status"] == "PASS"
+    assert layers["frontend_checks"]["status"] == "PASS"
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(
+    ("relative", "backend", "frontend"),
+    [
+        (None, False, False),
+        ("docs/notes.md", False, False),
+        ("backend/app/main.py", True, False),
+        ("backend/app/new.py", True, False),
+        ("frontend/src/main.tsx", False, True),
+        ("frontend/tests/new.spec.ts", False, True),
+        ("pyproject.toml", True, True),
+        ("bun.lock", True, True),
+        ("compose.yml", True, True),
+        ("compose.override.yml", True, True),
+        (".env", True, True),
+    ],
+)
+@pytest.mark.parametrize("committed", [False, True])
+def test_changed_runs_only_the_side_that_changed_since_it_last_passed(
+    project: Path,
+    tmp_path: Path,
+    relative: str | None,
+    backend: bool,
+    frontend: bool,
+    committed: bool,
+) -> None:
+    _project_code(project)
+    _changed(project, tmp_path)
+    if relative is not None:
+        (project / relative).parent.mkdir(parents=True, exist_ok=True)
+        (project / relative).write_text("changed\n", encoding="utf-8")
+        if committed:  # a commit is still unchecked work
+            _commit_all(project)
+
+    layers = _changed(project, tmp_path)
+
+    for name, ran in (("backend_checks", backend), ("frontend_checks", frontend)):
+        assert layers[name]["status"] == ("PASS" if ran else "SKIP"), layers[name]
+        assert layers[name]["reason"] == ("" if ran else "no change")
+    assert layers["alembic_migrations"]["status"] == "PASS"  # the cheap layers always run
+    assert layers["guard_rules"]["status"] == "PASS"
+
+
+@POSIX_ONLY
+def test_the_text_report_says_no_change(project: Path, tmp_path: Path) -> None:
+    _project_code(project)
+    _changed(project, tmp_path)
+    result = subprocess.run(
+        [sys.executable, str(project / RUNNER), "--changed", "--base-url", CLOSED_URL],
+        capture_output=True,
+        text=True,
+        cwd=project,
+        env=_env(tmp_path, docker=_docker(_current_container(project))),
+        timeout=60,
+        check=False,
+    )
+
+    assert "SKIP (no change)  backend_checks" in result.stdout
+    assert "SKIP (no change)  frontend_checks" in result.stdout
+
+
+@POSIX_ONLY
+def test_a_deleted_file_is_a_change(project: Path, tmp_path: Path) -> None:
+    _project_code(project)
+    (project / "backend" / "app" / "old.py").write_text("x = 1\n", encoding="utf-8")
+    _changed(project, tmp_path)
+    (project / "backend" / "app" / "old.py").unlink()
+
+    assert _changed(project, tmp_path)["backend_checks"]["status"] == "PASS"
+
+
+@POSIX_ONLY
+def test_a_failed_check_is_never_skipped_next_time(project: Path, tmp_path: Path) -> None:
+    _project_code(project)
+    _changed(project, tmp_path)
+    current = _current_container(project)
+    failing = ("scripts/tests-start.sh", "== 1 failed, 2 passed in 1s ==", 1)
+    _verify(project, _env(tmp_path, docker=_docker(failing, current)))
+
+    assert _changed(project, tmp_path)["backend_checks"]["status"] == "PASS"  # it ran again
+
+
+@POSIX_ONLY
+def test_a_pass_on_older_code_in_the_container_does_not_count(
+    project: Path, tmp_path: Path
+) -> None:
+    _project_code(project)
+    stale = _current_container(project)
+    (project / "backend" / "app" / "main.py").write_text("app = 2\n", encoding="utf-8")
+    env = _env(tmp_path, docker=_docker(stale))
+
+    _, layers = _verify(project, env)
+    assert "older code" in layers["backend_checks"]["detail"]
+
+    assert _changed(project, tmp_path)["backend_checks"]["status"] == "PASS"
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize("broken", ["no-repository", "no-git", "bad-record"])
+def test_when_git_cannot_tell_everything_runs(
+    project: Path, tmp_path: Path, broken: str
+) -> None:
+    _project_code(project)
+    _changed(project, tmp_path)
+    env = _env(tmp_path, docker=_docker(_current_container(project)))
+    if broken == "no-repository":
+        shutil.rmtree(project / ".git")
+    elif broken == "no-git":
+        (tmp_path / "bin" / "git").unlink()
+    else:
+        (project / ".git" / "dev-ready-verify.json").write_text("[1", encoding="utf-8")
+
+    _, layers = _verify(project, env, "--changed")
+
+    assert layers["backend_checks"]["status"] == "PASS"
+    assert layers["frontend_checks"]["status"] == "PASS"
+
+
+@POSIX_ONLY
+def test_without_changed_everything_runs_even_when_nothing_changed(
+    project: Path, tmp_path: Path
+) -> None:
+    _project_code(project)
+    _changed(project, tmp_path)
+
+    _, layers = _verify(project, _env(tmp_path, docker=_docker(_current_container(project))))
+
+    assert layers["backend_checks"]["status"] == "PASS"
+    assert layers["frontend_checks"]["status"] == "PASS"
 
 
 # --- Secret Scan (FR-85) --------------------------------------------------------------

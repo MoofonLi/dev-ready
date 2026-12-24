@@ -68,6 +68,13 @@ STACK_FACTS: dict[str, SourceFact] = {
         "scripts/prestart.sh",
         "/api/v1/utils/health-check/",
     ),
+    # The Verify Skill's scripts; their upstream claims are GENERATED_CONFIG_FACTS.
+    "python3 .agents/skills/verify/scripts/verify_app.py": _file(
+        ".agents/skills/verify/scripts/verify_app.py", "alembic_migrations", "live_health"
+    ),
+    "python3 .agents/skills/verify/scripts/test_site.py": _file(
+        ".agents/skills/verify/scripts/test_site.py", "app_e2e", "--copy-data"
+    ),
     "db mailpit": _file("compose.override.yml", "db:", "mailpit:"),
     "Mailpit": _file("compose.override.yml", "mailpit:"),
     "scripts/prestart.sh": _file("backend/scripts/prestart.sh", "alembic upgrade head"),
@@ -141,6 +148,7 @@ _HEALTH_CHECK_SOURCES = (
 )
 _VERIFY_SKILL = ".agents/skills/verify/SKILL.md"
 _VERIFY_RUNNER = ".agents/skills/verify/scripts/verify_app.py"
+_TEST_SITE = ".agents/skills/verify/scripts/test_site.py"
 _START_RUNNER = ".agents/start/start_app.py"
 
 GENERATED_CONFIG_FACTS = (
@@ -428,12 +436,44 @@ GENERATED_CONFIG_FACTS = (
                 _HEALTH_CHECK_SOURCES,
             ),
             (
-                "skill Playwright against the running stack",
+                "skill browser suite on the Test Site",
                 _VERIFY_SKILL,
-                ("PLAYWRIGHT_BASE_URL=http://localhost:8000 bunx playwright test", "frontend/tests/"),
+                ("scripts/test_site.py test", "frontend/tests/", "app_e2e"),
+                (_directory("frontend/tests"),),
+            ),
+            (
+                "Test Site browser suite settings",
+                _TEST_SITE,
+                ("PLAYWRIGHT_BASE_URL", "VITE_API_URL", "MAILPIT_HOST"),
                 (
                     _file("frontend/playwright.config.ts", "process.env.PLAYWRIGHT_BASE_URL"),
-                    _directory("frontend/tests"),
+                    _file("frontend/tests/utils/privateApi.ts", "process.env.VITE_API_URL"),
+                    _file("frontend/tests/utils/mailpit.ts", "process.env.MAILPIT_HOST"),
+                    _file("compose.override.yml", "playwright:", "MAILPIT_HOST=", '"8025:8025"'),
+                ),
+            ),
+            (
+                "Test Site second backend",
+                _TEST_SITE,
+                (
+                    "from app.core.db import engine",
+                    "bash scripts/prestart.sh",
+                    "FRONTEND_HOST",
+                    '"SMTP_HOST": "mailpit"',
+                    '"SMTP_PORT": "1025"',
+                ),
+                (
+                    _file("backend/app/core/db.py", "engine = create_engine("),
+                    _file("backend/scripts/prestart.sh", "alembic upgrade head"),
+                    _file(
+                        "backend/app/core/config.py",
+                        "DATABASE_URL: PostgresDsn",
+                        "FRONTEND_HOST: str",
+                        "SMTP_HOST: str",
+                    ),
+                    _file("compose.yml", "DATABASE_URL: postgresql://", "@db:5432/app"),
+                    _file("compose.override.yml", "mailpit:", '"1025:1025"'),
+                    *_HEALTH_CHECK_SOURCES,
                 ),
             ),
             (
@@ -589,8 +629,10 @@ _SUPERUSER_EMAIL_KEY = "FIRST_SUPERUSER"
 _EMAIL_IN_BACKTICKS = re.compile(r"`([^`\s@]+@[^`\s]+)`")
 
 _FACT_SECTIONS = frozenset({"Stack", "Commands", "Repo layout", "Standards Source"})
-_NON_FACTUAL_CAPITALIZED_TERMS = frozenset({"A", "First", "Never", "The"})
-_NON_FACTUAL_LOWERCASE_FACTS = frozenset({"hand-edit", "local-dev", "type-check"})
+_NON_FACTUAL_CAPITALIZED_TERMS = frozenset(
+    {"A", "First", "Never", "Passing", "Site", "Test", "The", "When"}
+)
+_NON_FACTUAL_LOWERCASE_FACTS = frozenset({"copy-data", "hand-edit", "local-dev", "type-check"})
 _NON_FACTUAL_INTRO_FACTS = frozenset(
     {"dev-ready", "full-stack", "github.com", "github.com/moofonli/dev-ready"}
 )
@@ -698,6 +740,26 @@ _NON_FACTUAL_LOWERCASE_WORDS = frozenset(
         "bunx",
         "d",
         "form",
+        # The Standards Source rule for a broken app.
+        "on",
+        "site",
+        "when",
+        "something",
+        "is",
+        "broken",
+        "read",
+        "logs",
+        "only",
+        "real",
+        "repeat",
+        "failing",
+        "action",
+        "copy",
+        "data",
+        "passing",
+        "prove",
+        "that",
+        "healthy",
     }
 )
 _CAPITALIZED_TERM = re.compile(r"\b[A-Z][A-Za-z0-9]*(?:[/-][A-Za-z0-9]+)*\b")

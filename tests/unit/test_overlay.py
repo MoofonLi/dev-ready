@@ -1520,6 +1520,39 @@ def test_start_script_ships_in_every_flow_and_every_first_start_points_to_it(
 
 
 @pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+def test_every_flow_sends_the_browser_suite_to_the_test_site(
+    tmp_path: Path, flow_id: str
+) -> None:
+    """FR-96/97/98: no authored text may point record-changing work at the owner's site."""
+    selection = ProjectSelection.from_items(
+        CATALOG, skills=frozenset({flow_id}), docs_items=frozenset()
+    )
+    content = build_overlay_content(Answers("my-app", tmp_path / flow_id, selection), CATALOG)
+    script = ".agents/skills/verify/scripts/test_site.py"
+    assert content[script] == (
+        resources.files("dev_ready")
+        .joinpath("templates", "skills", "verify", "scripts", "test_site.py")
+        .read_bytes()
+    )
+
+    agents = content["AGENTS.md"].decode("utf-8")
+    verify = content[".agents/skills/verify/SKILL.md"].decode("utf-8")
+    deploy = content[".agents/skills/deploy/SKILL.md"].decode("utf-8")
+    review = content[".agents/skills/second-review/SKILL.md"].decode("utf-8")
+    for text in (agents, verify, deploy):
+        assert "test_site.py" in text
+    assert "test_site.py start --copy-data" in agents
+    assert "--only live_health,alembic_migrations" in agents
+    assert "--changed" in verify
+    assert "Test Site" in review
+
+    for path, data in content.items():
+        if path.endswith(".md"):
+            text = data.decode("utf-8")
+            assert "PLAYWRIGHT_BASE_URL=http://localhost:8000" not in text, path
+
+
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
 def test_deploy_skill_ships_in_every_flow_and_disables_model_invocation(
     tmp_path: Path, flow_id: str
 ) -> None:
@@ -1818,7 +1851,7 @@ def test_generated_agents_md_describes_stack_commands_and_standards_source(
         "bash scripts/generate-client.sh",
         "bun install",
         "cd frontend && bun run dev",
-        "cd frontend && bunx playwright test",
+        "python3 .agents/skills/verify/scripts/test_site.py test",
         "cd frontend && bunx biome check ./",
         "cd frontend && bunx tsc -p tsconfig.build.json",
         "cd frontend && bunx biome format --write ./",
