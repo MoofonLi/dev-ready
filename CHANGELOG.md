@@ -6,13 +6,13 @@ All notable changes to dev-ready are documented here.
 
 ### Added
 
-- **A Test Site, so tests no longer leave accounts, bookings, or orders in your app.** Browser tests, and any trial clicking that creates or changes something, now run on a temporary second copy of your app with an empty database and a mailbox of its own. It is removed afterwards, also when a test fails or the run is stopped, and only your own computer can open it. When the AI cannot be certain that your data stays out of reach, it says so and starts nothing. The AI only looks at your own site.
+- **A Test Site, so tests no longer leave accounts, bookings, or orders in your app.** Browser tests, and any trial clicking that creates or changes something, now run on a temporary second copy of your app with an empty database and a mailbox of its own. Only your own computer can open it. After browser tests it is always removed, also when a test fails or the run is stopped. After trial clicking, the AI removes it when it is done, and if that was forgotten, the next run does. When the AI cannot be certain that your data stays out of reach, it says so and starts nothing. The AI only looks at your own site.
 - **The AI looks for a fault in your real database first.** When something is broken, it checks the real database, and then repeats the problem on the Test Site by entering the same case. Passing tests no longer count as proof that your database is fine.
 
 ### Changed
 
 - **Small changes are checked faster.** The AI can run only the checks or the single test a change needs, and says which ones it left out. The first check of a feature and every deployment still check everything.
-- **`/verify` never passes on old code or on another project.** Backend tests always use your current files and a throwaway database. When the running app is older than your files, `/verify` says so and asks for a restart. It only asks your own app whether it is healthy, never another project that happens to use the usual port.
+- **`/verify` tests your current backend, and only your own app.** Backend tests always use your current files and a throwaway database. When the running backend is older than your files, `/verify` says so and asks for a restart. It does not compare the pages, so rebuild the app after changing them. It only asks your own app whether it is healthy, never another project that happens to use the usual port.
 - **Your tests on GitHub now start for `main` as well as `master`** in new projects. Before, a new project's tests did not run after a push. Nothing is deployed by this.
 - **Existing projects get the Test Site and the new `/verify`** the next time you ask dev-ready to update them. The other changes to the app itself reach new projects only.
 

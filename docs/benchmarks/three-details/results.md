@@ -29,11 +29,11 @@ Both judges preferred the dev-ready site, by nothing and by one point. They like
 
 ## What else is in the folder
 
-Only the dev-ready project had database migrations, a checked way to deploy, automatic checks on each push, clean lint and types, and a stop before an AI deletes the data. Both had passing tests (73 and 54 with dev-ready, 18 without), instructions for the next developer, and no made-up data. These are things dev-ready sets out to provide.
+Only the dev-ready project had database migrations, a checked way to deploy, automatic backend tests on each push to `main` or `master`, clean lint and types, and a stop before an AI deletes the data. Both had passing tests (73 and 54 with dev-ready, 18 without), instructions for the next developer, and no made-up data. These are things dev-ready sets out to provide. One of its GitHub checks could not finish, because the AI had removed a service that the check starts.
 
 ## Where the time went
 
-The AI itself worked about 9 minutes with dev-ready and 5 without. The rest was waiting: downloads on a slow connection (two of them about 17 minutes on the dev-ready side), Docker builds, and repeated runs of the full test suites.
+Estimated from the times in the session logs, which are not published: the AI itself worked about 9 minutes with dev-ready and 5 without. The rest was waiting: downloads on a slow connection (two of them about 17 minutes on the dev-ready side), Docker builds, and repeated runs of the full test suites.
 
 ## Limits
 
