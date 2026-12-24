@@ -6,17 +6,21 @@ All notable changes to dev-ready are documented here.
 
 ### Added
 
-- **A Test Site, so tests no longer leave accounts, bookings, or orders in your app.** Browser tests, and any trial clicking that creates or changes something, now run on a temporary second copy of your app with its own database. It is removed afterwards, also when a test fails or the run is stopped, and only your own computer can open it. When the AI cannot be certain that your data stays out of reach, it says so and starts nothing. The AI only looks at your own site.
-- **The AI looks for a fault in your real database.** When something is broken, it checks the real database first and then repeats the problem on an exact copy of it, so your data stays as it is. Passing tests no longer count as proof that the database is fine.
+- **A Test Site, so tests no longer leave accounts, bookings, or orders in your app.** Browser tests, and any trial clicking that creates or changes something, now run on a temporary second copy of your app with an empty database and a mailbox of its own. It is removed afterwards, also when a test fails or the run is stopped, and only your own computer can open it. When the AI cannot be certain that your data stays out of reach, it says so and starts nothing. The AI only looks at your own site.
+- **The AI looks for a fault in your real database first.** When something is broken, it checks the real database, and then repeats the problem on the Test Site by entering the same case. Passing tests no longer count as proof that your database is fine.
 
 ### Changed
 
-- **Small changes are checked faster.** `/verify` can skip the backend or the frontend checks when nothing they check has changed since they last passed, and says so. The first check of a feature and every deployment still check everything.
-- **`/verify` never passes on old code.** When the running app is older than your files, it says so and asks for a restart instead of reporting a pass. It also stops before running backend tests that would empty your app's own database, and it only asks your own app whether it is healthy, never another project that happens to use the usual port.
-- **Existing projects get all of this** the next time you ask dev-ready to update them.
+- **Small changes are checked faster.** The AI can run only the checks or the single test a change needs, and says which ones it left out. The first check of a feature and every deployment still check everything.
+- **`/verify` never passes on old code or on another project.** Backend tests always use your current files and a throwaway database. When the running app is older than your files, `/verify` says so and asks for a restart. It only asks your own app whether it is healthy, never another project that happens to use the usual port.
+- **Your tests on GitHub now start for `main` as well as `master`** in new projects. Before, a new project's tests did not run after a push. Nothing is deployed by this.
+- **Existing projects get the Test Site and the new `/verify`** the next time you ask dev-ready to update them. The other changes to the app itself reach new projects only.
 
 ### Fixed
 
+- **Your password no longer ends up in Git.** In new projects, Git ignores `.env`, the file with your passwords. `.env.example` holds only the defaults, and starting a fresh copy of the project creates `.env` from it. In an existing project, ask dev-ready to update it: it tells you when your passwords are in Git and offers to fix it. Then change the password too, because the old one stays in the history.
+- **Nobody can create an account in your local app without signing in.** The base template left such a door open for its tests. In new projects it is closed, and only tests open it.
+- **`/verify` now checks the frontend's code style without Bun on your computer.** Before, it passed that check without running it.
 - **`/verify` no longer fails on files the browser tests leave behind,** and no longer calls a lost database connection a difference in the database. Renaming or deleting a backend test no longer needs a restart.
 
 ## [1.7.2] — 2026-12-24
