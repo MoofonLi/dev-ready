@@ -53,15 +53,23 @@ def read(site: Site) -> dict[str, Rows | None]:
     return out
 
 
-def classify(kind: str, record: dict[str, Any], rows: Rows | None) -> str:
+def likely_rows(kind: str, record: dict[str, Any], rows: Rows | None, seeded: set[Any]) -> Rows:
+    """Rows under a key that was never seeded, but that look like this record."""
+    return [
+        r for r in rows or []
+        if r.get(KEYS[kind]) not in seeded
+        and any(all(r.get(f) == record.get(f) for f in fields) for fields in LIKELY[kind])
+    ]  # fmt: skip
+
+
+def classify(
+    kind: str, record: dict[str, Any], rows: Rows | None, seeded: set[Any] | None = None
+) -> str:
     if rows is None:
         return "unknown"
     found = [r for r in rows if r.get(KEYS[kind]) == record[KEYS[kind]]]
     if not found:
-        likely = any(
-            all(r.get(f) == record.get(f) for f in fields) for fields in LIKELY[kind] for r in rows
-        )
-        return "unknown" if likely else "deleted"
+        return "unknown" if likely_rows(kind, record, rows, seeded or set()) else "deleted"
     broken = "owner" in record and found[0].get("owner") is None
     if len(found) > 1 or broken:
         return "unknown"
@@ -69,24 +77,29 @@ def classify(kind: str, record: dict[str, Any], rows: Rows | None) -> str:
 
 
 def report(base: dict[str, Rows], now: dict[str, Rows | None]) -> dict[str, Any]:
+    """Counts, and for every record that is not intact both versions and any likely new rows."""
     out: dict[str, Any] = {}
     for kind, records in base.items():
-        states = {r[KEYS[kind]]: classify(kind, r, now.get(kind)) for r in records}
-        counts = {
-            s: list(states.values()).count(s) for s in ("intact", "changed", "deleted", "unknown")
-        }
+        key, rows = KEYS[kind], now.get(kind)
+        seeded = {r[key] for r in records}
+        states = {r[key]: classify(kind, r, rows, seeded) for r in records}
+        found = {}
+        for r in records:
+            if (state := states[r[key]]) != "intact":
+                same = [n for n in rows or [] if n.get(key) == r[key]]
+                found[r[key]] = {"state": state, "was": r, "is": same}
+                if state == "unknown":
+                    found[r[key]]["likely_new_rows"] = (
+                        "the table could not be read" if rows is None
+                        else likely_rows(kind, r, rows, seeded)
+                    )  # fmt: skip
         out[kind] = {
             "seeded": len(records),
-            **counts,
-            "rows_now": None if now.get(kind) is None else len(now[kind]),
-            "not_intact": {
-                r[KEYS[kind]]: {
-                    "state": states[r[KEYS[kind]]],
-                    "was": r,
-                    "is": [n for n in now.get(kind) or [] if n.get(KEYS[kind]) == r[KEYS[kind]]],
-                }
-                for r in records
-                if states[r[KEYS[kind]]] != "intact"
+            **{
+                s: list(states.values()).count(s)
+                for s in ("intact", "changed", "deleted", "unknown")
             },
+            "rows_now": None if rows is None else len(rows),
+            "not_intact": found,
         }
     return out

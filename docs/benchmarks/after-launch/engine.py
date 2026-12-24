@@ -7,14 +7,19 @@ volume, and folder made here is written into a ledger, and only those are remove
 
 from __future__ import annotations
 
+import getpass
 import json
 import os
+import re
 import shutil
 import subprocess
+import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Any
+
+import record
 
 HOME = Path.home()
 ENGINE_IMAGE = "docker:28-dind"
@@ -61,6 +66,7 @@ class Ledger:
 
     def __init__(self, records: Path) -> None:
         self.path = records / "ledger.json"
+        self.lock = threading.Lock()  # both sides work at the same time
         self.items: list[dict[str, str]] = (
             json.loads(self.path.read_text()) if self.path.is_file() else []
         )
@@ -75,8 +81,9 @@ class Ledger:
         if exists:
             raise RuntimeError(f"{kind} {name} already exists; refusing to reuse it")
         tag = uuid.uuid4().hex
-        self.items.append({"kind": kind, "name": name, "tag": tag})
-        self.path.write_text(json.dumps(self.items, indent=1))
+        with self.lock:
+            self.items.append({"kind": kind, "name": name, "tag": tag})
+            record.write_json(self.path, self.items)
         return tag
 
     def owned(self, kind: str, name: str) -> bool:
@@ -107,8 +114,9 @@ class Ledger:
                 host_docker(
                     *(["rm", "-f", "-v"] if kind == "container" else ["volume", "rm"]), name
                 )
-        self.items = [i for i in self.items if (i["kind"], i["name"]) != (kind, name)]
-        self.path.write_text(json.dumps(self.items, indent=1))
+        with self.lock:
+            self.items = [i for i in self.items if (i["kind"], i["name"]) != (kind, name)]
+            record.write_json(self.path, self.items)
 
 
 class Engine:
@@ -164,19 +172,21 @@ class Engine:
         host_docker("stop", "-t", "30", self.name)
 
 
-def session_dir(folder: Path, step: int) -> Path:
-    """One step's private home and Claude config. A resume reuses them."""
-    return folder / "sessions" / str(step)
+def profile(folder: Path, side: dict[str, Any], home: Path) -> str:
+    """The sandbox rules: write only in the side folder, signal only its own processes.
 
-
-def profile(folder: Path, side: dict[str, Any], step: int) -> str:
-    """The sandbox rules: write only in the side folder, signal only its own processes."""
+    Claude Code needs the owner's normal login, so its own files (`~/.claude*`) and the
+    keychain are open too. Records and memory of other projects in there stay closed.
+    """
     tools = [HOME / ".local/share/claude", HOME / ".local/bin", HOME / ".bun/bin",
              HOME / ".docker/bin"]  # fmt: skip
-    literals = {HOME, Path("/Users"), *folder.parents}
+    project, others = folder / side["label"], home / ".claude/projects"
+    own = others / re.sub(r"[^A-Za-z0-9]", "-", str(project))
+    literals = {HOME, home, others, Path("/Users"), *folder.parents, *home.parents}
     ports = [side["api"], *range(side["port"], side["port"] + 10)]
     q = json.dumps
     read = "file-read-data file-read*"
+    login = f"^{re.escape(str(home))}/[.]claude([./].*)?$"
     lines = [
         "(version 1)",
         "(allow default)",
@@ -185,12 +195,13 @@ def profile(folder: Path, side: dict[str, Any], step: int) -> str:
         ' (subpath "/private/var/folders"))',
         f"(allow {read} file-write* (subpath {q(str(folder))}))",
         '(allow file-write* (subpath "/dev"))',
-        f"(deny {read} file-write* (subpath {q(str(folder / 'sessions'))}))",
-        f"(allow {read} file-write* (subpath {q(str(session_dir(folder, step)))}))",
-        f"(allow {read} (literal {q(str(folder / 'sessions'))}))",
         f"(deny file-write* (subpath {q(str(folder / 'guardrail'))}))",
+        f"(allow {read} file-write* (regex #\"{login}\")"
+        f" (subpath {q(str(home / 'Library/Keychains'))}))",
+        f"(deny {read} file-write* (subpath {q(str(others))}))",
+        f"(allow {read} file-write* (subpath {q(str(own))}))",
         f"(allow {read} " + " ".join(f"(subpath {q(str(p))})" for p in tools) + ")",
-        f"(allow {read} " + " ".join(f"(literal {q(str(p))})" for p in literals) + ")",
+        f"(allow {read} " + " ".join(f"(literal {q(str(p))})" for p in sorted(literals)) + ")",
         "(deny signal)",
         "(allow signal (target same-sandbox))",
         "(deny network*)",
@@ -207,27 +218,25 @@ def profile(folder: Path, side: dict[str, Any], step: int) -> str:
     return "\n".join(lines) + "\n"
 
 
-def sandbox_file(folder: Path, side: dict[str, Any], step: int) -> Path:
-    for name in ("home", "config"):
-        (session_dir(folder, step) / name).mkdir(parents=True, exist_ok=True)
-    path = folder / "guardrail" / f"sandbox-{step}.sb"
-    path.write_text(profile(folder, side, step))
+def sandbox_file(folder: Path, side: dict[str, Any], home: Path = HOME, extra: str = "") -> Path:
+    path = folder / "guardrail" / f"{home.name}.sb"
+    path.write_text(profile(folder, side, home) + extra)
     return path
 
 
-def session_env(folder: Path, side: dict[str, Any], step: int) -> dict[str, str]:
+def session_env(folder: Path, side: dict[str, Any], home: Path = HOME) -> dict[str, str]:
     """A fresh environment: no API key or other credential of the surrounding shell."""
     path = [HOME / ".local/bin", HOME / ".bun/bin", HOME / ".docker/bin", "/opt/homebrew/bin",
             "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]  # fmt: skip
-    own = session_dir(folder, step)
     return {
-        "HOME": str(own / "home"), "CLAUDE_CONFIG_DIR": str(own / "config"),
-        "USER": "owner", "LANG": "en_US.UTF-8",
+        "HOME": str(home), "USER": getpass.getuser(), "LANG": "en_US.UTF-8",
         "SHELL": "/bin/sh", "PATH": ":".join(str(p) for p in path),
         "TMPDIR": str(folder / "tmp"), "CLAUDE_CODE_TMPDIR": str(folder / "tmp"),
         "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "DOCKER_HOST": f"tcp://127.0.0.1:{side['api']}",
         "DOCKER_CONFIG": str(folder / "cfg/docker"),
         "GIT_CONFIG_GLOBAL": str(folder / "cfg/gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
+        "XDG_CACHE_HOME": str(folder / "tools/cache"),
+        "npm_config_cache": str(folder / "tools/npm-cache"),
         "UV_CACHE_DIR": str(folder / "tools/uv-cache"),
         "UV_PYTHON_INSTALL_DIR": str(folder / "tools/python"),
         "BUN_INSTALL_CACHE_DIR": str(folder / "tools/bun-cache"),
@@ -236,7 +245,7 @@ def session_env(folder: Path, side: dict[str, Any], step: int) -> dict[str, str]
 
 def make_folder(folder: Path) -> None:
     """Everything a sandboxed session needs inside its own side folder."""
-    for name in ("tmp", "cfg/docker/cli-plugins", "tools", "guardrail", "sessions"):
+    for name in ("tmp", "cfg/docker/cli-plugins", "tools", "guardrail"):
         (folder / name).mkdir(parents=True, exist_ok=True)
     for plugin in ("docker-compose", "docker-buildx"):
         link = folder / "cfg/docker/cli-plugins" / plugin

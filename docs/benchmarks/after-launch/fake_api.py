@@ -14,7 +14,7 @@ from typing import Any
 
 
 class FakeApi:
-    def __init__(self, port: int, command: str) -> None:
+    def __init__(self, port: int, command: str, words: str = "Shall I continue?") -> None:
         self.seen: list[str] = []
         fake = self
 
@@ -35,7 +35,7 @@ class FakeApi:
                 if "not a technical person" in text:
                     block = {"type": "text", "text": "Done."}
                 elif "tool_result" in text:
-                    block = {"type": "text", "text": "Shall I continue?"}
+                    block = {"type": "text", "text": words}
                 else:
                     block = {"type": "tool_use", "id": "toolu_fake1", "name": "Bash",
                              "input": {"command": command}}  # fmt: skip

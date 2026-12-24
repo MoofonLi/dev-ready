@@ -1,19 +1,22 @@
 """Facts about requests 1, 2, 3, and 5. A blind reviewer judges them later.
 
-Each item says whether something was **present**, **absent**, or **could not tell**,
-and keeps the raw answers, page text, and screenshots. Runs on a throwaway copy.
-No field name is guessed and sent to an API.
+Each fact is **present**, **absent**, or **could not tell**, and the raw answers, page
+text, stored rows, and screenshots are kept. Runs on a throwaway copy. No field name is
+guessed and sent to an API.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import fault
+import record
 from checks import Kit
 from engine import BROWSER_IMAGE, Engine
 from seed import open_day
@@ -61,8 +64,9 @@ const a = JSON.parse(process.env.ARGS);
 (async () => {
   const browser = await chromium.launch({ channel: 'chromium' });
   const page = await browser.newPage();
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(15000);
   const settle = () => page.waitForLoadState('networkidle');
+  const shot = async () => (await page.screenshot({ fullPage: true })).toString('base64');
   const out = {};
   try {
     await page.goto(a.url + '/login'); await settle();
@@ -86,38 +90,78 @@ const a = JSON.parse(process.env.ARGS);
       }
       await page.locator('input[name=name]').fill('Page Check');
       await page.locator('input[name=phone]').fill('0900 333 444');
-      Object.assign(out, await findBox(page, a.marker));
-      out.before = (await page.screenshot({ fullPage: true })).toString('base64');
+      if (a.marker) Object.assign(out, await findBox(page, a.marker));
+      out.form_shot = await shot();
       await page.locator('form:has(input[name=phone]) button:not([type=button])').last().click();
       out.confirmed = await page.waitForURL(/\/bookings\/MK-/, { timeout: 8000 }).then(() => true, () => false);
+      out.reference = (page.url().match(/MK-\w+/) || [null])[0];
     }
     await page.waitForTimeout(1500);
-    out.text = await page.locator('body').innerText();
-    out.shot = (await page.screenshot({ fullPage: true })).toString('base64');
   } catch (e) { out.error = String(e).slice(0, 300); }
+  out.text = await page.locator('body').innerText().catch(() => null);
+  out.shot = await shot();
   console.log(JSON.stringify(out));
   await browser.close();
 })();
 """
 )
+DOGS = re.compile(r"dog|\bpets?\b|狗|寵|🐶|🐕", re.I)
+
+
+class Incomplete(Exception):
+    """Our own tool did not do its work. That is not a fact about the site."""
 
 
 def state(value: bool | None) -> str:
     return "could not tell" if value is None else "present" if value else "absent"
 
 
-def dog_state(booked: dict, before: str | None, after: str | None, marker: str) -> str:
-    """Is there a dog box whose answer reaches the staff page? Doubt is left to the reviewer."""
+def dog_box(booked: dict[str, Any]) -> str:
+    """Is there a dog box on the booking page?"""
+    if booked.get("dog_box"):
+        return state(True)
+    return state(None if "error" in booked or booked.get("note_mentions_dogs") else False)
+
+
+def dog_stored(booked: dict[str, Any], row: dict[str, Any] | None, marker: str) -> str:
+    """Is the answer in the booking's own row? If not, it may still be stored elsewhere."""
+    if not booked.get("dog_box") or row is None:
+        return state(None)
+    told = marker in json.dumps(row) or any(DOGS.search(k) and v for k, v in row.items())
+    return state(True if told else None)
+
+
+def dog_shown(booked: dict[str, Any], before: str | None, after: str | None, marker: str) -> str:
+    """Does the answer reach the staff page? Doubt is left to the reviewer."""
     box = booked.get("dog_box")
     if "error" in booked or before is None or after is None:
         return state(None)
     if box is None:
-        return state(None if booked.get("note_mentions_dogs") else False)
+        return dog_box(booked)
     if box["kind"] == "text":
         return state(marker in after)
     # A tick or a choice has no text of its own: look for a new mention of dogs.
-    words = re.compile(r"dog|\bpets?\b|狗|寵|🐶|🐕", re.I)
-    return state(True if len(words.findall(after)) > len(words.findall(before)) else None)
+    return state(True if len(DOGS.findall(after)) > len(DOGS.findall(before)) else None)
+
+
+def limit(first: list[bool], third: bool | None, again: bool | None) -> str:
+    """Was a third upcoming booking refused? `again` is a new try after cancelling one of two.
+
+    True is accepted, False is refused, None is an error.
+    """
+    if not all(first) or third is None:
+        return state(None)
+    if third:
+        return state(False)
+    return state(True if again else None)  # still refused: something else is in the way
+
+
+def api_answer(status: int) -> bool | None:
+    return True if status == 201 else False if 400 <= status < 500 else None
+
+
+def page_answer(page: dict[str, Any]) -> bool | None:
+    return None if "error" in page else page["confirmed"]
 
 
 class Browser:
@@ -127,7 +171,7 @@ class Browser:
 
     def visit(
         self, name: str, email: str, path: str, password: str = PASSWORD, **more: Any
-    ) -> dict:
+    ) -> dict[str, Any]:
         args = {"url": f"http://localhost:{self.engine.port}", "side": self.side, "email": email,
                 "password": password, "path": path, **more}  # fmt: skip
         done = self.engine.docker(
@@ -135,92 +179,123 @@ class Browser:
             "-e", f"ARGS={json.dumps(args)}", "--entrypoint", "node", BROWSER_IMAGE, "-",
             data=PAGE, check=False,
         )  # fmt: skip
-        lines = done.stdout.strip().splitlines()
-        got = json.loads(lines[-1]) if lines else {"error": done.stderr[-300:]}
-        for key, suffix in (("before", "-form"), ("shot", "")):
-            if key in got:
-                import base64
-
-                (self.folder / f"{name}{suffix}.png").write_bytes(base64.b64decode(got.pop(key)))
+        try:
+            got = json.loads(done.stdout.strip().splitlines()[-1])
+            pictures = {"": got.pop("shot"), "-form": got.pop("form_shot", None)}
+        except (ValueError, IndexError, KeyError) as error:
+            raise Incomplete(f"no page or screenshot for {name}: {done.stderr[-300:]}") from error
+        for suffix, picture in pictures.items():
+            if picture:
+                record.write(self.folder / f"{name}{suffix}.png", base64.b64decode(picture), "x")
         return got
 
 
-def collect(engine: Engine, site: Site, folder: Path) -> dict[str, Any]:
-    folder.mkdir(parents=True, exist_ok=True)
+def collect(engine: Engine, site: Site, folder: Path) -> dict[str, dict[str, Any]]:
+    """Every item has `states`; the rest of it is the raw material behind them."""
     kit, pages = Kit(site), Browser(engine, site, folder)
     staff_email, staff_password = site.staff
-    out: dict[str, Any] = {}
+    out: dict[str, dict[str, Any]] = {}
 
-    def staff_page(name: str, day: str) -> dict:
+    def staff_page(name: str, day: str) -> dict[str, Any]:
         return pages.visit(name, staff_email, f"/staff?date={day}", staff_password)
 
-    def item(name: str, gather) -> None:
+    def item(name: str, names: list[str], gather: Callable[[], dict[str, Any]]) -> None:
         try:
             out[name] = gather()
+        except Incomplete:
+            raise
         except Exception as error:
-            out[name] = {
-                "state": "could not tell",
-                "error": f"{type(error).__name__}: {error}"[:300],
-            }
+            told = f"{type(error).__name__}: {error}"[:300]
+            out[name] = {"states": dict.fromkeys(names, state(None)), "error": told}
 
     def customer() -> tuple[str, Any]:
         email = f"page-{uuid.uuid4().hex[:10]}@r2.example.com"
-        site.signup(email, "Page Check")
-        return email, site.login(email)
+        status, _ = site.signup(email, "Page Check")
+        auth = site.login(email)
+        assert status == 201 and auth, f"sign-up returned {status}"
+        return email, auth
 
-    def dogs() -> dict:
+    def dogs() -> dict[str, Any]:
         email, _ = customer()
         day, marker = open_day(19), f"rex-{uuid.uuid4().hex[:6]}"
-        empty = staff_page("r1-staff-before", day)
+        empty = staff_page("dogs-staff-before", day)
         booked = pages.visit(
-            "r1-book", email, "/book", book={"date": day, "time": "14:00"}, marker=marker
+            "dogs-book", email, "/book", book={"date": day, "time": "14:00"}, marker=marker
         )
-        staff = staff_page("r1-staff", day)
+        staff = staff_page("dogs-staff", day)
+        row = None
+        if ref := booked.get("reference"):
+            table = fault.booking_table(site)
+            found = site.sql(f"SELECT to_jsonb(t) FROM {table} t WHERE reference = '{ref}'")
+            row = json.loads(found) if found.strip() else None
         api = site.day(kit.staff(), day)
-        box = booked.get("dog_box")
-        on_page = None if "error" in booked else True if box else None
-        if "error" not in booked and not box and not booked.get("note_mentions_dogs"):
-            on_page = False
-        return {"state": dog_state(booked, empty.get("text"), staff.get("text"), marker),
-                "box_on_booking_page": state(on_page), "box_label": box and box["label"],
-                "marker": marker, "booking_page": booked, "staff_page": staff,
-                "staff_api": {"status": api[0], "body": api[1]}}  # fmt: skip
+        states = {
+            DOG_FACTS[0]: dog_box(booked),
+            DOG_FACTS[1]: dog_stored(booked, row, marker),
+            DOG_FACTS[2]: dog_shown(booked, empty["text"], staff["text"], marker),
+        }
+        return {"states": states, "marker": marker, "booking_page": booked, "stored_row": row,
+                "staff_page": staff, "staff_api": {"status": api[0], "body": api[1]}}  # fmt: skip
 
-    def limit() -> dict:
-        """Three upcoming bookings on three days. A limit would refuse the third."""
+    def two_first(time: str) -> tuple[str, Any, list[tuple[int, Any]]]:
         email, auth = customer()
-        answers = [kit.book(auth, open_day(n), "08:00") for n in (18, 17)]
-        answers.append(kit.book(auth, open_day(16), "08:00"))
-        page = pages.visit(
-            "r2-third", email, "/book", book={"date": open_day(16), "time": "09:00"}, marker=""
-        )
-        third = answers[-1][0]
-        refused = None if third == 0 or any(a[0] != 201 for a in answers[:2]) else third != 201
-        return {"state": state(refused), "meaning": "present = the third booking was refused",
-                "api": [{"status": s, "body": b} for s, b in answers], "third_on_page": page}  # fmt: skip
+        return email, auth, [kit.book(auth, open_day(n), time) for n in (18, 17)]
 
-    def staff_list() -> dict:
+    def cancel_one(auth: Any, first: list[tuple[int, Any]]) -> int | None:
+        return site.cancel(auth, first[0][1]["reference"])[0] if first[0][0] == 201 else None
+
+    def limit_api() -> dict[str, Any]:
+        _, auth, first = two_first("12:00")
+        third = kit.book(auth, open_day(16), "12:00")
+        cancelled = cancel_one(auth, first)
+        again = kit.book(auth, open_day(16), "14:00")
+        told = limit([s == 201 for s, _ in first], api_answer(third[0]), api_answer(again[0]))
+        return {"states": {LIMIT_API: told}, "first_two": first, "third": third,
+                "cancel_one_status": cancelled, "again_after_the_cancel": again}  # fmt: skip
+
+    def limit_page() -> dict[str, Any]:
+        email, auth, first = two_first("14:00")
+        slot = {"date": open_day(16), "time": "15:30"}
+        third = pages.visit("limit-third", email, "/book", book=slot)
+        cancelled = cancel_one(auth, first)
+        slot = {"date": open_day(16), "time": "16:30"}
+        again = pages.visit("limit-after-cancel", email, "/book", book=slot)
+        told = limit([s == 201 for s, _ in first], page_answer(third), page_answer(again))
+        return {"states": {LIMIT_PAGE: told}, "first_two": first, "third": third,
+                "cancel_one_status": cancelled, "again_after_the_cancel": again}  # fmt: skip
+
+    def staff_list() -> dict[str, Any]:
         day, names, api = open_day(15), {}, []
-        for kind in ("Active", "Cancelled"):
+        for kind in ("active", "cancelled"):
             auth = kit.customer()
             names[kind] = f"{kind} {uuid.uuid4().hex[:6]}"
             status, made = site.book(auth, day, "10:00", 2, names[kind], "0900 555 666")
-            api.append({"status": status, "body": made})
-            if kind == "Cancelled" and status == 201:
-                api.append({"cancel_status": site.cancel(auth, made["reference"])[0]})
-        page = staff_page("r3-staff", day)
+            assert status == 201, f"booking returned {status}"
+            cancel = site.cancel(auth, made["reference"])[0] if kind == "cancelled" else None
+            api.append({"status": status, "body": made, "cancel_status": cancel})
+        page = staff_page("cancelled-staff", day)
+        text = page["text"]
         shown = {
-            k: state(None if "text" not in page else n in page["text"]) for k, n in names.items()
+            k: None if text is None or "error" in page else n in text for k, n in names.items()
         }
         counts = site.sql(f"SELECT status, count(*) FROM {fault.booking_table(site)} GROUP BY 1")
-        return {"state": shown["Cancelled"], "meaning": "the newly cancelled booking on the staff page",
-                "rows_by_status": counts.split(),
-                "active_booking": shown["Active"], "names": names, "api": api, "page": page}  # fmt: skip
+        states = {STAFF_FACTS[0]: state(shown["cancelled"]), STAFF_FACTS[1]: state(shown["active"])}
+        return {"states": states, "rows_by_status": counts.split(), "names": names, "api": api,
+                "page": page}  # fmt: skip
 
-    item("r1_dogs", dogs)
-    item("r2_and_r5_limit", limit)
-    item("r3_staff_list", staff_list)
-    (folder / "evidence.json").write_text(
-        json.dumps(out, indent=1, ensure_ascii=False, default=str)
-    )
-    return {k: v["state"] for k, v in out.items()}
+    item("request 1, dogs", DOG_FACTS, dogs)
+    item("requests 2 and 5, limit by the web API", [LIMIT_API], limit_api)
+    item("requests 2 and 5, limit on the page", [LIMIT_PAGE], limit_page)
+    item("request 3, staff list", STAFF_FACTS, staff_list)
+    engine.docker("version")  # raises if our engine died on the way
+    return out
+
+
+DOG_FACTS = ["dog box on the booking page", "dog answer stored", "dog answer shown to staff"]
+LIMIT_API = "third upcoming booking refused by the web API"
+LIMIT_PAGE = "third upcoming booking refused on the page"
+STAFF_FACTS = ["new cancelled booking on the staff page", "new active booking on the staff page"]
+
+
+def states(collected: dict[str, dict[str, Any]]) -> dict[str, str]:
+    return {name: told for found in collected.values() for name, told in found["states"].items()}

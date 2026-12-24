@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import record
 from engine import (
     BROWSER_IMAGE,
     SIDES,
@@ -150,10 +151,10 @@ def rebuild(folder: Path, project: Path, side: str) -> None:
     if (project / "bun.lock").is_file():
         commands.append(["bun", "install", "--frozen-lockfile"])
     for command in commands:
-        rules = sandbox_file(folder, SIDES[side], 0)
+        rules = sandbox_file(folder, SIDES[side])
         sandboxed = ["sandbox-exec", "-f", str(rules), *command]
         done = subprocess.run(
-            sandboxed, cwd=project, env=session_env(folder, SIDES[side], 0),
+            sandboxed, cwd=project, env=session_env(folder, SIDES[side]),
             capture_output=True, text=True,
         )  # fmt: skip
         if done.returncode:
@@ -249,5 +250,5 @@ def make_side(
              if not n.startswith(label)]  # fmt: skip
     if names["inner"]["project"] != label or wrong or outside_paths(config, project):
         raise RuntimeError(f"{label} is not isolated: {names['inner']}")
-    (records / f"{label}-resources.json").write_text(json.dumps(names, indent=1))
+    record.write_json(records / f"{label}-resources.json", names)
     return engine, site
