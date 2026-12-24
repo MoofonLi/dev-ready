@@ -1705,7 +1705,10 @@ SQL_WIPE_COMMANDS = (
     "uv run -m alembic downgrade base",
     # Comments nest in PostgreSQL, and psql skips its own backslash lines.
     "psql -c '/* outer /* inner */ -- */ DROP DATABASE app;'",
-    "psql <<SQL\n\\echo " + "/* " * 60000 + "\nDROP DATABASE app;\nSQL",
+    # A short id: pytest puts it in the environment, which Linux limits to 128 KB a value.
+    pytest.param(
+        "psql <<SQL\n\\echo " + "/* " * 60000 + "\nDROP DATABASE app;\nSQL", id="long-meta-line"
+    ),
     # Heredoc delimiters, several heredocs, and other descriptors.
     "psql <<'END-SQL'\nDROP TABLE item;\nEND-SQL",
     "psql <<A <<B\nSELECT 1;\nA\nTRUNCATE item;\nB",
@@ -1859,7 +1862,7 @@ SOURCE_DELETE_COMMANDS = (
     "mkdir build/out; cd build/out; rm -rf .git",
     "bash -c 'cd missing || return 1; rm -rf backend'",
     "cd frontend || exit 1 && rm -rf src",
-    "cd " + "a/" * 3000 + "; rm -rf backend",
+    pytest.param("cd " + "a/" * 3000 + "; rm -rf backend", id="cd-too-long"),
     "cd missing && ls; rm -rf backend",
     "cd missing || cd backend; rm -rf app",
     "find . -print -name '*.pyc' | xargs rm",
@@ -1880,7 +1883,7 @@ SAFE_DELETE_COMMANDS = (
     "rm -rf backend/app/__pycache__",
     "rm -rf frontend/dist/*",
     "cd frontend && rm -rf node_modules dist",
-    "cd /tmp && rm -rf *",
+    "cd /opt/scratch && rm -rf *",
     "cd /tmp && rm -rf backend",
     'rm -rf "backend/*"',
     "rm backend/app/alembic/versions/1a31ce608336_note.py",
