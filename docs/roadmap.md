@@ -37,11 +37,11 @@ dev-ready is an agent skill (`npx skills add MoofonLi/dev-ready --skill dev-read
 - **Movement (FR-90)**: the look question settles calm, some movement, or lively, and `motion-ui` points the agent at three checked component sources with rules for restraint and reduced motion.
 - **IBM Bob is no longer named (FR-91)** in the READMEs, the interview, or `/guide`; its project files and plugin manifests stay.
 - **Hardened guards, project-scoped Compose identity, and width-safe progress (v1.7.1, ADR-041 / FR-92–FR-94)**: quote-aware shell parsing in Agent Guard Hooks eliminates false alarms on quoted text while covering compound/multiline variants, equivalent destructive Git/Docker/database/recursive-`rm` commands, shell writes to generated files, and bare `@ts-expect-error`/`as any`; `init` prefixes host-shared backend image and Traefik router/service names with the lowercase Project Name; interactive TTY progress spinner clamps cleanly to terminal width.
+- **Guard coverage for pipelines, SQL wipes, and source deletes (v1.7.2, FR-95)**: the guard follows pipes, `xargs`, heredocs, `cd`, and `*`, judges the SQL that reaches `psql`, and gates `alembic downgrade base`, Git recovery-data deletion, and bulk source deletes; a held-out exam written by another AI measures it before release.
 
 ## Known candidates (unscheduled)
 
 - **Starting the reviewing tool automatically** — deferred in ADR-040 until each vendor's non-interactive mode, sign-in, and read-only sandbox are confirmed, and the user agrees to their code being sent to the second vendor.
-
 - **Switching an existing project's Engineering Flow** — deferred in ADR-039: it must remove one flow's skills, rewrite a user-edited `AGENTS.md`, and cannot carry in-progress specs, plans, or tickets across formats.
 - **Container platforms (Cloud Run, App Runner, Render, Railway, Fly.io) as supported Deployment Routes** — evaluate dedicated workflows and verification beyond FastAPI Cloud and Linux VMs.
 - **Issue #11 (`pc-init`)** — evaluate project-context initialization patterns against `## Project context`.

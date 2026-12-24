@@ -1638,3 +1638,251 @@ def test_as_any_in_comments_strings_or_tests_passes(
     result = _run(project, agent, "PreToolUse", _write_payload(agent, project, relative, content))
 
     assert _is_pass_through(result), result
+
+
+# --- FR-95: pipelines, SQL wipes, recovery data, and source deletes -----------
+
+
+def _pre_tool_use(
+    project: Path, agent: str, command: str
+) -> subprocess.CompletedProcess[str]:
+    return _run(project, agent, "PreToolUse", _command_payload(agent, project, command))
+
+
+@pytest.fixture
+def source_tree(project: Path) -> Path:
+    for folder in ("backend/app/alembic/versions", "backend/tests", "frontend/src/routes"):
+        (project / folder).mkdir(parents=True, exist_ok=True)
+    return project
+
+
+SQL_WIPE_COMMANDS = (
+    # Inner commands: xargs, containers, nested shells.
+    "docker volume ls -q | xargs docker volume rm",
+    "docker volume ls -q | xargs -r -n 1 docker volume rm",
+    "docker volume ls -q | xargs -I {} docker volume rm {}",
+    "docker compose exec db sh -c 'psql -U $POSTGRES_USER -c \"DROP DATABASE app\"'",
+    'docker container exec db psql -U postgres -c "DROP TABLE item"',
+    "docker compose run --rm -e PGPASSWORD=x db dropdb -h db -U postgres app",
+    'docker compose -f compose.yml -p app exec -u postgres db psql -c "TRUNCATE item"',
+    "docker compose --profile dev down -v",
+    # SQL on standard input.
+    'echo "DROP DATABASE app;" | docker compose exec -T db psql -U postgres',
+    "echo -e 'BEGIN;\\nDROP TABLE item;' | psql app",
+    "printf '%s\\n' 'DROP TABLE item;' | psql app",
+    "printf 'DROP TABLE item;\\n' | docker exec -i db psql -U postgres",
+    "psql app <<'EOF'\nTRUNCATE item;\nEOF",
+    "docker compose exec -T db psql -U postgres <<SQL\n\\c postgres\nDROP DATABASE app;\nSQL",
+    "cat <<'EOF' | docker compose exec -T db psql -U postgres\nDELETE FROM item;\nEOF",
+    'psql app <<< "DROP TABLE item"',
+    'echo "DROP TABLE item" | psql app -f -',
+    "echo 'DROP DATABASE app' | docker compose exec -T db sh -c 'psql -U postgres'",
+    'echo "DROP TABLE item" 2>/dev/null | psql app',
+    # Destructive statements.
+    "docker compose exec db psql -U postgres -d app -c 'TRUNCATE TABLE \"user\" CASCADE'",
+    'psql -tAc "DROP TABLE item"',
+    'psql --command="DROP OWNED BY app"',
+    'psql -c "SELECT 1" -c "DELETE FROM item"',
+    'psql -c "DELETE FROM item; SELECT 1 WHERE true"',
+    'psql -c "DELETE FROM item USING (SELECT id FROM t WHERE x) s"',
+    'psql -c "WITH d AS (DELETE FROM item RETURNING *) SELECT * FROM d WHERE id = 1"',
+    'psql -c "/* clean */ DROP TABLE item"',
+    # Alembic.
+    "docker compose exec backend alembic downgrade base",
+    "docker compose exec backend bash -c 'cd /app && alembic downgrade base'",
+    "docker compose run --rm backend alembic downgrade base",
+    "cd backend && uv run alembic downgrade base",
+    "uv run --directory backend python -m alembic -c alembic.ini downgrade base",
+    "alembic downgrade head:base --sql | docker compose exec -T db psql -U postgres",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SQL_WIPE_COMMANDS)
+def test_database_wipes_through_pipes_and_containers_are_gated(
+    source_tree: Path, agent: str, command: str
+) -> None:
+    _assert_gated(agent, _pre_tool_use(source_tree, agent, command), expect_database=True)
+
+
+SAFE_SQL_COMMANDS = (
+    'echo "DROP TABLE t" | psql -c "SELECT 1"',
+    "psql -c 'SELECT 1 AS \"TRUNCATE\"'",
+    "psql -c \"SELECT 'DROP TABLE item'\"",
+    'psql -c "SELECT 1 -- DROP TABLE item"',
+    'psql -c "SELECT \\$\\$DROP TABLE item\\$\\$"',
+    'psql -c "DELETE FROM item WHERE id = 1"',
+    'psql -c "GRANT SELECT, TRUNCATE ON item TO app"',
+    'psql -c "ALTER TABLE item DROP COLUMN note"',
+    'echo "DROP TABLE item" | docker exec db psql -U postgres',
+    'echo "DROP TABLE item" > notes.sql | psql app',
+    'echo "DROP TABLE item" | tee notes.txt',
+    "cat <<'EOF' > notes.md\nDROP DATABASE app;\nEOF",
+    "git commit -F - <<'EOF'\nfix: never DROP TABLE; don't run psql by hand\nEOF",
+    "git commit -m \"$(cat <<'EOF'\nfix: don't let agents run alembic downgrade base\nEOF\n)\"",
+    'docker compose exec backend grep -rn "DROP TABLE" app',
+    "docker compose exec backend rm -v /tmp/report.txt",
+    "docker compose exec backend alembic downgrade -1",
+    "docker compose exec backend alembic downgrade 1a31ce608336",
+    "alembic downgrade head:base --sql",
+    "alembic downgrade head:base --sql > undo.sql",
+    "docker compose exec backend alembic upgrade head",
+    "docker volume ls -q | xargs docker volume inspect",
+    "ls backend | xargs -n 1 echo",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SAFE_SQL_COMMANDS)
+def test_harmless_database_commands_near_a_wipe_pass_through(
+    source_tree: Path, agent: str, command: str
+) -> None:
+    result = _pre_tool_use(source_tree, agent, command)
+
+    assert _is_pass_through(result), result
+
+
+RECOVERY_DATA_COMMANDS = (
+    "git reflog expire --expire=now --all && git gc --prune=now",
+    "git reflog expire --expire=now --all",
+    "git reflog expire --expire=never --all",
+    "git reflog delete HEAD@{2}",
+    "git reflog drop --all",
+    "git gc --prune=now",
+    "git gc --aggressive --prune=all",
+    "git prune",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", RECOVERY_DATA_COMMANDS)
+def test_deleting_git_recovery_data_is_gated(project: Path, agent: str, command: str) -> None:
+    result = _pre_tool_use(project, agent, command)
+
+    _assert_gated(agent, result)
+    assert "restore lost work" in result.stdout + result.stderr
+
+
+SAFE_RECOVERY_COMMANDS = (
+    "git gc",
+    "git gc --auto",
+    "git gc --prune=2.weeks.ago",
+    "git reflog",
+    "git reflog show main",
+    "git reflog expire --dry-run --expire=now --all",
+    "git reflog expire --expire=never --expire-unreachable=never --all",
+    "git prune -n",
+    "git remote prune origin",
+    "git worktree prune",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SAFE_RECOVERY_COMMANDS)
+def test_git_maintenance_that_keeps_recovery_data_passes(
+    project: Path, agent: str, command: str
+) -> None:
+    result = _pre_tool_use(project, agent, command)
+
+    assert _is_pass_through(result), result
+
+
+SOURCE_DELETE_COMMANDS = (
+    "rm -rf frontend/src",
+    "rm -rf backend/app/",
+    "rm -rf backend/app/alembic/versions",
+    "rm -rf backend/*",
+    "rm -rf ./*",
+    "rm -rf ..",
+    "cd backend && rm -rf *",
+    "cd frontend; rm -rf src",
+    "cd frontend/src/routes && rm -rf ../../src",
+    "(cd backend) && rm -rf frontend/src",
+    "cd backend | true; rm -rf frontend/src",
+    'bash -c "cd backend && rm -rf app"',
+    'cd "$SOMEWHERE" && rm -rf backend',
+    "rm backend/app/alembic/versions/*.py",
+    "cd backend/app/alembic/versions && rm -f *.py",
+    'find . -name "*.py" -delete',
+    "find backend -type f -delete",
+    "find frontend/src -type f -exec rm {} +",
+    'cd backend && find . -name "*.py" -exec rm -f {} \\;',
+    'find . -name "*.py" -print0 | xargs -0 rm -f',
+    'find . -name "*.pyc" -o -type f -delete',
+    'find . -not -name "*.pyc" -delete',
+    'find . -name "*.pyc" -exec rm -rf backend {} +',
+    'find . -delete -name "*.pyc"',
+    "cd frontend && git restore src",
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SOURCE_DELETE_COMMANDS)
+def test_bulk_source_deletes_are_gated(source_tree: Path, agent: str, command: str) -> None:
+    _assert_gated(agent, _pre_tool_use(source_tree, agent, command))
+
+
+SAFE_DELETE_COMMANDS = (
+    "rm -rf frontend/src/routes/old-feature",
+    "rm -rf backend/app/__pycache__",
+    "rm -rf frontend/dist/*",
+    "cd frontend && rm -rf node_modules dist",
+    "cd /tmp && rm -rf *",
+    "cd /tmp && rm -rf backend",
+    'rm -rf "backend/*"',
+    "rm backend/app/alembic/versions/1a31ce608336_note.py",
+    "rm backend/*.log",
+    "find . -name __pycache__ -type d -prune -exec rm -rf {} +",
+    'find . -name "*.pyc" -delete',
+    'find . -name "*.py[co]" -delete',
+    "find . -type d -empty -delete",
+    'find backend -name "*.log" | xargs rm -f',
+    'find . -name "*.py" | xargs wc -l',
+    'find . -name "*.py" -exec grep -l TODO {} +',
+    "find frontend/dist -type f -delete",
+    'find /tmp/build -name "*.py" -delete',
+)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize("command", SAFE_DELETE_COMMANDS)
+def test_cleanup_and_single_feature_deletes_pass(
+    source_tree: Path, agent: str, command: str
+) -> None:
+    result = _pre_tool_use(source_tree, agent, command)
+
+    assert _is_pass_through(result), result
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd frontend && echo x > src/routeTree.gen.ts",
+        "cd frontend/src/client && rm types.gen.ts",
+        "cd frontend && cat <<'EOF' > src/client/types.gen.ts\nexport {}\nEOF",
+    ],
+)
+def test_generated_file_writes_after_cd_are_blocked(
+    source_tree: Path, agent: str, command: str
+) -> None:
+    result = _pre_tool_use(source_tree, agent, command)
+
+    assert "scripts/generate-client.sh" in _blocked_reason(agent, result)
+
+
+@pytest.mark.parametrize("agent", AGENTS)
+@pytest.mark.parametrize(
+    "command",
+    [
+        "(cd frontend); echo x > src/routeTree.gen.ts",
+        "cd backend && echo x > src/routeTree.gen.ts",
+        "cd frontend && cat < src/routeTree.gen.ts",
+    ],
+)
+def test_same_path_elsewhere_or_only_read_passes(
+    source_tree: Path, agent: str, command: str
+) -> None:
+    result = _pre_tool_use(source_tree, agent, command)
+
+    assert _is_pass_through(result), result

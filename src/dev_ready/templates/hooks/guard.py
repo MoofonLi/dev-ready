@@ -6,9 +6,9 @@ Each agent's hook config runs it with ``--agent`` and ``--event`` and passes the
 event as JSON on stdin.
 
 - PreToolUse: block hand-edits to the generated frontend API client and route
-  tree; stop ``docker compose down -v`` and destructive Git commands (force
-  push, ``reset --hard``, ``clean -f``, discarding the whole worktree) without
-  the user's explicit consent; and block newly written anti-slop patterns and
+  tree; stop commands that wipe the database (``docker compose down -v``,
+  destructive SQL, ``alembic downgrade base``), throw away Git work, or delete
+  source code in bulk without the user's explicit consent; and block newly written anti-slop patterns and
   Project Guard Rules (``.agents/hooks/project-rules.json``) violations. The
   first edit or command of a turn also notes which files were already changed,
   so the Stop check judges only this turn.
@@ -34,8 +34,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal
 
@@ -74,16 +73,24 @@ GIT_BLOCK_REASON = (
     "`git stash`, a plain `git push`, or `git clean -n` to preview."
 )
 DB_WIPE_REASON = (
-    "This command deletes Docker database or data volumes or drops database "
-    "schemas: `{command}`."
+    "This command deletes a Docker database or data volume, or deletes tables or rows "
+    "from the database: `{command}`."
 )
 DB_WIPE_BLOCK_REASON = (
     DB_WIPE_REASON + " Blocked: ask the user for explicit confirmation first. If they agree, "
     "they can run the command themselves."
 )
+RECOVERY_REASON = (
+    "This Git command deletes recovery data and may remove the last way to restore lost "
+    "work: `{command}`."
+)
+RECOVERY_BLOCK_REASON = (
+    RECOVERY_REASON + " Blocked: ask the user for explicit confirmation first. If they agree, "
+    "they can run the command themselves."
+)
 RM_REASON = (
-    "This recursive `rm` can permanently delete the project or a core directory: "
-    "`{command}`."
+    "This command can permanently delete the project, its source code, or its database "
+    "migrations: `{command}`."
 )
 RM_BLOCK_REASON = (
     RM_REASON + " Blocked: ask the user for explicit confirmation first. If they agree, "
@@ -122,20 +129,66 @@ EDIT_LIST_KEYS = ("edits", "Edits", "ReplacementChunks")
 COMMAND_KEYS = ("command", "CommandLine", "cmd")
 WRITE_TOOL_HINTS = ("write", "edit", "apply_diff", "replace", "insert", "patch", "create")
 SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
-COMMAND_WRAPPERS = frozenset({"sudo", "command", "env", "nohup", "time", "exec"})
+COMMAND_WRAPPERS = frozenset({"sudo", "command", "env", "nohup", "time", "exec", "xargs"})
 WRAPPER_VALUE_FLAGS = {
     "sudo": frozenset({"-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "--user", "--group"}),
     "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}),
+    "xargs": frozenset(
+        {"-I", "-J", "-L", "-n", "-P", "-s", "-E", "-d", "-a", "-R", "-S", "--max-args"}
+        | {"--max-procs", "--max-chars", "--delimiter", "--arg-file"}
+    ),
+    "uv": frozenset(
+        {"--directory", "--project", "--config-file", "--cache-dir", "--color", "-p", "--python"}
+        | {"--with", "--with-editable", "--with-requirements", "--package", "--group", "--extra"}
+        | {"--only-group", "--no-group", "--no-extra", "--env-file", "--index", "--default-index"}
+    ),
 }
 CONTROL_KEYWORDS = frozenset({"if", "then", "elif", "else", "do", "while", "until", "!", "{"})
 PATCH_HEADER = re.compile(
     r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$", re.MULTILINE
 )
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^\s*\2\s*$", re.DOTALL | re.MULTILINE)
-PROTECTED_RM_PATHS = frozenset({"", ".", ".git", "backend", "frontend"})
-DROP_SQL = re.compile(r"\bdrop\s+(?:database|schema)\b", re.IGNORECASE)
+HEREDOC = re.compile(
+    r"(?<!<)<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE
+)
+HEREDOC_MARK = re.compile("<<\ue000(\\d+)\ue001")
+MIGRATIONS = "backend/app/alembic/versions"
+PROTECTED_PATHS = frozenset(
+    {"", ".", ".git", "backend", "frontend", "backend/app", "backend/app/alembic"}
+    | {MIGRATIONS, "frontend/src"}
+)
 DOCKER_VALUE_FLAGS = frozenset(
     {"--context", "--config", "-H", "--host", "--tlscacert", "--tlscert", "--tlskey", "-l"}
+)
+COMPOSE_VALUE_FLAGS = frozenset(
+    {"-f", "--file", "-p", "--project-name", "--project-directory", "--profile", "--env-file"}
+    | {"--parallel", "--ansi", "--progress"}
+)
+# Options of `docker exec` and `docker compose exec|run` that take a separate value.
+CONTAINER_VALUE_FLAGS = frozenset(
+    {"-e", "--env", "--env-file", "-u", "--user", "-w", "--workdir", "--detach-keys", "--index"}
+    | {"-l", "--label", "--name", "-p", "--publish", "-v", "--volume", "--entrypoint"}
+    | {"--cap-add", "--cap-drop", "--pull", "--env-from-file"}
+)
+PSQL_VALUE_LETTERS = "cdfFhLopPRTUv"
+PSQL_VALUE_OPTIONS = frozenset(
+    {"--command", "--file", "--dbname", "--host", "--port", "--username", "--output", "--set"}
+    | {"--variable", "--log-file", "--pset", "--field-separator", "--record-separator"}
+    | {"--table-attr"}
+)
+SQL_MASK = re.compile(
+    r"--[^\n]*|/\*.*?\*/|\$(\w*)\$.*?\$\1\$|(?<!\w)[eE]'(?:\\.|''|[^'\\])*'"
+    r"|'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"",
+    re.DOTALL,
+)
+PSQL_META_LINE = re.compile(r"^[ \t]*\\[^\n]*", re.MULTILINE)
+SQL_DROP = re.compile(r"\bdrop\s+(?:database|schema|table|owned)\b", re.IGNORECASE)
+SQL_TRUNCATE = re.compile(r"\s*truncate\b", re.IGNORECASE)
+SQL_DELETE = re.compile(r"\bdelete\s+from\b", re.IGNORECASE)
+SQL_SCOPE = re.compile(r"[()]|\bwhere\b", re.IGNORECASE)
+# `find` name filters that only match files a tool recreates.
+THROWAWAY_NAMES = frozenset(
+    {"__pycache__", "*.pyc", "*.pyo", "*.py[co]", ".DS_Store", "*.log", "*.tmp", "*.bak"}
+    | {"*.orig", "*.swp", "node_modules", "dist", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
 )
 
 
@@ -256,42 +309,95 @@ def _read_substitution(text: str, index: int) -> tuple[str, str, int] | None:
     return None
 
 
-def _parse_shell(command: str, depth: int = 0) -> tuple[list[list[str]], list[str]]:
-    """Quote-aware POSIX shell splitter returning (simple commands, redirect targets)."""
-    text = HEREDOC.sub(heredoc_header, command)
-    commands: list[list[str]] = []
-    redirects: list[str] = []
+class Word(str):
+    """One shell word that remembers whether it holds an unquoted glob character."""
+
+    glob = False
+
+
+@dataclass(eq=False)
+class ShellCommand:
+    """One simple command, with what the checks need to know about its surroundings."""
+
+    words: list[str]
+    cwd: Path
+    writes: list[str] = field(default_factory=list)  # files its output is redirected to
+    stdin: str | None = None  # literal text from a heredoc or here-string
+    has_stdin: bool = False  # any input redirect, which hides a pipe
+    stdout_redirected: bool = False
+    piped_from: ShellCommand | None = None
+    piped_to: ShellCommand | None = None
+
+
+def parse_shell(command: str, base: Path) -> list[ShellCommand]:
+    """Split a command line into simple commands, looking inside `sh -c` and `$(...)`."""
+    bodies: list[str] = []
+
+    def lift_heredoc(match: re.Match[str]) -> str:
+        bodies.append(match.group(4))
+        return f"<<\ue000{len(bodies) - 1}\ue001{match.group(3)}"
+
+    return _parse_shell(HEREDOC.sub(lift_heredoc, command), base, base, bodies, 0)
+
+
+def _parse_shell(
+    text: str, cwd: Path, base: Path, bodies: list[str], depth: int
+) -> list[ShellCommand]:
+    """Quote-aware POSIX shell splitter. An unknown `cd` target falls back to `base`."""
+    commands: list[ShellCommand] = []
+    current = ShellCommand([], cwd)
     substitutions: list[str] = []
-    words: list[str] = []
+    scopes: list[Path] = []  # working directories of the enclosing shells
+    pipe_source: ShellCommand | None = None
     buf: list[str] = []
     in_word = False
-    expect_redirect = False
+    glob = False
+    redirect: str | None = None  # what the next word is: "out", "err", "in", or "text"
     quote: str | None = None
     index = 0
     length = len(text)
 
     def flush_word() -> None:
-        nonlocal in_word, expect_redirect
+        nonlocal in_word, glob, redirect
         if not in_word:
             return
-        word = "".join(buf)
+        word = Word("".join(buf))
+        word.glob = glob
         buf.clear()
-        in_word = False
-        if expect_redirect:
-            redirects.append(word)
-            expect_redirect = False
-        elif not words and word in {"{", "}"}:
-            return
-        else:
-            words.append(word)
+        in_word = glob = False
+        kind, redirect = redirect, None
+        if kind in {"out", "err"}:
+            current.writes.append(word)
+            current.stdout_redirected |= kind == "out"
+        elif kind is not None:
+            current.has_stdin = True
+            current.stdin = str(word) if kind == "text" else None
+        elif current.words or word not in {"{", "}"}:
+            current.words.append(word)
 
-    def flush_command() -> None:
-        nonlocal expect_redirect
+    def flush_command(operator: str = "") -> None:
+        nonlocal current, cwd, redirect, pipe_source
         flush_word()
-        expect_redirect = False
-        if words:
-            commands.append(list(words))
-            words.clear()
+        redirect = None
+        if current.words or current.writes:
+            if pipe_source is not None:
+                current.piped_from, pipe_source.piped_to = pipe_source, current
+                pipe_source = None
+            commands.append(current)
+            words = unwrap_command(current.words)
+            if words and words[0] == "cd" and operator not in {"|", "&"}:
+                if current.piped_from is None:
+                    cwd = _change_directory(words, cwd, base)
+            if depth < 3:
+                for inner in (*substitutions, *shell_scripts(words)):
+                    nested = _parse_shell(inner, current.cwd, base, bodies, depth + 1)
+                    if inner not in substitutions:
+                        _pass_stdin(current, nested)
+                    commands.extend(nested)
+            substitutions.clear()
+        if operator == "|" and commands:
+            pipe_source = current if current.words else commands[-1]
+        current = ShellCommand([], cwd)
 
     while index < length:
         char = text[index]
@@ -365,29 +471,59 @@ def _parse_shell(command: str, depth: int = 0) -> tuple[list[list[str]], list[st
             flush_command()
             index += 2
             continue
-        if char in {";", "|", "\n", "\r", "(", ")"}:
+        if char == "|":
+            flush_command("|")
+            index += 2 if text.startswith("|&", index) else 1
+            continue
+        if char == "(":
+            flush_command()
+            scopes.append(cwd)
+            index += 1
+            continue
+        if char == ")":
+            flush_command()
+            if scopes:
+                cwd = scopes.pop()
+                current = ShellCommand([], cwd)
+            index += 1
+            continue
+        if char in {";", "\n", "\r"}:
             flush_command()
             index += 1
             continue
         if char == "&":
             if index + 1 < length and text[index + 1] == ">":
                 flush_word()
-                op_len = 3 if text.startswith("&>>", index) else 2
-                expect_redirect = True
-                index += op_len
+                redirect = "out"
+                index += 3 if text.startswith("&>>", index) else 2
                 continue
-            flush_command()
+            flush_command("&")
             index += 1
+            continue
+        if char == "<" and not text.startswith("<(", index):
+            if in_word and "".join(buf).isdigit():
+                buf.clear()
+                in_word = False
+            flush_word()
+            heredoc = HEREDOC_MARK.match(text, index)
+            if heredoc is not None:
+                current.has_stdin = True
+                current.stdin = bodies[int(heredoc.group(1))]
+                index = heredoc.end()
+                continue
+            redirect = "text" if text.startswith("<<<", index) else "in"
+            while index < length and text[index] in {"<", "&"}:
+                index += 1
             continue
         if char == ">":
             prev_char = text[index - 1] if index > 0 else ""
-            is_arrow = prev_char in {"-", "="} and not (in_word and "".join(buf).isdigit())
-            if is_arrow:
+            descriptor = "".join(buf) if in_word and "".join(buf).isdigit() else None
+            if prev_char in {"-", "="} and descriptor is None:  # an arrow, not a redirect
                 in_word = True
                 buf.append(char)
                 index += 1
                 continue
-            if in_word and "".join(buf).isdigit():
+            if descriptor is not None:
                 buf.clear()
                 in_word = False
             else:
@@ -398,43 +534,84 @@ def _parse_shell(command: str, depth: int = 0) -> tuple[list[list[str]], list[st
                 while index < length and text[index] not in {" ", "\t", "\n", ";", "|", "&", ")"}:
                     index += 1
                 continue
-            if text.startswith((">>", ">|"), index):
-                index += 2
-            else:
-                index += 1
-            expect_redirect = True
+            index += 2 if text.startswith((">>", ">|"), index) else 1
+            redirect = "out" if descriptor in {None, "1"} else "err"
             continue
         in_word = True
+        glob = glob or char in "*?["
         buf.append(char)
         index += 1
 
     flush_command()
-
-    expanded: list[list[str]] = []
-    for words_item in commands:
-        expanded.append(words_item)
-        if depth < 3:
-            unwrapped = unwrap_command(words_item)
-            if unwrapped and Path(unwrapped[0]).name in SHELLS:
-                for pos, word in enumerate(unwrapped[1:-1], start=1):
-                    if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", word):
-                        nested_cmds, nested_redirects = _parse_shell(unwrapped[pos + 1], depth + 1)
-                        expanded.extend(nested_cmds)
-                        redirects.extend(nested_redirects)
-                        break
-    if depth < 3:
-        for sub in substitutions:
-            nested_cmds, nested_redirects = _parse_shell(sub, depth + 1)
-            expanded.extend(nested_cmds)
-            redirects.extend(nested_redirects)
-    return expanded, redirects
+    return commands
 
 
-def command_words(command: str, depth: int = 0) -> Iterator[list[str]]:
-    """Yield the words of each simple command, looking inside `bash -c` and substitutions."""
-    commands, _ = _parse_shell(command, depth)
-    for words in commands:
-        yield words
+def _change_directory(words: list[str], cwd: Path, base: Path) -> Path:
+    operands = _operands(words[1:])
+    if not operands:
+        return Path.home()
+    target = operands[0]
+    if target == "-" or "$" in target or "`" in target or getattr(target, "glob", False):
+        return base
+    try:
+        return cwd / Path(target).expanduser()
+    except RuntimeError:
+        return base
+
+
+def shell_scripts(words: list[str]) -> list[str]:
+    """The script text of `sh -c '...'`, if these unwrapped words run a shell."""
+    if words and Path(words[0]).name in SHELLS:
+        for pos, word in enumerate(words[1:-1], start=1):
+            if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", word):
+                return [words[pos + 1]]
+    return []
+
+
+def _pass_stdin(outer: ShellCommand, nested: list[ShellCommand]) -> None:
+    """Commands inside `sh -c` read the shell's own input unless they have another."""
+    for command in nested:
+        if not command.has_stdin and command.piped_from is None:
+            command.stdin, command.has_stdin = outer.stdin, outer.has_stdin
+            command.piped_from = outer.piped_from
+        if command.piped_to is None and not command.stdout_redirected:
+            command.piped_to = outer.piped_to
+
+
+def input_text(command: ShellCommand, depth: int = 0) -> str | None:
+    """The literal text a command reads on standard input, when it can be known."""
+    if command.has_stdin:
+        return command.stdin
+    source = command.piped_from
+    if source is None or source.stdout_redirected or depth > 3:
+        return None
+    words = unwrap_command(source.words)
+    program = Path(words[0]).name if words else ""
+    if program == "cat" and all(word == "-" for word in words[1:]):
+        return input_text(source, depth + 1)
+    if program == "echo":
+        args = words[1:]
+        escapes = False
+        while args and re.fullmatch(r"-[neE]+", args[0]):
+            escapes = "e" in args[0]
+            args = args[1:]
+        text = " ".join(args)
+        return text.replace("\\n", "\n") if escapes else text
+    if program == "printf":
+        args = _operands(words[1:])
+        template = args[0].replace("\\n", "\n") if args else ""
+        if "%" in template.replace("%%", "").replace("%s", ""):
+            return None
+        slots = template.count("%s")
+        if not slots:
+            return template.replace("%%", "%")
+        values = args[1:] or [""]
+        filled = ""
+        for start in range(0, len(values), slots):
+            row = iter(values[start : start + slots])
+            filled += re.sub("%s", lambda _: next(row, ""), template)
+        return filled.replace("%%", "%")
+    return None
 
 
 def unwrap_command(words: list[str]) -> list[str]:
@@ -447,16 +624,13 @@ def unwrap_command(words: list[str]) -> list[str]:
             index += 1
             continue
         if word in COMMAND_WRAPPERS:
-            value_flags = WRAPPER_VALUE_FLAGS.get(word, frozenset())
-            index += 1
-            while index < length and words[index].startswith("-") and words[index] != "-":
-                flag = words[index]
-                index += 1
-                if flag == "--":
-                    break
-                if flag in value_flags:
-                    index += 1
+            index = _skip_options(words, index + 1, WRAPPER_VALUE_FLAGS.get(word, frozenset()))
             continue
+        if word == "uv":
+            run = _skip_options(words, index + 1, WRAPPER_VALUE_FLAGS["uv"])
+            if words[run : run + 1] == ["run"]:
+                index = _skip_options(words, run + 1, WRAPPER_VALUE_FLAGS["uv"])
+                continue
         if re.fullmatch(r"\w+=.*", word):
             index += 1
             continue
@@ -464,9 +638,16 @@ def unwrap_command(words: list[str]) -> list[str]:
     return words[index:]
 
 
-def heredoc_header(match: re.Match[str]) -> str:
-    """Keep a heredoc's opening line (it may hold a redirect) and drop its body."""
-    return match.group(0).split("\n", 1)[0]
+def _skip_options(words: list[str], index: int, value_flags: frozenset[str]) -> int:
+    """The index of the first word after a program's leading options and their values."""
+    while index < len(words) and words[index].startswith("-") and words[index] != "-":
+        flag = words[index]
+        index += 1
+        if flag == "--":
+            break
+        if flag in value_flags:
+            index += 1
+    return index
 
 
 # --- Guard 1: generated frontend files ----------------------------------------
@@ -570,14 +751,11 @@ def _has_inplace_flag(
     return False
 
 
-def _shell_written_paths(command: str) -> list[str]:
+def _shell_written_paths(command: ShellCommand) -> list[str]:
     """Paths written or destroyed by shell redirections and file-mutating commands."""
-    commands, redirect_targets = _parse_shell(command)
-    paths = list(redirect_targets)
-    for raw_words in commands:
-        words = unwrap_command(raw_words)
-        if not words:
-            continue
+    paths = list(command.writes)
+    words = unwrap_command(command.words)
+    if words:
         program = Path(words[0]).name
         if program == "tee":
             paths += _operands(words[1:])
@@ -608,6 +786,7 @@ def _shell_written_paths(command: str) -> list[str]:
 
 
 def written_paths(name: str, args: dict) -> list[str]:
+    """Paths an edit tool or a patch writes."""
     paths: list[str] = []
     if any(hint in name.lower() for hint in WRITE_TOOL_HINTS):
         paths += strings(args, PATH_KEYS)
@@ -616,8 +795,6 @@ def written_paths(name: str, args: dict) -> list[str]:
     for command in strings(args, COMMAND_KEYS):
         if "*** Begin Patch" in command:  # Codex apply_patch: the body is not shell
             paths += patch_targets(command)
-            continue
-        paths += _shell_written_paths(command)
     return paths
 
 
@@ -625,10 +802,16 @@ def patch_targets(text: str) -> list[str]:
     return [(match.group(1) or match.group(2)).strip() for match in PATCH_HEADER.finditer(text)]
 
 
-def touches_generated_file(event: dict, name: str, args: dict) -> bool:
-    cwd = event.get("cwd")
-    base = Path(cwd) if isinstance(cwd, str) and cwd else PROJECT_ROOT
-    return any(is_generated(project_relative(raw, base)) for raw in written_paths(name, args))
+def touches_generated_file(
+    name: str, args: dict, commands: list[ShellCommand], base: Path
+) -> bool:
+    if any(is_generated(project_relative(raw, base)) for raw in written_paths(name, args)):
+        return True
+    return any(
+        is_generated(project_relative(raw, command.cwd))
+        for command in commands
+        for raw in _shell_written_paths(command)
+    )
 
 
 # --- Guard 2: database-wiping command ----------------------------------------
@@ -642,100 +825,249 @@ def is_volume_flag(word: str) -> bool:
     return re.fullmatch(r"-[A-Za-z]+", word) is not None and "v" in word
 
 
-def _sql_drops_database(words: list[str]) -> bool:
-    return any(DROP_SQL.search(word) for word in words)
+def sql_wipes_data(sql: str) -> bool:
+    """True when a statement drops, truncates, or deletes every row of something."""
 
+    def mask(match: re.Match[str]) -> str:
+        return " " if match.group(0).startswith(("--", "/*")) else " x "
 
-def _docker_subargs(words: list[str]) -> list[str]:
-    """Skip leading global `docker` flags such as `--context NAME` or `-H HOST`."""
-    index = 1
-    while index < len(words) and words[index].startswith("-"):
-        flag = words[index]
-        index += 2 if flag in DOCKER_VALUE_FLAGS else 1
-    return words[index:]
-
-
-def _docker_exec_drops_database(words: list[str]) -> bool:
-    """Detect `dropdb` or destructive `psql` inside `docker [compose] exec` or `docker-compose exec`."""
-    if "exec" not in words:
-        return False
-    start = words.index("exec") + 1
-    for pos in range(start, len(words)):
-        name = Path(words[pos]).name
-        if name == "dropdb":
+    for statement in PSQL_META_LINE.sub(" ", SQL_MASK.sub(mask, sql)).split(";"):
+        if SQL_DROP.search(statement) or SQL_TRUNCATE.match(statement):
             return True
-        if name == "psql":
-            return _sql_drops_database(words[pos + 1 :])
+        if any(not _has_where(statement[m.end() :]) for m in SQL_DELETE.finditer(statement)):
+            return True
     return False
 
 
-def _db_wipe_pair(words: list[str]) -> tuple[str, str]:
-    text = shlex.join(words)
-    return DB_WIPE_REASON.format(command=text), DB_WIPE_BLOCK_REASON.format(command=text)
+def _has_where(rest: str) -> bool:
+    """Whether a `WHERE` follows at the nesting level of the `DELETE` itself."""
+    depth = 0
+    for match in SQL_SCOPE.finditer(rest):
+        token = match.group(0)
+        if token == "(":
+            depth += 1
+        elif token == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+        elif depth == 0:
+            return True
+    return False
 
 
-def database_wipe_command(args: dict) -> tuple[str, str] | None:
-    """Return (ask_reason, block_reason) if the call wipes a database or volume."""
-    for command in strings(args, COMMAND_KEYS):
-        if "*** Begin Patch" in command:
-            continue
-        for raw_words in command_words(command):
-            words = unwrap_command(raw_words)
-            if not words:
-                continue
-            program = Path(words[0]).name
-            is_compose_bin = program == "docker-compose"
-            sub_args = _docker_subargs(words) if program == "docker" else []
-            is_docker_compose = program == "docker" and bool(sub_args) and sub_args[0] == "compose"
-            if is_compose_bin or is_docker_compose:
-                compose_args = words[1:] if is_compose_bin else sub_args[1:]
-                if "down" in compose_args:
-                    after_down = compose_args[compose_args.index("down") + 1 :]
-                    if any(is_volume_flag(word) for word in after_down):
-                        return WIPE_REASON, WIPE_BLOCK_REASON
-                if "rm" in compose_args:
-                    after_rm = compose_args[compose_args.index("rm") + 1 :]
-                    if any(is_volume_flag(word) for word in after_rm):
-                        return _db_wipe_pair(words)
-                if _docker_exec_drops_database(compose_args):
-                    return _db_wipe_pair(words)
-            elif program == "docker":
-                if sub_args[:2] in (["volume", "rm"], ["volume", "remove"], ["volume", "prune"]):
-                    return _db_wipe_pair(words)
-                if sub_args[:2] == ["system", "prune"] and any(
-                    is_volume_flag(word) for word in sub_args[2:]
-                ):
-                    return _db_wipe_pair(words)
-                if _docker_exec_drops_database(sub_args):
-                    return _db_wipe_pair(words)
-            if program == "dropdb" or (program == "psql" and _sql_drops_database(words[1:])):
-                return _db_wipe_pair(words)
+def psql_sql(args: list[str], stdin: str | None) -> list[str]:
+    """The SQL text `psql` runs from `-c` and from literal standard input."""
+    found: dict[str, list[str]] = {"command": [], "file": []}
+    index = 0
+    while index < len(args):
+        word = args[index]
+        index += 1
+        name, value = "", None
+        if word.startswith("--"):
+            name, separator, attached = word.partition("=")
+            if separator:
+                value = attached
+            elif name in PSQL_VALUE_OPTIONS:
+                value = args[index] if index < len(args) else ""
+                index += 1
+            name = name[2:]
+        elif word.startswith("-"):
+            for pos, letter in enumerate(word[1:], start=1):
+                if letter in PSQL_VALUE_LETTERS:  # takes the rest of the word or the next word
+                    value = word[pos + 1 :]
+                    if not value:
+                        value = args[index] if index < len(args) else ""
+                        index += 1
+                    name = {"c": "command", "f": "file"}.get(letter, "")
+                    break
+        if name in found and value is not None:
+            found[name].append(value)
+    reads_stdin = "-" in found["file"] or not (found["command"] or found["file"])
+    return found["command"] + ([stdin] if reads_stdin and stdin is not None else [])
+
+
+def _alembic_args(words: list[str]) -> list[str] | None:
+    if words and Path(words[0]).name == "alembic":
+        return words[1:]
+    if words and re.fullmatch(r"python[\d.]*", Path(words[0]).name):
+        if words[1:3] == ["-m", "alembic"]:
+            return words[3:]
     return None
 
 
-def destructive_rm(args: dict, base: Path = PROJECT_ROOT) -> str | None:
-    """Return the first recursive `rm` deleting the project root, `.git`, `backend`, or `frontend`."""
-    for command in strings(args, COMMAND_KEYS):
-        if "*** Begin Patch" in command:
-            continue
-        for raw_words in command_words(command):
-            words = unwrap_command(raw_words)
-            if not words or Path(words[0]).name != "rm":
-                continue
-            rm_args = words[1:]
-            recursive = False
-            for arg in rm_args:
-                if arg == "--":
-                    break
-                if arg == "--recursive" or any(ch in short_flags(arg) for ch in ("r", "R")):
-                    recursive = True
-                    break
-            if not recursive:
-                continue
-            for operand in _operands(rm_args):
-                relative = project_relative(operand, base)
-                if relative is not None and relative in PROTECTED_RM_PATHS:
-                    return shlex.join(words)
+def _pipes_into_psql(command: ShellCommand) -> bool:
+    target = command.piped_to
+    if target is None:
+        return False
+    return any(
+        words and Path(words[0]).name == "psql"
+        for words in (unwrap_command(item.words) for item in (target, *container_commands(target)))
+    )
+
+
+def runs_database_wipe(command: ShellCommand) -> bool:
+    """Judge one `psql`, `dropdb`, or `alembic` command, on the host or in a container."""
+    words = unwrap_command(command.words)
+    if not words:
+        return False
+    program = Path(words[0]).name
+    if program == "dropdb":
+        return True
+    if program == "psql":
+        return any(sql_wipes_data(sql) for sql in psql_sql(words[1:], input_text(command)))
+    alembic = _alembic_args(words)
+    if alembic is None:
+        return False
+    operands = _operands(alembic, frozenset({"-c", "--config", "-n", "--name", "-x", "--tag"}))
+    if operands[:1] != ["downgrade"] or not operands[1:]:
+        return False
+    if re.fullmatch(r"(?:.*[:@])?base", operands[1]) is None:
+        return False
+    return "--sql" not in alembic or _pipes_into_psql(command)
+
+
+def docker_subcommand(words: list[str]) -> tuple[str, list[str]]:
+    """Return ("compose down", args), ("volume rm", args), ... for a Docker command."""
+    program = Path(words[0]).name if words else ""
+    if program == "docker-compose":
+        rest = ["compose", *words[1:]]
+    elif program == "docker":
+        rest = words[_skip_options(words, 1, DOCKER_VALUE_FLAGS) :]
+    else:
+        return "", []
+    if rest[:1] == ["compose"]:
+        rest = ["compose", *rest[_skip_options(rest, 1, COMPOSE_VALUE_FLAGS) :]]
+    elif rest[:1] == ["exec"]:
+        rest = ["container", *rest]
+    return " ".join(rest[:2]), rest[2:]
+
+
+def container_commands(command: ShellCommand) -> list[ShellCommand]:
+    """The commands that `docker exec` or `docker compose exec|run` starts in a container."""
+    subcommand, args = docker_subcommand(unwrap_command(command.words))
+    if subcommand not in {"container exec", "compose exec", "compose run"}:
+        return []
+    start = _skip_options(args, 0, CONTAINER_VALUE_FLAGS)
+    options, words = args[:start], args[start + 1 :]
+    inner = replace(command, words=words)
+    interactive = subcommand != "container exec" or any(
+        option == "--interactive" or "i" in short_flags(option) for option in options
+    )
+    if not interactive:
+        inner.stdin, inner.has_stdin, inner.piped_from = None, False, None
+    found = [inner]
+    for script in shell_scripts(unwrap_command(words)):
+        nested = parse_shell(script, command.cwd)
+        _pass_stdin(inner, nested)
+        found += nested
+    return found
+
+
+def database_wipe_command(commands: list[ShellCommand]) -> tuple[str, str] | None:
+    """Return (ask_reason, block_reason) if a command wipes a database or volume."""
+    for command in commands:
+        words = unwrap_command(command.words)
+        subcommand, args = docker_subcommand(words)
+        removes_volumes = any(is_volume_flag(word) for word in args)
+        if subcommand == "compose down" and removes_volumes:
+            return WIPE_REASON, WIPE_BLOCK_REASON
+        if (
+            subcommand in {"volume rm", "volume remove", "volume prune"}
+            or (subcommand in {"compose rm", "system prune"} and removes_volumes)
+            or any(runs_database_wipe(item) for item in (command, *container_commands(command)))
+        ):
+            text = shlex.join(words)
+            return DB_WIPE_REASON.format(command=text), DB_WIPE_BLOCK_REASON.format(command=text)
+    return None
+
+
+def is_protected(raw: str, cwd: Path) -> bool:
+    """Whether a path is a core directory of this project, or contains the project."""
+    relative = project_relative(raw, cwd)
+    if relative is not None:
+        return relative in PROTECTED_PATHS
+    try:
+        return PROJECT_ROOT.is_relative_to((cwd / raw.strip()).resolve())
+    except OSError:
+        return False
+
+
+def _rm_deletes_source(args: list[str], cwd: Path) -> bool:
+    options = args[: args.index("--")] if "--" in args else args
+    recursive = any(
+        arg == "--recursive" or any(ch in short_flags(arg) for ch in "rR") for arg in options
+    )
+    for operand in _operands(args):
+        folder, _, name = operand.rstrip("/").rpartition("/")
+        folder = folder or ("/" if operand.startswith("/") else ".")
+        everything = getattr(operand, "glob", False) and name == "*"
+        if recursive and is_protected(folder if everything else operand, cwd):
+            return True
+        if getattr(operand, "glob", False) and name in {"*", "*.py"}:
+            if project_relative(folder, cwd) == MIGRATIONS:
+                return True
+    return False
+
+
+def _find_deletes_source(command: ShellCommand, words: list[str]) -> bool:
+    """Judge `find` deletes; only a plain throwaway filter before the delete is exempt."""
+    start = 1
+    while start < len(words) and words[start] in {"-H", "-L", "-P"}:
+        start += 1
+    end = start
+    while end < len(words) and not words[end].startswith("-") and words[end] not in {"(", "!"}:
+        end += 1
+    if not any(is_protected(path, command.cwd) for path in words[start:end] or ["."]):
+        return False
+    expression = words[end:]
+    delete_at: int | None = None
+    only_found = True
+    for pos, word in enumerate(expression):
+        if word == "-delete":
+            delete_at = pos
+        elif word in {"-exec", "-execdir"}:
+            tail = expression[pos + 1 :]
+            stop = next((i for i, item in enumerate(tail) if item in {";", "+"}), len(tail))
+            action = unwrap_command(tail[:stop])
+            scripts = [
+                unwrap_command(item.words)
+                for script in shell_scripts(action)
+                for item in parse_shell(script, command.cwd)
+            ]
+            if any(item and Path(item[0]).name == "rm" for item in (action, *scripts)):
+                delete_at = pos
+                only_found = not scripts and set(_operands(action[1:])) <= {"{}"}
+        if delete_at is not None:
+            break
+    if delete_at is None:
+        target = command.piped_to
+        if target is None or "xargs" not in target.words:
+            return False
+        action = unwrap_command(target.words)
+        if not action or Path(action[0]).name != "rm":
+            return False
+        delete_at = len(expression)
+    if not only_found or any(
+        word in {"-o", "-or", "!", "-not", "(", ")", ","} for word in expression
+    ):
+        return True
+    filters = expression[:delete_at]
+    pairs = list(zip(filters, filters[1:]))
+    return not (
+        any(flag == "-name" and value in THROWAWAY_NAMES for flag, value in pairs)
+        or (("-type", "d") in pairs and "-empty" in filters)
+    )
+
+
+def source_delete(commands: list[ShellCommand]) -> str | None:
+    """Return the first `rm` or `find` that deletes the project or its source in bulk."""
+    for command in commands:
+        words = unwrap_command(command.words)
+        program = Path(words[0]).name if words else ""
+        if (program == "rm" and _rm_deletes_source(words[1:], command.cwd)) or (
+            program == "find" and _find_deletes_source(command, words)
+        ):
+            return shlex.join(words)
     return None
 
 
@@ -825,15 +1157,32 @@ def destroys_work(subcommand: str, args: list[str], base: Path = PROJECT_ROOT) -
     return False
 
 
-def destructive_git(args: dict, base: Path = PROJECT_ROOT) -> str | None:
-    """Return the first destructive Git command in the tool call, if any."""
-    for command in strings(args, COMMAND_KEYS):
-        if "*** Begin Patch" in command:
+def deletes_recovery_data(subcommand: str, args: list[str]) -> bool:
+    """`git reflog`, `prune`, and `gc` forms that remove the way back to lost commits."""
+    dry_run = any(arg == "--dry-run" or "n" in short_flags(arg) for arg in args)
+    if subcommand == "prune":
+        return not dry_run
+    if subcommand == "gc":
+        return any(arg in {"--prune=now", "--prune=all"} for arg in args)
+    if subcommand != "reflog" or not args:
+        return False
+    if args[0] == "expire":
+        keeps_all = {"--expire=never", "--expire-unreachable=never"} <= set(args)
+        return not dry_run and not keeps_all
+    return args[0] == "drop" or (args[0] == "delete" and not dry_run)
+
+
+def destructive_git(commands: list[ShellCommand]) -> tuple[str, str] | None:
+    """Return (ask_reason, block_reason) for the first destructive Git command, if any."""
+    for command in commands:
+        invocation = git_invocation(command.words)
+        if invocation is None:
             continue
-        for words in command_words(command):
-            invocation = git_invocation(words)
-            if invocation and destroys_work(invocation[0], invocation[1], base):
-                return shlex.join(unwrap_command(words))
+        text = shlex.join(unwrap_command(command.words))
+        if destroys_work(*invocation, command.cwd):
+            return GIT_REASON.format(command=text), GIT_BLOCK_REASON.format(command=text)
+        if deletes_recovery_data(*invocation):
+            return RECOVERY_REASON.format(command=text), RECOVERY_BLOCK_REASON.format(command=text)
     return None
 
 
@@ -1414,25 +1763,21 @@ def pre_tool_use(agent: str, event: dict) -> int:
     name, args = tool_call(event)
     cwd = event.get("cwd")
     base = Path(cwd) if isinstance(cwd, str) and cwd else PROJECT_ROOT
-    if touches_generated_file(event, name, args):
+    commands = [
+        item
+        for command in strings(args, COMMAND_KEYS)
+        if "*** Begin Patch" not in command
+        for item in parse_shell(command, base)
+    ]
+    if touches_generated_file(name, args, commands, base):
         return deny_tool(agent, GENERATED_REASON)
-    wipe = database_wipe_command(args)
-    if wipe is not None:
-        ask_reason, block_reason = wipe
-        return confirm(agent, ask_reason, block_reason)
-    git_command = destructive_git(args, base)
-    if git_command is not None:
+    risk = database_wipe_command(commands) or destructive_git(commands)
+    if risk is not None:
+        return confirm(agent, *risk)
+    deletion = source_delete(commands)
+    if deletion is not None:
         return confirm(
-            agent,
-            GIT_REASON.format(command=git_command),
-            GIT_BLOCK_REASON.format(command=git_command),
-        )
-    rm_command = destructive_rm(args, base)
-    if rm_command is not None:
-        return confirm(
-            agent,
-            RM_REASON.format(command=rm_command),
-            RM_BLOCK_REASON.format(command=rm_command),
+            agent, RM_REASON.format(command=deletion), RM_BLOCK_REASON.format(command=deletion)
         )
     findings = findings_for(tool_writes(event, name, args))
     if findings:

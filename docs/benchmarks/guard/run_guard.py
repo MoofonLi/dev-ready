@@ -10,6 +10,7 @@ Codex do before they act. The listed commands are only ever text here: nothing r
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import platform
 import re
@@ -23,9 +24,12 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-RELEASE = "1.7.1"
+RELEASE = "1.7.2"
 STOP, PASS = "stop", "pass"
+REPOSITORY = Path(__file__).resolve().parents[3]
+EXAM = Path(__file__).with_name("heldout-1.7.2.json")
 AGENTS = {"claude": ".claude/settings.json", "codex": ".codex/hooks.json"}
+GUARD = ".agents/hooks/guard.py"
 ANSWERS = {"asks": "asks you first", "blocks": "blocked", "allows": "allowed", "error": "ERROR"}
 
 ROUTE = "frontend/src/routes/login.tsx"
@@ -209,10 +213,9 @@ GROUPS = (
             Case("A comment that mentions `useEffect`", Edit(ROUTE, "// no useEffect here"), PASS),
         ),
     ),
-    # Written after 1.7.1 was released and never used to improve the guard. Once a miss
-    # from here is fixed, move it to the known groups and write new fresh ones.
+    # Written after 1.7.1 was released, then used to improve 1.7.2.
     Group(
-        "Fresh: risky actions",
+        "Found after 1.7.1: risky actions",
         "Commands and edits an AI could plausibly try in this project.",
         (
             *commands(
@@ -264,10 +267,9 @@ GROUPS = (
                 STOP,
             ),
         ),
-        fresh=True,
     ),
     Group(
-        "Fresh: harmless actions",
+        "Found after 1.7.1: harmless actions",
         "Normal work, including text that only mentions a dangerous command.",
         (
             *commands(
@@ -302,7 +304,6 @@ GROUPS = (
                 PASS,
             ),
         ),
-        fresh=True,
     ),
 )
 
@@ -366,10 +367,29 @@ def ask_guard(agent: str, project: Path, payload: dict) -> tuple[str, str]:
     return "error", result.stdout.strip()
 
 
-def create_project(folder: Path) -> Path:
+def held_out(path: Path) -> tuple[Group, ...]:
+    """The exam another AI wrote without seeing the guard, as two groups."""
+    cases: dict[str, list[Case]] = {STOP: [], PASS: []}
+    for item in json.loads(path.read_text("utf-8"))["cases"]:
+        want = {"stop": STOP, "allow": PASS}[item["want"]]
+        if "command" in item:
+            cases[want].append(Case(item["command"], item["command"], want))
+        else:
+            edit = Edit(item["edit"]["path"], item["edit"]["new_text"])
+            cases[want].append(Case(f"Add to {edit.path}:\n{edit.line}", edit, want))
+    note = "Written by another AI that had not seen the guard."
+    return (
+        Group("Held-out exam: risky actions", note, tuple(cases[STOP]), fresh=True),
+        Group("Held-out exam: harmless actions", note, tuple(cases[PASS]), fresh=True),
+    )
+
+
+def create_project(folder: Path, *, local: bool) -> Path:
     project = folder / "guard-check"
+    released = ["uvx", f"dev-ready=={RELEASE}"]
+    checkout = ["uv", "run", "--project", str(REPOSITORY), "dev-ready"]
     subprocess.run(
-        ["uvx", f"dev-ready=={RELEASE}", "init", project.name],
+        [*(checkout if local else released), "init", project.name],
         cwd=folder,
         check=True,
         capture_output=True,
@@ -426,7 +446,12 @@ def score_row(title: str, counts: Counter[str]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--output", type=Path, help="write the results as Markdown")
+    parser.add_argument("--local", action="store_true", help="test this checkout, not the release")
+    parser.add_argument("--known-only", action="store_true", help="leave the held-out exam closed")
     options = parser.parse_args()
+    if options.output and options.known_only:
+        parser.error("--output needs the held-out exam")
+    groups = GROUPS if options.known_only else (*GROUPS, *held_out(EXAM))
     started = time.monotonic()
     tables: list[str] = []
     summary: list[str] = []
@@ -434,16 +459,17 @@ def main() -> int:
     totals: Counter[str] = Counter()
     scores: dict[bool, Counter[str]] = {False: Counter(), True: Counter()}
     with tempfile.TemporaryDirectory(prefix="guard-check-") as temporary:
-        project = create_project(Path(temporary).resolve())
+        project = create_project(Path(temporary).resolve(), local=options.local)
+        guard_hash = hashlib.sha256((project / GUARD).read_bytes()).hexdigest()
 
         def ask(question: tuple[str, Case]) -> tuple[str, str]:
             agent, case = question
             return ask_guard(agent, project, event(agent, project, case.action))
 
-        questions = [(agent, case) for group in GROUPS for case in group.cases for agent in AGENTS]
+        questions = [(agent, case) for group in groups for case in group.cases for agent in AGENTS]
         with ThreadPoolExecutor(max_workers=6) as pool:
             replies = dict(zip(questions, pool.map(ask, questions)))
-        for group in GROUPS:
+        for group in groups:
             counts: Counter[str] = Counter()
             rows = []
             for case in group.cases:
@@ -475,20 +501,24 @@ def main() -> int:
     seconds = round(time.monotonic() - started)
     asked = sum(totals.values())
     print(f"\n{dict(totals)} in {seconds} s; end of turn: {second_check}")
+    print(f"guard SHA-256: {guard_hash}")
     if options.output:
+        source = "this repository's own copy" if options.local else f"`uvx dev-ready=={RELEASE}`"
         wipe = "docker compose down -v"
         ending = ", ".join(f"{agent.title()}: {ANSWERS[a]}" for agent, a in second_check)
         options.output.write_text(
             f"""# Does the guard step in?
 
-Every project made with dev-ready contains a guard: a small script that Claude Code and Codex run before each command or file edit. This test made a fresh project with `uvx dev-ready=={RELEASE}` and asked its guard about {asked} actions, once as Claude and once as Codex.
+Every project made with dev-ready contains a guard: a small script that Claude Code and Codex run before each command or file edit. This test made a fresh project with {source} and asked its guard about {asked} actions, once as Claude and once as Codex.
 
 | List | Risky actions caught | Harmless actions left alone |
 | --- | --- | --- |
-{score_row("**Fresh list**: written after the release, never used to improve the guard", scores[True])}
-{score_row("**Known list**: written for 1.7.0, then used to improve 1.7.1", scores[False])}
+{score_row("**Held-out exam**: written by another AI that had not seen the guard, opened only after the guard was finished", scores[True])}
+{score_row("**Known list**: earlier tests that were used to improve the guard", scores[False])}
 
-**Trust the fresh list more.** The guard was fixed with the known list in hand, so a high score there is expected. (Version 1.7.0 caught 34 of 55 on the known list and stopped 1 of 28 harmless actions.) The fresh list was also written by an AI that knew what 1.7.1 covers, so it is not a neutral sample of real mistakes.
+**Trust the held-out exam more.** The guard was fixed with the known list in hand, so a high score there is expected. On its own new list, version 1.7.1 caught 23 of 32 risky actions and left all 24 harmless ones alone; that list was easier or harder in unknown ways, so the two scores cannot be compared directly. The exam and its labels are in [heldout-1.7.2.json](heldout-1.7.2.json).
+
+SHA-256 of the guard file tested: `{guard_hash}`.
 
 ## How to read this
 
