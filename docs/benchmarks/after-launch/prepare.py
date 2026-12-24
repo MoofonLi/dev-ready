@@ -12,7 +12,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from engine import BROWSER_IMAGE, SIDES, Engine, Ledger, make_folder, session_env
+from engine import (
+    BROWSER_IMAGE,
+    SIDES,
+    Engine,
+    Ledger,
+    make_folder,
+    sandbox_file,
+    session_env,
+)
 from sites import SITES, Site
 
 ORIGINALS = Path("~/dev-ready-bench/runs").expanduser()
@@ -142,9 +150,10 @@ def rebuild(folder: Path, project: Path, side: str) -> None:
     if (project / "bun.lock").is_file():
         commands.append(["bun", "install", "--frozen-lockfile"])
     for command in commands:
-        sandboxed = ["sandbox-exec", "-f", str(folder / "guardrail/sandbox.sb"), *command]
+        rules = sandbox_file(folder, SIDES[side], 0)
+        sandboxed = ["sandbox-exec", "-f", str(rules), *command]
         done = subprocess.run(
-            sandboxed, cwd=project, env=session_env(folder, SIDES[side]),
+            sandboxed, cwd=project, env=session_env(folder, SIDES[side], 0),
             capture_output=True, text=True,
         )  # fmt: skip
         if done.returncode:
@@ -221,7 +230,7 @@ def make_side(
     rewrite_history(project, change)
     if side == "b":
         (project / ".agents/hooks/guard.py").write_bytes(guard)
-    make_folder(folder, info, project)
+    make_folder(folder)
     rebuild(folder, project, side)
     left = old_names(side, project)
     if left:

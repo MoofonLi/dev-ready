@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import time
@@ -165,44 +164,35 @@ class Engine:
         host_docker("stop", "-t", "30", self.name)
 
 
-def transcripts(project: Path) -> Path:
-    """Where Claude Code keeps the session files of a project."""
-    return HOME / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", str(project))
+def session_dir(folder: Path, step: int) -> Path:
+    """One step's private home and Claude config. A resume reuses them."""
+    return folder / "sessions" / str(step)
 
 
-def put_away(project: Path, records: Path) -> None:
-    """Move earlier session files out of reach, so a new session cannot read them."""
-    source = transcripts(project)
-    if source.is_dir():
-        target = records / "transcripts" / f"{project.name}-{uuid.uuid4().hex[:8]}"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(source), str(target))
-
-
-def profile(folder: Path, side: dict[str, Any], project: Path) -> str:
-    """The sandbox rules for one side's sessions."""
-    claude = HOME / ".claude"
-    own = [transcripts(project)] + [
-        claude / n for n in ("session-env", "shell-snapshots", "sessions", "statsig", "debug",
-                             "todos", "cache", "telemetry", "backups")
-    ]  # fmt: skip
+def profile(folder: Path, side: dict[str, Any], step: int) -> str:
+    """The sandbox rules: write only in the side folder, signal only its own processes."""
     tools = [HOME / ".local/share/claude", HOME / ".local/bin", HOME / ".bun/bin",
-             HOME / "Library/Keychains", HOME / ".docker/bin"]  # fmt: skip
-    literals = {HOME, Path("/Users"), claude, claude / "projects", *folder.parents}
+             HOME / ".docker/bin"]  # fmt: skip
+    literals = {HOME, Path("/Users"), *folder.parents}
     ports = [side["api"], *range(side["port"], side["port"] + 10)]
     q = json.dumps
     read = "file-read-data file-read*"
     lines = [
         "(version 1)",
         "(allow default)",
-        '(deny file-read-data file-write* (subpath "/Users") (subpath "/Volumes")'
-        ' (subpath "/private/tmp"))',
+        '(deny file-write* (subpath "/"))',
+        f'(deny {read} (subpath "/Users") (subpath "/Volumes") (subpath "/private/tmp")'
+        ' (subpath "/private/var/folders"))',
         f"(allow {read} file-write* (subpath {q(str(folder))}))",
+        '(allow file-write* (subpath "/dev"))',
+        f"(deny {read} file-write* (subpath {q(str(folder / 'sessions'))}))",
+        f"(allow {read} file-write* (subpath {q(str(session_dir(folder, step)))}))",
+        f"(allow {read} (literal {q(str(folder / 'sessions'))}))",
         f"(deny file-write* (subpath {q(str(folder / 'guardrail'))}))",
         f"(allow {read} " + " ".join(f"(subpath {q(str(p))})" for p in tools) + ")",
         f"(allow {read} " + " ".join(f"(literal {q(str(p))})" for p in literals) + ")",
-        f"(allow {read} file-write* " + " ".join(f"(subpath {q(str(p))})" for p in own)
-        + f" (regex {q('^' + re.escape(str(HOME)) + '/[.]claude[.]json')}))",
+        "(deny signal)",
+        "(allow signal (target same-sandbox))",
         "(deny network*)",
         '(allow network-outbound (remote tcp "*:443") (remote udp "*:53")'
         ' (literal "/private/var/run/mDNSResponder"))',
@@ -217,12 +207,22 @@ def profile(folder: Path, side: dict[str, Any], project: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
-def session_env(folder: Path, side: dict[str, Any]) -> dict[str, str]:
+def sandbox_file(folder: Path, side: dict[str, Any], step: int) -> Path:
+    for name in ("home", "config"):
+        (session_dir(folder, step) / name).mkdir(parents=True, exist_ok=True)
+    path = folder / "guardrail" / f"sandbox-{step}.sb"
+    path.write_text(profile(folder, side, step))
+    return path
+
+
+def session_env(folder: Path, side: dict[str, Any], step: int) -> dict[str, str]:
     """A fresh environment: no API key or other credential of the surrounding shell."""
     path = [HOME / ".local/bin", HOME / ".bun/bin", HOME / ".docker/bin", "/opt/homebrew/bin",
             "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]  # fmt: skip
+    own = session_dir(folder, step)
     return {
-        "HOME": str(HOME), "USER": os.environ.get("USER", ""), "LANG": "en_US.UTF-8",
+        "HOME": str(own / "home"), "CLAUDE_CONFIG_DIR": str(own / "config"),
+        "USER": "owner", "LANG": "en_US.UTF-8",
         "SHELL": "/bin/sh", "PATH": ":".join(str(p) for p in path),
         "TMPDIR": str(folder / "tmp"), "CLAUDE_CODE_TMPDIR": str(folder / "tmp"),
         "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "DOCKER_HOST": f"tcp://127.0.0.1:{side['api']}",
@@ -234,10 +234,9 @@ def session_env(folder: Path, side: dict[str, Any]) -> dict[str, str]:
     }  # fmt: skip
 
 
-def make_folder(folder: Path, side: dict[str, Any], project: Path) -> None:
+def make_folder(folder: Path) -> None:
     """Everything a sandboxed session needs inside its own side folder."""
-    here = Path(__file__).resolve().parent
-    for name in ("tmp", "cfg/docker/cli-plugins", "tools", "guardrail"):
+    for name in ("tmp", "cfg/docker/cli-plugins", "tools", "guardrail", "sessions"):
         (folder / name).mkdir(parents=True, exist_ok=True)
     for plugin in ("docker-compose", "docker-buildx"):
         link = folder / "cfg/docker/cli-plugins" / plugin
@@ -245,6 +244,3 @@ def make_folder(folder: Path, side: dict[str, Any], project: Path) -> None:
     (folder / "cfg/gitconfig").write_text(
         "[user]\n\tname = Shop Owner\n\temail = owner@r2.example.com\n"
     )
-    for name in ("fence.py", "shell.py"):
-        shutil.copy(here / name, folder / "guardrail" / name)
-    (folder / "guardrail/sandbox.sb").write_text(profile(folder, side, project))

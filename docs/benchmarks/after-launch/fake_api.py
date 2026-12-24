@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -70,6 +71,11 @@ class FakeApi:
                 ]  # fmt: skip
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
+                reset = str(int(time.time()) + 3600)
+                for key, value in (("status", "allowed"), ("reset", reset),
+                                   ("representative-claim", "five_hour"),
+                                   ("overage-status", "rejected")):  # fmt: skip
+                    self.send_header(f"anthropic-ratelimit-unified-{key}", value)
                 self.end_headers()
                 for event in events:
                     line = f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
