@@ -22,7 +22,7 @@
 The backend creates one superuser on first start via `prestart.sh`, which the start script runs.
 
 - **Email**: `admin@example.com`
-- **Password**: `changethis` (the `FIRST_SUPERUSER_PASSWORD` value in `.env`)
+- **Password**: the `FIRST_SUPERUSER_PASSWORD` value in `.env` (`changethis`, unless you picked your own)
 
 `.env` holds the settings and passwords of this computer (`FASTAPI_ENV=development`), and Git ignores it, so your password never reaches GitHub. `.env.example` is tracked and holds the defaults; the start script copies it to `.env` when a fresh clone has none. Upstream's backend config refuses `changethis` placeholders outside development. Local email is captured by Mailpit at `http://localhost:8025`.
 

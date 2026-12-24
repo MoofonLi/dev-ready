@@ -2,6 +2,12 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- **The new project's `README.md` no longer shows a wrong password** when you picked your own before the first start.
+
 ## [1.7.3] — 2026-12-25
 
 ### Added
