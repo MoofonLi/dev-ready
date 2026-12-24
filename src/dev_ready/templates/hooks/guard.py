@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import shutil
@@ -244,8 +245,10 @@ def _read_heredocs(text: str, index: int, delimiters: list[str]) -> tuple[list[s
     """Read the bodies that start at `index`; text that never ends stays ordinary shell."""
     bodies: list[str] = []
     for delimiter in delimiters:
-        end = re.compile(rf"^[ \t]*{re.escape(delimiter)}[ \t\r]*$", re.MULTILINE)
-        match = end.search(text, index)
+        word = re.escape(delimiter)
+        match = re.compile(rf"^\t*{word}\r?$", re.MULTILINE).search(text, index)
+        if match is None:  # forgive an indented or padded end marker
+            match = re.compile(rf"^[ \t]*{word}[ \t\r]*$", re.MULTILINE).search(text, index)
         if match is None:
             break
         bodies.append(text[index : match.start()])
@@ -380,11 +383,13 @@ def parse_shell(
     script this is; its input and output are passed on.
     """
     commands: list[ShellCommand] = []
+    mkdirs: list[ShellCommand] = []
     current = ShellCommand([], cwd)
     substitutions: list[str] = []
     nested: list[tuple[str, Path, ShellCommand | None]] = []
     heredocs: list[tuple[ShellCommand | None, str]] = []  # waiting for their bodies
     resume: Path | None = None  # the directory once the current `&&`/`||` list ends
+    fallback_of: Path | None = None  # target of the `cd` whose `||` fallback comes next
     settled = False  # a `cd` before `||` worked, so the fallback never runs
     scopes: list[tuple[Path, Path | None, bool]] = []  # state of the enclosing shells
     group_closed = False
@@ -420,7 +425,8 @@ def parse_shell(
             current.words.append(word)
 
     def flush_command(operator: str = "") -> None:
-        nonlocal current, cwd, redirect, pipe_source, resume, settled, group_closed, stderr_piped
+        nonlocal current, cwd, redirect, pipe_source, resume, settled, fallback_of
+        nonlocal group_closed, stderr_piped
         flush_word()
         redirect = None
         ends_list = operator not in {"&&", "||", "|"}
@@ -439,13 +445,18 @@ def parse_shell(
             if words[:1] == ["cd"] and operator not in {"|", "&"} and current.piped_from is None:
                 before = cwd
                 target = _change_directory(words, cwd, base)
-                works = _is_existing_dir(str(target), base) or any(
-                    set(words[1:]) & set(earlier.words) for earlier in commands
-                )
+                works = _is_existing_dir(str(target), base) or _makes_dir(mkdirs, target)
+                fallback_of = target if operator == "||" else None
                 if not settled:
                     resume = target if works else (resume or before)
                     settled = works and operator == "||"
                 cwd = before if operator == "||" else target
+            elif fallback_of is not None:
+                if words[:1] in (["exit"], ["return"]):  # going on means the `cd` worked
+                    cwd = resume = fallback_of
+                fallback_of = None
+            elif words[:1] == ["mkdir"]:
+                mkdirs.append(current)
             commands.append(current)
         if ends_list and (current.words or current.writes or group_closed):
             cwd, resume, settled = resume or cwd, None, False
@@ -643,6 +654,18 @@ def _uv_directory(wrappers: list[str]) -> str | None:
         if word.startswith("--directory="):
             return word.split("=", 1)[1]
     return None
+
+
+def _makes_dir(mkdirs: list[ShellCommand], target: Path) -> bool:
+    """Whether an earlier `mkdir` creates `target`, or a folder below it with `-p`."""
+    wanted = os.path.normpath(target)
+    for command in mkdirs:
+        args = unwrap_command(command.words)[1:]
+        for operand in _operands(args, frozenset({"-m", "--mode"})):
+            made = os.path.normpath(command.cwd / operand)
+            if wanted == made or wanted in map(str, Path(made).parents):
+                return True
+    return False
 
 
 def _change_directory(words: list[str], cwd: Path, base: Path) -> Path:
