@@ -36,6 +36,7 @@ def write_upstream_edit_targets(root: Path) -> None:
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("".join(f"{old}\n" for old, _ in replacements), encoding="utf-8")
+    (root / ".github" / "workflows" / "pre-commit.yml").write_text("name: x\n", encoding="utf-8")
 
 
 def materialize_project_structure(

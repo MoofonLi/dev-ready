@@ -1555,6 +1555,23 @@ def test_every_flow_sends_the_browser_suite_to_the_test_site(
                 assert gone not in data.decode("utf-8"), (path, gone)
 
 
+def test_generated_rules_for_accounts_tests_and_the_settings_file(tmp_path: Path) -> None:
+    content = build_overlay_content(_answers(tmp_path), CATALOG)
+    agents = content["AGENTS.md"].decode("utf-8")
+    deploy = content[".agents/skills/deploy/SKILL.md"].decode("utf-8")
+    verify = content[".agents/skills/verify/SKILL.md"].decode("utf-8")
+
+    assert "Anyone can sign up by default" in agents
+    assert "staff pages and routes need their own permission check" in agents
+    assert "needs Docker, not the running app" in agents
+    assert "the backend tests, client generation, and CI turn it on" in agents
+    # Untracking `.env` alone breaks fresh clones: update mode does all of it together.
+    assert "git rm --cached" not in deploy
+    assert "asking dev-ready to update the project" in deploy
+    # Update mode refreshes this skill in projects that still track the file.
+    assert "Git ignores" not in verify
+
+
 def test_no_generated_text_calls_the_settings_file_tracked(tmp_path: Path) -> None:
     content = build_overlay_content(_answers(tmp_path), CATALOG)
 
@@ -1847,7 +1864,7 @@ def test_generated_agents_md_describes_stack_commands_and_standards_source(
         "generated route tree",
         "Alembic migration",
         "backend tests mirror",
-        "live services required",
+        "needs Docker, not the running app",
     ):
         assert fact in agents_md
 

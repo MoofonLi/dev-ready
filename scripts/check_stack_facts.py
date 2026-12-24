@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal, NamedTuple
 
-from dev_ready.upstream_edits import UPSTREAM_EDITS
+from dev_ready.upstream_edits import COMMIT_CHECKS, UPSTREAM_EDITS
 
 
 # This is a claim-to-source mapping, not a second copy of AGENTS.md.  Claims
@@ -62,7 +62,6 @@ STACK_FACTS: dict[str, SourceFact] = {
     "database": _file("compose.yml", "db:"),
     "Docker Compose": _file("compose.yml", "services:"),
     "Traefik": _file("compose.yml", "traefik"),
-    "live services": _file("compose.yml", "services:"),
     "docker compose watch": _file("compose.override.yml", "watch:"),
     # The start script (ADR-039); its upstream claims are GENERATED_CONFIG_FACTS.
     "python3 .agents/start/start_app.py": _file(
@@ -565,9 +564,7 @@ GENERATED_CONFIG_FACTS = (
                 # The scripts themselves are STACK_FACTS; this pins that they run in the image.
                 ("scripts/lint.sh", "scripts/tests-start.sh"),
                 (
-                    _file(
-                        "backend/README.md", "docker compose exec backend bash scripts/tests-start.sh"
-                    ),
+                    _file("backend/Dockerfile", "COPY ./backend/scripts /app/backend/scripts"),
                 ),
             ),
             (
@@ -809,6 +806,9 @@ _NON_FACTUAL_LOWERCASE_WORDS = frozenset(
         "logs",
         "only",
         "real",
+        "needs",
+        "not",
+        "running",
         "enter",
         "same",
         "case",
@@ -1123,6 +1123,17 @@ def check_stack_facts(
     return failures
 
 
+# Known to pass on a pull request without extra setup.
+_PULL_REQUEST_WORKFLOWS = frozenset(
+    {"playwright.yml", "pre-commit.yml", "test-backend.yml", "test-docker-compose.yml"}
+)
+# A guide's command that runs tests on, or wipes, the owner's own database.
+_UNSAFE_GUIDE_COMMAND = re.compile(
+    r"(?m)^\s*(?:\$ )?(?:docker compose|uv run|bash|bunx|bun|pytest)\b.*"
+    r"(?:down -v|--volumes|tests?(?:-start)?\.sh|pytest|playwright test).*$"
+)
+
+
 def _upstream_edit_failures(project_dir: Path) -> list[str]:
     """Fail when an edit is missing, or upstream brings back what the edits took away (ADR-042)."""
     failures: list[str] = []
@@ -1140,8 +1151,18 @@ def _upstream_edit_failures(project_dir: Path) -> list[str]:
             continue
         if "docker compose" in text and "cp .env.example .env" not in text:
             failures.append(f"{path.name}: runs Docker Compose without making a .env")
+        if re.search(r"(?m)^  pull_request:", text) and path.name not in _PULL_REQUEST_WORKFLOWS:
+            failures.append(f"{path.name}: a new check on pull requests; prove that it can pass")
         if re.search(r"- master\b", text) and not re.search(r"- main\b", text):
             failures.append(f"{path.name}: starts on master but not on main")
+    if (project_dir / COMMIT_CHECKS).is_file() and not (project_dir / "prek.toml").is_file():
+        failures.append("pre-commit.yml: fails on every pull request without a hook configuration")
+    ours = {project_dir / name for name in ("AGENTS.md", "CLAUDE.md", "README.md")}
+    guides = {*project_dir.glob("*.md"), *project_dir.glob("*/README.md")} - ours
+    for path in sorted(guides):
+        if unsafe := _UNSAFE_GUIDE_COMMAND.search(path.read_text(encoding="utf-8", errors="replace")):
+            name = path.relative_to(project_dir).as_posix()
+            failures.append(f"{name}: sends the reader to the app's own data: {unsafe[0].strip()}")
     return failures
 
 

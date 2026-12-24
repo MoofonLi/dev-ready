@@ -245,7 +245,7 @@ def _fetch_and_clean(pin: UpstreamPin, project_staging: Path, answers: Answers) 
     fetch_snapshot(pin, project_staging)
     _rewrite_project_name(project_staging, answers.project_name)
     _rewrite_compose_identity(project_staging, answers.project_name)
-    apply_upstream_edits(project_staging)
+    apply_upstream_edits(project_staging, commit_checks="prek" in answers.skills_items)
 
 
 def _rewrite_compose_identity(project_staging: Path, project_name: str) -> None:

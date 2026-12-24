@@ -12,7 +12,7 @@
 
 - Start the app: `python3 .agents/start/start_app.py`; live reload: `docker compose watch`; stop the stack (backend, database, proxy): `docker compose down`
 - Backend serve: `cd backend && uv run fastapi dev app/main.py`
-- Backend tests: `python3 .agents/skills/verify/scripts/verify_app.py --only backend_checks` (pytest with coverage; live services required). Never run `scripts/tests-start.sh` or `pytest` directly: they empty the app's database
+- Backend tests: `python3 .agents/skills/verify/scripts/verify_app.py --only backend_checks` (pytest with coverage; needs Docker, not the running app). Never run `scripts/tests-start.sh` or `pytest` directly: they empty the app's database
 - Backend checks: `cd backend && bash scripts/lint.sh` (mypy strict, ty, ruff check, ruff format); format: `cd backend && bash scripts/format.sh`; coverage floor: 90%
 - Client generation: `bash scripts/generate-client.sh` (from the repository root)
 - Frontend install: use Bun: `bun install` from the repository root; serve: `cd frontend && bun run dev`
@@ -32,10 +32,10 @@
 
 ## Changing configuration
 
-- `.env` holds this computer's settings and passwords for local development (`FASTAPI_ENV=development`). Git ignores it: never commit it. `.env.example` is tracked and holds the defaults only; add every new setting there too, without its real value. The start script copies it to `.env` in a fresh clone. Upstream refuses `changethis` placeholders outside development. Never set `ENABLE_PRIVATE_ROUTES` there: it opens a route that creates accounts without signing in, and only the Test Site, the backend tests, and CI turn it on.
+- `.env` holds this computer's settings and passwords for local development (`FASTAPI_ENV=development`). Git ignores it: never commit it. `.env.example` is tracked and holds the defaults only; add every new setting there too, without its real value. The start script copies it to `.env` in a fresh clone. Upstream refuses `changethis` placeholders outside development. Never set `ENABLE_PRIVATE_ROUTES` there: it opens a route that creates accounts without signing in, and only the Test Site, the backend tests, client generation, and CI turn it on.
 - The backend creates the superuser (`FIRST_SUPERUSER` / `FIRST_SUPERUSER_PASSWORD`) on first start via `scripts/prestart.sh` and the user is looked up by email. Editing `FIRST_SUPERUSER_PASSWORD` after the first start has no effect unless the database is reset, and `docker compose down -v` destroys all database data — never run `docker compose down -v` without the user's explicit consent.
-- Local Compose captures email in Mailpit (`http://localhost:8025`).
-- Keep deployment secrets where `deployment.md` and `deployment-docker-compose.md` specify, never in `.env`.
+- Anyone can sign up by default, so being signed in does not make a user staff: staff pages and routes need their own permission check.
+- Local Compose captures email in Mailpit (`http://localhost:8025`). Keep deployment secrets where `deployment.md` and `deployment-docker-compose.md` specify, never in `.env`.
 
 ## Standards Source
 

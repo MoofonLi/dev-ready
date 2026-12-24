@@ -565,6 +565,52 @@ def test_test_workflows_start_on_main_and_master_and_make_their_own_settings(
     assert (workflows / "deploy.yml").read_text(encoding="utf-8") == ON_MASTER
 
 
+@pytest.mark.parametrize("chosen", [False, True])
+def test_the_commit_checks_workflow_ships_only_with_the_commit_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, chosen: bool
+) -> None:
+    """Without a hook configuration it fails on every pull request, and `/deploy` needs all green."""
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-app"
+    skills = frozenset({"mattpocock", *(["prek"] if chosen else [])})
+    selection = ProjectSelection.from_items(CATALOG, skills=skills, docs_items=frozenset())
+
+    generate(Answers("my-app", target_dir, selection), PIN, CATALOG)
+
+    assert (target_dir / "prek.toml").is_file() == chosen
+    assert (target_dir / ".github" / "workflows" / "pre-commit.yml").is_file() == chosen
+
+
+def test_the_browser_workflow_may_read_a_private_pull_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-app"
+
+    generate(_answers(target_dir), PIN, CATALOG)
+
+    text = (target_dir / ".github/workflows/playwright.yml").read_text(encoding="utf-8")
+    assert "  changes:\n    permissions:\n      contents: read\n      pull-requests: read\n" in text
+
+
+def test_no_guide_sends_tests_to_the_owners_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(generate_module, "fetch_snapshot", _fake_fetch_ok)
+    target_dir = tmp_path / "my-app"
+
+    generate(_answers(target_dir), PIN, CATALOG)
+
+    for guide, command in (
+        ("backend/README.md", "verify_app.py --only backend_checks"),
+        ("frontend/README.md", "test_site.py test"),
+    ):
+        text = (target_dir / guide).read_text(encoding="utf-8")
+        assert f"python3 .agents/skills/verify/scripts/{command}" in text
+        assert "down -v" not in text
+        assert not re.search(r"(?m)^(\$ )?(uv run|bunx|docker compose exec)\b.*test", text), text
+
+
 @pytest.mark.parametrize(
     ("relative", "marker"),
     [(path, old) for path, edits in UPSTREAM_EDITS.items() for old, _ in edits],

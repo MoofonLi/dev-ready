@@ -437,11 +437,10 @@ def _write_verify_sources(project: Path) -> None:
         "FROM oven/bun:1 AS frontend-build\nRUN bun install\nCOPY ./frontend /app/frontend\n"
         "ARG VITE_API_URL=\nRUN bun run build\nFROM python:3.14\n"
         "COPY --from=frontend-build /app/backend/app/frontend /app/backend/app/frontend\n"
-        "WORKDIR /app/backend/\n",
+        "COPY ./backend/scripts /app/backend/scripts\nWORKDIR /app/backend/\n",
         encoding="utf-8",
     )
     (project / "backend" / "README.md").write_text(
-        "docker compose exec backend bash scripts/tests-start.sh\n"
         '$ uv run alembic revision --autogenerate -m "Add column"\n'
         "$ uv run alembic upgrade head\n",
         encoding="utf-8",
@@ -1155,6 +1154,23 @@ def test_upstream_changing_a_line_that_a_fix_relies_on_is_reported(
     (project / path).write_text(text.replace(old, new), encoding="utf-8")
 
     assert any(expected in failure for failure in check_stack_facts.check_stack_facts(project))
+
+
+def test_a_guide_or_workflow_that_undoes_a_fix_is_reported(tmp_path: Path) -> None:
+    project = _write_project(tmp_path)
+    workflows = project / ".github" / "workflows"
+    (workflows / "pre-commit.yml").write_text("on:\n  pull_request:\n", encoding="utf-8")
+    (workflows / "labels.yml").write_text("on:\n  pull_request:\n", encoding="utf-8")
+    with (project / "development.md").open("a", encoding="utf-8") as guide:
+        guide.write("```console\n$ docker compose exec backend bash scripts/tests-start.sh\n```\n")
+
+    failures = check_stack_facts.check_stack_facts(project)
+
+    assert [failure.split(":")[0] for failure in failures] == [
+        "labels.yml",
+        "pre-commit.yml",
+        "development.md",
+    ]
 
 
 def test_a_new_upstream_workflow_and_a_second_open_route_are_reported(tmp_path: Path) -> None:

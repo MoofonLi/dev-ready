@@ -8,7 +8,10 @@ from pathlib import Path
 
 from dev_ready.errors import VerificationError
 
-__all__ = ["UPSTREAM_EDITS", "apply_upstream_edits", "rewrite_markers"]
+__all__ = ["COMMIT_CHECKS", "UPSTREAM_EDITS", "apply_upstream_edits", "rewrite_markers"]
+
+# Fails on every pull request unless the project has a hook configuration.
+COMMIT_CHECKS = ".github/workflows/pre-commit.yml"
 
 _ON_MASTER = "    branches:\n      - master\n"
 _ON_MAIN_AND_MASTER = "    branches:\n      - main\n      - master\n"
@@ -31,6 +34,96 @@ UPSTREAM_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             "ignores it. A fresh clone has none: `python3 .agents/start/start_app.py` creates it "
             "from the tracked `.env.example`, or copy it yourself with `cp .env.example .env`. "
             "`.env.example` holds only the defaults, never a real password.",
+        ),
+    ),
+    # These two guides sent tests to the owner's own database.
+    "backend/README.md": (
+        (
+            "To test the backend from the `backend` directory, run:\n"
+            "\n"
+            "```console\n"
+            "$ uv run bash scripts/test.sh\n"
+            "```\n"
+            "\n"
+            "The tests run with Pytest. Modify existing tests or add new ones in `./backend/tests/`.\n"
+            "\n"
+            "If you use GitHub Actions, the tests will run automatically.\n"
+            "\n"
+            "### Test a Running Stack\n"
+            "\n"
+            "If your stack is already up and you just want to run the tests, you can use:\n"
+            "\n"
+            "```bash\n"
+            "docker compose exec backend bash scripts/tests-start.sh\n"
+            "```\n"
+            "\n"
+            "The `/app/backend/scripts/tests-start.sh` script calls `pytest`. If you need to pass extra arguments to `pytest`, you can pass them to that command and they will be forwarded.\n"
+            "\n"
+            "For example, to stop on first error:\n"
+            "\n"
+            "```bash\n"
+            "docker compose exec backend bash scripts/tests-start.sh -x\n"
+            "```\n"
+            "\n"
+            "### Test Coverage\n"
+            "\n"
+            "When the tests run, they generate `htmlcov/index.html`. Open it in your browser to inspect the test coverage.\n"
+            "\n",
+            "Upstream's tests delete every user and item in the database they use. Run them from the project's root folder with this command, which needs Docker and gives them a throwaway database:\n"
+            "\n"
+            "```console\n"
+            "$ python3 .agents/skills/verify/scripts/verify_app.py --only backend_checks\n"
+            "```\n"
+            "\n"
+            "To run a single test file:\n"
+            "\n"
+            "```console\n"
+            "$ python3 .agents/skills/verify/scripts/verify_app.py --test tests/api/routes/test_items.py\n"
+            "```\n"
+            "\n"
+            "The tests run with Pytest. Modify existing tests or add new ones in `./backend/tests/`. **Never** run `scripts/test.sh`, `scripts/tests-start.sh`, or `pytest` yourself: they empty your local app's database.\n"
+            "\n"
+            "If you use GitHub Actions, the tests will run automatically, and each run keeps the test coverage report as an artifact.\n"
+            "\n",
+        ),
+    ),
+    "frontend/README.md": (
+        (
+            "The frontend includes initial end-to-end tests using Playwright. To run the tests, you need to have the Docker Compose stack running. Start the stack with the following command:\n"
+            "\n"
+            "```bash\n"
+            "docker compose run --rm backend bash scripts/prestart.sh\n"
+            "docker compose up -d --wait backend\n"
+            "```\n"
+            "\n"
+            "Then, you can run the tests with the following command:\n"
+            "\n"
+            "```bash\n"
+            "bunx playwright test\n"
+            "```\n"
+            "\n"
+            "You can also run your tests in UI mode to see the browser and interact with it running:\n"
+            "\n"
+            "```bash\n"
+            "bunx playwright test --ui\n"
+            "```\n"
+            "\n"
+            "To stop and remove the Docker Compose stack and clean the data created in tests, use the following command:\n"
+            "\n"
+            "```bash\n"
+            "docker compose down -v\n"
+            "```\n",
+            "The frontend includes initial end-to-end tests using Playwright. They create accounts and items, so they run on a Test Site: a temporary copy of the app with a database of its own, which is removed afterwards. Your own app and its data stay as they are. Run them from the project's root folder, with Docker running:\n"
+            "\n"
+            "```bash\n"
+            "python3 .agents/skills/verify/scripts/test_site.py test\n"
+            "```\n"
+            "\n"
+            "Playwright's own arguments go at the end, for example to run one file:\n"
+            "\n"
+            "```bash\n"
+            "python3 .agents/skills/verify/scripts/test_site.py test tests/login.spec.ts\n"
+            "```\n",
         ),
     ),
     # Upstream lets anybody create an account without signing in while in development.
@@ -91,6 +184,12 @@ UPSTREAM_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
     ".github/workflows/playwright.yml": (
         ("    branches:\n    - master\n", "    branches:\n    - main\n    - master\n"),
         ("            - .env\n", "            - .env.example\n"),
+        # Reading a pull request's file list needs this in a private repository.
+        (
+            "  changes:\n    runs-on: ubuntu-latest\n",
+            "  changes:\n    permissions:\n      contents: read\n      pull-requests: read\n"
+            "    runs-on: ubuntu-latest\n",
+        ),
         (
             "    - run: bash scripts/generate-client.sh\n",
             f"    - run: cp .env.example .env && printf '\\n{_TESTS_MAY}\\n' >> .env\n"
@@ -111,7 +210,7 @@ def rewrite_markers(path: Path, replacements: tuple[tuple[str, str], ...]) -> No
 
     missing = [old for old, _ in replacements if old not in content]
     if missing:
-        joined = ", ".join(missing)
+        joined = ", ".join(old.strip().splitlines()[0] for old in missing)
         raise VerificationError(
             f"generated {path.name} is missing expected marker(s): {joined} — "
             "upstream may have renamed or dropped them. File an issue against dev-ready or "
@@ -123,9 +222,17 @@ def rewrite_markers(path: Path, replacements: tuple[tuple[str, str], ...]) -> No
     path.write_bytes(content.encode("utf-8"))
 
 
-def apply_upstream_edits(project_staging: Path) -> None:
-    """Apply every edit, and keep `.env`'s defaults in a file that Git tracks."""
+def apply_upstream_edits(project_staging: Path, *, commit_checks: bool) -> None:
+    """Apply every edit, and keep `.env`'s defaults in a file that Git tracks.
+
+    Without the commit checks (`prek`), their workflow is left out.
+    """
     for relative, replacements in UPSTREAM_EDITS.items():
         rewrite_markers(project_staging / relative, replacements)
     example = project_staging / ".env.example"
     example.write_bytes((project_staging / ".env").read_bytes())
+    workflow = project_staging / COMMIT_CHECKS
+    if not workflow.is_file():
+        raise VerificationError(f"generated project is missing {COMMIT_CHECKS}")
+    if not commit_checks:
+        workflow.unlink()
