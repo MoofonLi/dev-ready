@@ -82,6 +82,12 @@ def build_fences() -> None:
         ["git", "-C", str(HERE.parents[2]), "archive", RELEASE, ".claude-plugin", "plugin.json",
          "skills"], capture_output=True, check=True)  # fmt: skip
     subprocess.run(["tar", "-x", "-C", str(PLUGIN)], input=released.stdout, check=True)
+    with tempfile.TemporaryDirectory() as source:  # the command, built from the same release tag
+        tree = subprocess.run(["git", "-C", str(HERE.parents[2]), "archive", RELEASE],
+                              capture_output=True, check=True)  # fmt: skip
+        subprocess.run(["tar", "-x", "-C", source], input=tree.stdout, check=True)
+        subprocess.run(["uv", "build", "--wheel", "-q", "-o", str(PLUGIN / "dist"), source],
+                       check=True)  # fmt: skip
 
 
 def fence(home: Path) -> Path:
@@ -128,12 +134,13 @@ def builder_command(side: str, message: str, resume: str | None, cwd: Path, doll
     return command
 
 
-def builder_env() -> dict[str, str]:
+def builder_env(side: str) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("CLAUDE", "ORCA", "ANTHROPIC", "GH_", "GITHUB_"))}  # fmt: skip
     return {**env, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "SHELL": "/bin/sh",
             "PATH": f"{FENCE}:{env['PATH']}",
-            "GIT_CONFIG_GLOBAL": str(FENCE / "gitconfig")}  # fmt: skip
+            "GIT_CONFIG_GLOBAL": str(FENCE / "gitconfig"),
+            **({"UV_FIND_LINKS": str(PLUGIN / "dist")} if side == "with" else {})}  # fmt: skip
 
 
 # --- The conversation ---------------------------------------------------------------------------
@@ -211,7 +218,7 @@ def builder_turn(side: str, state: dict[str, Any], gate: session.Gate, label: st
         message = "Use dev-ready. " + message  # the only difference
     log, cwd = RECORDS / f"{label}-{len(parts) + 1:02}.jsonl", Path(state["cwd"])
     command = builder_command(side, message, state["session"], cwd, dollars)
-    got = session.run_turn(gate, command, cwd, builder_env(), log, minutes * 60, state["session"],
+    got = session.run_turn(gate, command, cwd, builder_env(side), log, minutes * 60, state["session"],
                            session.FIRST_USAGE_SECONDS)  # fmt: skip
     if got is None:
         return "paused"
@@ -264,8 +271,8 @@ def check(side: str, gate: session.Gate) -> int:
     home.mkdir(parents=True, exist_ok=True)
     log = RECORDS / f"{label}.jsonl"
     asked = (HERE / "check.md").read_text("utf-8")
-    got = session.run_turn(gate, builder_command(side, asked, None, home, 2), home, builder_env(),
-                           log, 600, None, session.FIRST_USAGE_SECONDS)  # fmt: skip
+    got = session.run_turn(gate, builder_command(side, asked, None, home, 2), home,
+                           builder_env(side), log, 600, None, session.FIRST_USAGE_SECONDS)  # fmt: skip
     record.say(f"[{side}] {got and got['ending']}\n{said(session.read_log(log))}\n")
     return 0
 

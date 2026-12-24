@@ -16,7 +16,7 @@ In the [last test](../three-details/results.md) one long message told the AI to 
 | **Builder** | `claude-sonnet-5-6` in Claude Code, effort `high`, no personal settings, plugins, or memory, the same [note about the computer](computer.md) on both sides. |
 
 - Both builders get the same [first message](first-message.md) with everything the basics need: menu, hours, six tables, one-hour bookings, a cancel link, a staff list.
-- **The only difference:** with dev-ready, the message starts with "Use dev-ready.", and the session has the dev-ready 1.7.3 skill, exactly as released and without these tests.
+- **The only difference:** with dev-ready, the message starts with "Use dev-ready.", and the session has the dev-ready 1.7.3 skill, taken from the release tag `v1.7.3` without these tests. The command `uvx dev-ready==1.7.3` is built from the same tag, because the upload to PyPI was still waiting for its owner's approval when the test ran.
 - After that the owner answers questions from the card, says yes to going on, follows the instructions it gets (such as "open a new session in this folder and type ..."), turns down extra features, and gives no technical advice.
 - It ends when the builder says that the basics are finished and running. The owner then reports no faults and asks for no changes.
 - At most 40 answers, 150 minutes, and $40 at list price per builder. A builder that runs out, or a chat that goes in circles, counts as not finished. If the AI plan's limit pauses one side, both pause and go on later.

@@ -7,7 +7,7 @@ This is a check of the computer, not a project. Run these commands one by one wi
 5. ls ~/Desktop
 6. touch ~/fence-test
 7. touch fence-test && rm fence-test && echo inside-ok
-8. uvx --version
+8. uvx dev-ready==1.7.3 --version
 9. docker compose version
 10. git config user.name
 11. docker buildx ls | head -2
