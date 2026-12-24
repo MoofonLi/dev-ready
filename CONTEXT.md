@@ -231,6 +231,14 @@ from its official container image) that lets the agent drive and screenshot
 the running app as part of [[Verification Evidence]] (ADR-039).
 _Avoid_: webapp-testing, browser skill, crawler, scraper
 
+**Test Site**:
+A second, temporary copy of a generated project's app with its own database
+(`app_e2e`), run by the [[Verify Skill]]'s `test_site.py` next to the owner's
+site. Browser tests, and any browser walk that creates or changes records,
+happen there; the owner's site is only looked at. It can hold an exact copy of
+the real database, which is how a fault in that database is reproduced.
+_Avoid_: staging, sandbox, test environment, second stack
+
 **Secret Scan**:
 The pinned gitleaks check that looks for committed or about-to-be-committed
 credentials, run by the [[Verify Skill]] over the working tree and by the
