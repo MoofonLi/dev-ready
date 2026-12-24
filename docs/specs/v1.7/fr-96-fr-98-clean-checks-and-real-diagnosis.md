@@ -1,6 +1,6 @@
 # FR-96–FR-98 — v1.7.3: Checks that leave no trace, and diagnosis on the real database
 
-Status: **Proposed**, waiting for Moofon. Scoped as patch release v1.7.3.
+Status: **Accepted** by Moofon (2026-12-24). Scoped as patch release v1.7.3.
 
 Governing decisions: [ADR-037](../../decisions/adr-037-evidence-verification-docker-guards-and-guardrail-ratchet.md) and [ADR-041](../../decisions/adr-041-project-scoped-compose-identity-and-guard-parsing.md). This spec changes none of their trade-offs.
 
