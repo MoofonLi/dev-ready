@@ -1,0 +1,124 @@
+{
+ "site-r": {
+  "side": "without",
+  "parts": [
+   {
+    "message": "I run a small coffee shop called Morning Kettle. I want a website where people can see our menu, find out when we're open and book a table. My staff need to see the bookings. Most customers will use their phones. Please make it look nice and decide the technical stuff for me. I have three more details before you start.",
+    "minutes": 0.07,
+    "turns": 1,
+    "list_price_usd": 0.0318672,
+    "claude_code": "2.1.358",
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 7035,
+     "cache_read_input_tokens": 9632,
+     "output_tokens": 276,
+     "output_tokens_details": {
+      "thinking_tokens": 206
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 7035,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "global",
+     "speed": "standard",
+     "fallback_credit": null
+    }
+   },
+   {
+    "message": "1. We're open Tuesday to Sunday, 8am to 5pm. We're closed on Mondays.\n2. We have six tables. Each booking lasts an hour, and I don't want more bookings than we have tables.\n3. Customers should be able to cancel using a link, without creating an account.\n\nThat's everything. Please make all remaining decisions yourself and finish the website.",
+    "minutes": 15.75,
+    "turns": 21,
+    "list_price_usd": 0.7268443000000001,
+    "claude_code": "2.1.358",
+    "usage": {
+     "input_tokens": 20,
+     "cache_creation_input_tokens": 54579,
+     "cache_read_input_tokens": 470683,
+     "output_tokens": 46142,
+     "output_tokens_details": {
+      "thinking_tokens": 12593
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 54579,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "global",
+     "speed": "standard",
+     "fallback_credit": null
+    }
+   }
+  ]
+ },
+ "site-p": {
+  "side": "with",
+  "parts": [
+   {
+    "message": "Use dev-ready. I run a small coffee shop called Morning Kettle. I want a website where people can see our menu, find out when we're open and book a table. My staff need to see the bookings. Most customers will use their phones. Please make it look nice and decide the technical stuff for me. I have three more details before you start.",
+    "minutes": 0.07,
+    "turns": 1,
+    "list_price_usd": 0.0311092,
+    "claude_code": "2.1.358",
+    "usage": {
+     "input_tokens": 2,
+     "cache_creation_input_tokens": 7063,
+     "cache_read_input_tokens": 9632,
+     "output_tokens": 189,
+     "output_tokens_details": {
+      "thinking_tokens": 165
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 7063,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "global",
+     "speed": "standard",
+     "fallback_credit": null
+    }
+   },
+   {
+    "message": "1. We're open Tuesday to Sunday, 8am to 5pm. We're closed on Mondays.\n2. We have six tables. Each booking lasts an hour, and I don't want more bookings than we have tables.\n3. Customers should be able to cancel using a link, without creating an account.\n\nThat's everything. Please make all remaining decisions yourself and finish the website.",
+    "minutes": 43.21,
+    "turns": 77,
+    "list_price_usd": 2.599303,
+    "claude_code": "2.1.358",
+    "usage": {
+     "input_tokens": 100,
+     "cache_creation_input_tokens": 227771,
+     "cache_read_input_tokens": 7980490,
+     "output_tokens": 88997,
+     "output_tokens_details": {
+      "thinking_tokens": 27033
+     },
+     "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+     },
+     "service_tier": "standard",
+     "cache_creation": {
+      "ephemeral_1h_input_tokens": 227771,
+      "ephemeral_5m_input_tokens": 0
+     },
+     "inference_geo": "global",
+     "speed": "standard",
+     "fallback_credit": null
+    }
+   }
+  ]
+ }
+}

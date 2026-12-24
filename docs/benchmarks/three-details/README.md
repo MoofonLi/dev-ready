@@ -2,7 +2,7 @@
 
 A shop owner describes a website in a few plain sentences, adds three details, and then leaves the AI alone. One site is started with dev-ready 1.7.3, one without.
 
-**Status: planned, not run.** One site per side, no repeats. The result is published whether dev-ready wins, ties, or loses, and nothing here changes after the first session starts.
+**Status: run once on 2026-12-25. [See the result](results.md).** One site per side, no repeats. Everything below was written before the first session and has not changed since.
 
 ## What the owner says
 

@@ -1,0 +1,21 @@
+{
+  "option-1": {
+    "first_impression": 8,
+    "readability": 9,
+    "consistency": 9,
+    "looks_like_real_shop": 7,
+    "total": 33
+  },
+  "option-2": {
+    "first_impression": 9,
+    "readability": 9,
+    "consistency": 7,
+    "looks_like_real_shop": 9,
+    "total": 34
+  },
+  "winner": "option-2",
+  "reasons": [
+    "Option 1 feels warm and welcoming, with readable typography and a cohesive visual identity across all four screens. The placeholder menu and uneven use of space make it feel less finished.",
+    "Option 2 has a more distinctive brand, striking color contrast, and a polished mobile layout. Its staff dashboard feels visually disconnected from the customer pages, but the storefront makes the stronger impression overall."
+  ]
+}

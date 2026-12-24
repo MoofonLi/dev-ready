@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["message", "new_session", "folder", "finished"],
+  "properties": {
+    "message": {"type": "string"},
+    "new_session": {"type": "boolean"},
+    "folder": {"type": ["string", "null"]},
+    "finished": {"type": "boolean"}
+  }
+}

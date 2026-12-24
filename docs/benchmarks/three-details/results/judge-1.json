@@ -1,0 +1,24 @@
+{
+  "option-1": {
+    "first_impression": 9,
+    "readability": 9,
+    "consistency": 7,
+    "looks_like_real_shop": 8,
+    "total": 33
+  },
+  "option-2": {
+    "first_impression": 8,
+    "readability": 8,
+    "consistency": 9,
+    "looks_like_real_shop": 8,
+    "total": 33
+  },
+  "winner": "option-1",
+  "reasons": [
+    "Option 1 has a more distinctive visual identity, with striking teal and golden colours, expressive typography and a memorable kettle illustration.",
+    "Option 1 has stronger visual hierarchy, a more compact mobile homepage and a particularly readable staff dashboard.",
+    "Option 2 feels warm and welcoming, and its visual identity carries through all four screens more consistently.",
+    "Option 2's visible placeholder notice, uneven desktop whitespace and lengthy mobile layout detract from its finished appearance.",
+    "Despite equal totals, I would choose option 1 for its stronger customer-facing brand and more polished first impression."
+  ]
+}

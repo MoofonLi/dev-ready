@@ -8,9 +8,7 @@
 
 跟你的 AI 寫程式工具說你想做什麼，dev-ready 就會幫你做出一個馬上能跑的 FastAPI + React 應用程式，而且已經設定好，可以直接跟 AI 一起開發。
 
-![同一個 AI 做的咖啡店首頁，左邊沒用 dev-ready，右邊有用](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-home.png)
-
-*同一個 AI、同一份需求，兩邊各做一次。兩個網站都通過全部 10 項功能檢查；兩位 AI 評審在不知道哪個是哪個的情況下替外觀打分數，用了 dev-ready 的拿 36 分，沒用的拿 31 分（滿分 40）。不過 AI 用量也比較多，大約是 2.3 倍。[完整結果與限制](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/coffee-shop/results/round-1/README.md)。*
+我們公開每一次測試：[哪裡做得好、哪裡輸了、限制是什麼，全部都在這裡](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（英文）。
 
 ## 快速開始
 

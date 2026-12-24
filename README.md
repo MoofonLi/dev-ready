@@ -8,9 +8,7 @@
 
 Tell your coding agent what you want to build. dev-ready gives you a running FastAPI + React app, already set up for building with AI.
 
-![Coffee-shop home pages made by the same AI, without and with dev-ready](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-home.png)
-
-*Same AI, same brief, one try each. Both sites passed all 10 function checks; two AI judges, not told which was which, scored the looks 36 to 31 (out of 40) for dev-ready. It also used about 2.3 times as much AI. [Full results and limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/coffee-shop/results/round-1/README.md).*
+Tried in the open: [every test we ran, with what went well, what went badly, and the limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md).
 
 ## Quick start
 

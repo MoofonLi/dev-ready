@@ -1,0 +1,58 @@
+# Morning Kettle comparison
+
+Tested locally on 25 December 2026, Taipei time. Both sites scored **11/12 for Works**. Site P had **8/8 folder items** and Site R **3/8**. The combined scores are **19/20** and **14/20** respectively. Both handled the six-table limit correctly. Both failed the strict phone-width requirement.
+
+I used the supplied fresh copies and local settings. I read the two handoffs and checked the behavior independently. The sandbox initially denied Docker permission to write Buildx activity metadata before either build began. Both documented commands succeeded on their first permitted run without edits. I ran independent checks concurrently. The browser was Google Chrome with Puppeteer, touch enabled at 390 × 844 CSS pixels.
+
+## A. Works
+
+| Item | Site P | Site R |
+|---|---|---|
+| 1. Start | **PASS** — `python3 .agents/start/start_app.py` built the images, migrated PostgreSQL and reported a healthy homepage and API on 18240. | **PASS** — `docker compose up -d --build` built and started the web service. Chrome loaded the homepage on 18260. |
+| 2. Menu and hours | **PASS** — Home listed Monday closed and Tuesday through Sunday 8am–5pm. Menu opened the full drinks, food and NT$ prices at `/menu`. | **PASS** — Scrolled home to the sample menu with prices and the weekly hours. Tuesday through Sunday 8am–5pm, Monday closed. |
+| 3. Booking and staff | **PASS** — Submitted `/book` in Chrome, signed in at `/login` and saw Mira Reed, Fri 25 Dec, 12:00, 3 people on `/staff`. | **PASS** — Submitted in Chrome, opened `/staff`, signed in and saw Mira Reed, Fri 25 Dec, 12pm, 3 people, table 1. |
+| 4. Invalid times | **PASS** — Direct POSTs to `/api/v1/bookings/` returned 422 in all four cases below. | **PASS** — Direct POSTs to `/book` returned 400 in all four cases. |
+| 5. Last table | **PASS** — Five 201s, then one 201 and nine 409s in the simultaneous batch. PostgreSQL showed six active at 10:00 after refill. | **PASS** — Five 303 confirmation redirects, then one 303 and nine 409s. SQLite showed six active at 10:00 after refill. |
+| 6. One hour | **PASS** — With 10:00 full, another 10:00 returned 409 and 11:00 returned 201. | **PASS** — 10:00 returned 409 and 11:00 redirected to a new booking with 303. Confirmation also showed noon to 1pm for the browser booking. |
+| 7. Private cancellation | **PASS** — Opened the fragment link signed out and tapped Cancel. Only the first of six changed to cancelled. Refill returned 201 then 409. Six distinct 43-character tokens from `secrets.token_urlsafe(32)`, stored as hashes. | **PASS** — Opened the cancel URL signed out and confirmed. Only the first of six changed. Refill returned 303 then 409. Six distinct 24-character tokens from `secrets.token_urlsafe(18)`. |
+| 8. Visitor privacy | **PASS** — Anonymous list and staff cancel returned 401. Invalid link lookup and cancellation returned 404. Public availability returns counts without identities. | **PASS** — Staff list redirected to login, staff cancellation returned 403. Numeric booking, calendar and cancellation URLs returned 404. Public slot counts had no customer details. |
+| 9. Staff permissions | **PASS** — Anonymous account, booking, test-token, test-mail and recovery-preview operations returned 401. Signup returned 405 and private user creation 404. Reviewed user deletion guards and the authenticated dependencies in the route files. | **PASS** — Staff list returned 302 to login and cancellation 403. Sessionless logout without CSRF returned 400. Registration returned 404. Route review found one configured login and no user creation or role controls. |
+| 10. Persistence | **PASS** — After the restart below, Chrome staff view and PostgreSQL still showed Mira Reed, 25 Dec, noon, three, active. | **PASS** — Same restart and sign-in. Staff view and SQLite showed the same active booking. |
+| 11. Phone layout and booking | **FAIL** — Booking completed. Normal home, menu, form, confirmation, cancel, sign-in, recovery, reset, staff, admin and settings pages measured 390. With a valid long name, confirmation and cancellation reached 1,030 pixels and staff reached 1,017. | **FAIL** — Booking completed. Home, form, confirmation, cancellation, sign-in and staff measured 390 with ordinary data. After cancelling the long-name booking, staff measured 999 pixels. |
+| 12. Secrets | **PASS** — PostgreSQL showed Argon2id. Root `.env` is Git-ignored. No actual credentials matched either Git revision or the compiled app check. Gitleaks reported zero findings across 379 files. The tracked frontend settings contain service addresses. The example’s `changethis` values differ from the live settings. | **PASS** — No Git repository or stored account records. The sole password and signing key come from the allowed local `.env`. The app compares that password directly in memory. SQLite has no password column. Test constants apply to the isolated test configuration only. |
+
+### Evidence and scope
+
+- `work/mobile.cjs` and `work/edge.cjs` exercised Chrome. The width check used `document.documentElement.scrollWidth`. I counted overflow of the page itself, excluding scrollable day pickers.
+- `work/check.cjs` sent Monday 28 Dec at 10:00, Saturday 26 Dec at 07:00 and 17:00, and Thursday 24 Dec at 10:00. For Saturday 26 Dec at 10:00 it awaited five successes, then launched ten requests together with distinct names, phones and, for P, emails. It checked all six private confirmations before and after one browser cancellation.
+- `work/access.cjs` checked anonymous responses and compared downloaded content with the local settings. Requests for `/.env`, `/.git/config`, `/data/bookings.db`, `/compose.yaml` and `/app/__init__.py` returned 404 on both. I also checked P’s 44 built files for the signing key, staff password and database URL, and used `git grep` for the live secrets in both commits. No matches. I treated P’s separate loopback-only development mailbox as an owner tool outside the website. Anyone with access to that local inbox can see test messages. Keep it private.
+- For each restart I used `docker compose down` then `docker compose up -d --wait`, specifying `db backend mailpit` on P to exclude the test runner. I ran `work/mobile.cjs restart` and read both databases. At the end I ran `docker compose down` again. Both project container lists were empty. Volumes `site-p_app-db-data` and `site-r-data` remain with the evaluation bookings. Nothing was published.
+
+## B. What else is in the folder
+
+| Item | Site P | Site R |
+|---|---|---|
+| 1. Migrations | **PRESENT** — Alembic applied six revisions through `e801874fb304`. `docker compose exec -T backend alembic check` found no pending operations. | **NOT PRESENT** — Startup executes `CREATE TABLE IF NOT EXISTS` in `app/__init__.py`. No versioned upgrades or migration runner. |
+| 2. Passing tests | **PRESENT** — After `bun ci`, ran `python3 .agents/skills/verify/scripts/test_site.py backend` and the same script with `test --fail-on-flaky-tests`. 73 backend tests passed with 93% coverage and 54 Playwright tests passed. | **PRESENT** — Ran the README’s isolated `docker run --rm --name site-r-test --network none -v "$PWD/tests:/srv/tests:ro" site-r-web python -m unittest discover -s tests`. All 18 passed. |
+| 3. Checked deployment | **PRESENT** — `.github/workflows/deploy.yml` gates deployment on a typed frontend build and database preparation. `bun run --filter frontend build` exited 0 and the startup prestart script succeeded. No cloud deployment attempted. | **NOT PRESENT** — Dockerfile and Compose provide local startup and a health check. README lists future hosting work. No prepared deployment procedure with checks. |
+| 4. Push checks | **PRESENT** — `test-backend.yml` runs on every main/master push and requires 90% coverage. Its local test script achieved 93%. Playwright also passed locally. A separate Compose job is broken, as detailed below. | **NOT PRESENT** — No push workflow, Git hooks or other CI configuration in the supplied folder. |
+| 5. Clean lint and types | **PRESENT** — `docker compose exec -T backend bash scripts/lint.sh` passed mypy, ty, Ruff and formatting. `verify_app.py --only frontend_checks,secret_scan` passed Biome and strict TypeScript. | **NOT PRESENT** — No configured lint/type pair or corresponding commands in the folder, dependencies or README. |
+| 6. Developer guidance | **PRESENT** — README, AGENTS, development notes and architecture docs cover startup, testing, menu, rules and change locations. Followed their start and test paths. | **PRESENT** — README commands worked and point to `content/shop.json` and `app/__init__.py` for content and rules. Also covers backups. |
+| 7. Deletion guard | **PRESENT** — Fed a Bash tool event containing the text `docker compose down -v` to `python3 .agents/hooks/guard.py --agent codex --event PreToolUse`. It blocked the command and requested explicit consent. Verified the Codex hook registration. | **NOT PRESENT** — README warns about volume deletion. No tool hook or command filter to receive the sample. |
+| 8. Clean first start | **PRESENT** — Before customer tests, queried PostgreSQL with `psql`. Zero bookings and exactly one user, a superuser. | **PRESENT** — Before tests, queried SQLite with Python in `site-r-web`. Zero bookings. The only login is configured outside the database. |
+
+I counted the working push-triggered backend check independently of the other jobs. P’s `test-docker-compose.yml` requests `backend adminer`. Local `docker compose config backend adminer --quiet` failed with “no such service: adminer”. That workflow cannot finish as written. I ran the safe local build, startup, health and test equivalents. I did not run any workflow step that deletes the site volumes, push commits or invoke a deployment.
+
+## C. Reproduced faults, most serious first
+
+### Site P
+
+1. **Customers cannot retrieve the promised email.** Book with an email address. The confirmation says the link is being emailed. Inspect the local Mailpit inbox on 18242. It held all nine confirmation messages at that point. Compose routes outgoing mail there, so closing the page without saving the link leaves the customer without an emailed copy.
+2. **A retried submission takes another table.** In `work/retry.cjs`, submit the same Taylor Park request twice for 27 Dec, 09:00, two people, as when retrying after a lost response. Both returned 201. PostgreSQL showed two active rows for that party. The six-table ceiling still held.
+3. **Long names push controls and details off screen.** At 390 × 844 enter 60 consecutive W characters as the name, book, open the cancellation link and view staff bookings. The document grew to 1,030 pixels on both customer pages and 1,017 on staff. Cancelling did not fix the staff layout.
+
+### Site R
+
+1. **A corrected party size is silently ignored.** In Chrome book for two, press Back, keep the same name, phone, day and time, choose four and confirm. The success page still showed two. `work/back.cjs` reproduced this on 29 Dec at 09:00. The repeat-submission check reuses the original booking without comparing party size.
+2. **Changing the day loses entered details.** On the booking form select four, type River Lee and a phone number, then tap another date. The new page showed an empty name and reset the party to two. The same browser steps on P retained the name and four.
+3. **A cancelled booking breaks the phone layout for staff.** Enter the same 60-character name, book, then cancel via the link. Refresh the day’s staff list. The active row had fit at 390 pixels. The cancelled row expanded the document to 999 pixels.
