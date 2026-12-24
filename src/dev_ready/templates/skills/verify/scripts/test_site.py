@@ -9,19 +9,21 @@ bookings. They belong here, never on the owner's own site.
     python3 .agents/skills/verify/scripts/test_site.py test [ARGS]         run the browser suite
     python3 .agents/skills/verify/scripts/test_site.py stop                remove the site
 
-`start` builds the backend image from the current code, creates the database `app_e2e`
-next to the real one, migrates and seeds it, and runs a second backend container on a
-free local port, which it prints. With `--copy-data` the database is an exact copy of
-the real one instead, without running migrations, so a fault in it shows up here too.
-`test` starts the site, runs Playwright with ARGS against it, and always removes the
-site again, also when tests fail or the run is interrupted. There is one Test Site at a
-time: a new one replaces the old one, including what a killed run left behind.
+`start` builds the current code under an image name of its own, creates the database
+`app_e2e` next to the real one, migrates and seeds it, and runs a second backend on a
+free port that only this computer can open. With `--copy-data` the database is an exact
+copy of the real one instead, without running migrations, so a fault in it shows up here
+too. `test` starts the site, runs Playwright with ARGS against it, and always removes the
+site again, also when tests fail or the run is interrupted. Without Playwright on this
+computer, `test --build-runner` builds the project's own test image, several GB. There is
+one Test Site at a time: a new one replaces the old one, including what a killed run left.
 
-The real database is only ever read. The project's own containers are not started,
-recreated, or stopped: the Test Site is a Compose project of its own that joins the
-project's network. Every email sent over SMTP goes to Mailpit. Files the app stores in
-volumes are neither copied nor changed. Calls to other outside services, such as
-payments, use the same keys as the real site.
+The real database is only ever read. Before anything is written, the app itself has to
+connect and show that it reached the database this run marked as its own. A setup that
+cannot be kept apart from the real data for certain is refused. The project's containers
+and images are not started, rebuilt, or stopped. Email sent over SMTP goes to Mailpit.
+Stored files are neither copied nor changed. Other services the app calls, such as
+payments, are the real site's.
 
 Standard library only. Exit codes: 0 done, 1 failed (or tests failed), 2 wrong usage,
 3 refused, 4 something has to be started or downloaded first, 128+N stopped by signal N.
@@ -29,9 +31,8 @@ Standard library only. Exit codes: 0 done, 1 failed (or tests failed), 2 wrong u
 
 from __future__ import annotations
 
-import argparse
-import copy
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -44,44 +45,50 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import unquote, urlsplit, urlunsplit
-
-try:
-    import fcntl
-except ImportError:  # Windows outside WSL
-    fcntl = None
+from urllib.parse import parse_qsl, unquote, urlsplit, urlunsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 FRONTEND = PROJECT_ROOT / "frontend"
 DATABASE = "app_e2e"
 LABEL = "dev-ready.test-site"
-APP_NAME = "dev-ready-test-site"  # names this script's own database connections
-MARKER = "dev-ready Test Site: temporary, made and removed by test_site.py"
-# How a database looks between CREATE and its comment: nobody can connect to it yet.
-HALF_MADE = ("f", "97", "")
+SESSION = "dev-ready-test-site"  # with the run's number: this run's database sessions
 HEALTH_PATH = "/api/v1/utils/health-check/"
 START_HINT = "start the app first with `python3 .agents/start/start_app.py`"
+COPY_SECONDS = 600  # the longest a copy may read the real database
+COPY_GRACE = 15
 WRONG_DATABASE = 78
-PROBE = (
-    "import sys; from app.core.db import engine; "
-    f'sys.exit(0 if engine.url.database == "{DATABASE}" else {WRONG_DATABASE})'
+# Runs in the backend's image: connect as the app and as Alembic do, then read the mark.
+PROBE = """
+import sys
+from sqlalchemy import create_engine, text
+from app.core.config import settings
+from app.core.db import engine
+mark = text(
+    "SELECT shobj_description(oid, 'pg_database') FROM pg_database "
+    "WHERE datname = current_database()"
 )
-MAIL = {
-    "SMTP_HOST": "mailpit",
-    "SMTP_PORT": "1025",
-    "SMTP_TLS": "false",
-    "SMTP_SSL": "false",
-    "SMTP_USER": "",
-    "SMTP_PASSWORD": "",
-}
-# What a copied service must not take along: anything that ties it to the owner's site.
-NOT_COPIED = (
-    *("build", "container_name", "depends_on", "deploy", "develop", "expose", "labels"),
-    *("links", "ports", "profiles", "restart", "scale", "volumes_from"),
+for each in (engine, create_engine(str(settings.DATABASE_URL))):
+    with each.connect() as connection:
+        if connection.scalar(mark) != MARK:
+            sys.exit(78)
+"""
+# What a copied service keeps. All else ties it to the owner's site or is not needed.
+COPIED = (
+    *("command", "entrypoint", "extra_hosts", "init", "ipc", "platform", "shm_size"),
+    *("tmpfs", "user", "working_dir"),
 )
+COPIED_BUILD = (
+    *("additional_contexts", "args", "context", "dockerfile", "dockerfile_inline", "target"),
+)
+# Settings that send a PostgreSQL client somewhere else than its address says.
+PG_SETTING = re.compile(r"PG(HOST|HOSTADDR|PORT|DATABASE|SERVICE|SERVICEFILE|SYSCONFDIR|OPTIONS)")
+OTHER_DATABASE_SETTING = re.compile(PG_SETTING.pattern + r"|POSTGRES_(DB|HOST|SERVER)")
+POSTGRES_ADDRESS = re.compile(r"postgres\w*(\+\w+)?://", re.I)
+HARMLESS_QUERY = {"application_name", "connect_timeout", "sslmode"}
 EXIT_OK, EXIT_FAILED, EXIT_REFUSED, EXIT_NOT_READY = 0, 1, 3, 4
 
 
@@ -132,6 +139,10 @@ SIGNALS = Signals()
 SECRETS: set[str] = set()
 
 
+def refuse(reason: str) -> Stop:
+    return Stop(EXIT_REFUSED, f"{reason}. Nothing was changed")
+
+
 def redact(text: str) -> str:
     for secret in sorted(SECRETS, key=len, reverse=True):
         text = text.replace(secret, "***")
@@ -156,17 +167,6 @@ def tail(text: str, lines: int = 20) -> str:
 # --- Commands -------------------------------------------------------------------------
 
 
-@dataclass
-class Outcome:
-    returncode: int
-    stdout: str
-    stderr: str = ""
-
-    @property
-    def output(self) -> str:
-        return (self.stdout + self.stderr).strip()
-
-
 def end_group(process: subprocess.Popen, first: int, patience: float) -> None:
     """Ask a command and everything it started to end, then insist."""
     for number, seconds in ((first, patience), (signal.SIGTERM, 5.0), (signal.SIGKILL, 5.0)):
@@ -181,63 +181,41 @@ def end_group(process: subprocess.Popen, first: int, patience: float) -> None:
             continue
 
 
-def run(
-    command: list[str],
-    timeout: int = 60,
-    stdin: str | None = None,
-    env: dict[str, str] | None = None,
-) -> Outcome:
-    """Run one command in its own session, so Ctrl-C reaches this script and not it."""
+def begin(command: list[str], **options) -> subprocess.Popen:
+    """Start a command in its own session, so Ctrl-C reaches this script and not it."""
     try:
-        process = subprocess.Popen(
-            command,
-            cwd=PROJECT_ROOT,
-            env=env,
-            stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            errors="replace",
-            start_new_session=True,
-        )
-    except OSError as error:
-        return Outcome(127, "", f"could not run `{command[0]}`: {error}")
-    try:
-        stdout, stderr = process.communicate(stdin, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        end_group(process, signal.SIGTERM, 5.0)
-        return Outcome(124, "", f"`{' '.join(command[:4])}` did not finish within {timeout} s")
-    except BaseException:
-        end_group(process, signal.SIGTERM, 5.0)
-        raise
-    return Outcome(process.returncode, stdout, stderr)
-
-
-def stream(command: list[str], cwd: Path, env: dict[str, str], stdin: str | None = None) -> int:
-    """Run the browser suite and pass its output on, without the project's secrets."""
-    try:
-        process = subprocess.Popen(
-            command,
-            cwd=cwd,
-            env=env,
-            stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            errors="replace",
-            start_new_session=True,
+        return subprocess.Popen(
+            command, text=True, errors="replace", start_new_session=True, **options
         )
     except OSError as error:
         raise Stop(EXIT_FAILED, f"could not run `{command[0]}`: {error}") from error
+
+
+def run(
+    command: list[str], timeout: int = 60, stdin: str = "", env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess:
+    pipe = subprocess.PIPE
+    process = begin(command, cwd=PROJECT_ROOT, env=env, stdin=pipe, stdout=pipe, stderr=pipe)
     try:
-        if stdin is not None:
-            process.stdin.write(stdin)
-            process.stdin.close()
+        output, errors = process.communicate(stdin, timeout=timeout)
+        return subprocess.CompletedProcess(command, process.returncode, output, errors)
+    except subprocess.TimeoutExpired:
+        end_group(process, signal.SIGTERM, 5.0)
+        return subprocess.CompletedProcess(command, 124, "", f"no answer within {timeout} s")
+    except BaseException:
+        end_group(process, signal.SIGTERM, 5.0)
+        raise
+
+
+def stream(command: list[str], cwd: Path, env: dict[str, str]) -> int:
+    """Run the browser suite and pass its output on, without the project's secrets."""
+    options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}
+    process = begin(command, cwd=cwd, env=env, **options)
+    try:
         for line in process.stdout:
             say(line.rstrip("\n"))
         return process.wait()
     except BaseException:
-        process.stdin = None  # may already be closed
         end_group(process, signal.SIGINT, 15.0)
         raise
 
@@ -250,54 +228,27 @@ class Project:
     """The resolved Compose project: what the Test Site copies and must not touch."""
 
     docker: str
+    engine: str  # what Docker runs on, such as "Docker Desktop"
     config: dict
     name: str
     real: str = ""  # the project's own database
     host: str = ""  # the Compose service it runs in
     user: str = ""
-    left_out: list[str] = field(default_factory=list)
+    database: str = ""  # the ID of the container it runs in
+    mailpit: str = ""
+    run: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
     @property
     def site(self) -> str:
         return f"{self.name}-test-site"
 
+    def mark(self, run: str) -> str:
+        """The comment that makes a database this script's own."""
+        return f"dev-ready Test Site of {self.name}, run {run}, made and removed by test_site.py"
+
     def service(self, name: str) -> dict:
         found = self.config["services"].get(name)
         return found if isinstance(found, dict) else {}
-
-    def published(self, service: str, target: int) -> str | None:
-        for entry in self.service(service).get("ports") or []:
-            if isinstance(entry, dict) and entry.get("target") == target:
-                return str(entry.get("published") or "") or None
-        return None
-
-
-def split_url(value: object):
-    """The parts of a PostgreSQL address, or None."""
-    try:
-        parts = urlsplit(str(value))
-        parts.port  # noqa: B018 - raises on a malformed port
-    except ValueError:
-        return None
-    return parts if parts.scheme.startswith("postgres") else None
-
-
-def database_of(value: object) -> str:
-    parts = split_url(value)
-    return unquote(parts.path.lstrip("/")) if parts else ""
-
-
-def dotenv(key: str) -> str:
-    try:
-        lines = (PROJECT_ROOT / ".env").read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError):
-        return ""
-    found = ""
-    for line in lines:
-        name, _, value = line.partition("=")
-        if name.strip().removeprefix("export ").strip() == key:
-            found = value.strip().strip("'\"")
-    return found
 
 
 def environment_of(service: dict) -> dict[str, str]:
@@ -309,7 +260,8 @@ def load_project() -> Project:
     docker = shutil.which("docker")
     if docker is None:
         raise Stop(EXIT_NOT_READY, "Docker is not installed, so there is no Test Site")
-    if run([docker, "info"], timeout=30).returncode != 0:
+    engine = run([docker, "info", "--format", "{{.OperatingSystem}}"], timeout=30)
+    if engine.returncode != 0:
         raise Stop(EXIT_NOT_READY, f"Docker is not running; {START_HINT}")
     resolved = run([docker, "compose", "config", "--format", "json"], timeout=60)
     try:
@@ -317,317 +269,426 @@ def load_project() -> Project:
     except ValueError:
         config = None
     if not isinstance(config, dict) or not isinstance(config.get("services"), dict):
-        raise Stop(EXIT_FAILED, "`docker compose config` failed:\n" + tail(resolved.stderr))
-    project = Project(docker, config, str(config.get("name") or PROJECT_ROOT.name))
-    for name in config["services"]:
-        for key, value in environment_of(project.service(name)).items():
+        # Compose quotes the line it cannot read, which may hold a password.
+        raise Stop(
+            EXIT_FAILED,
+            "Docker Compose cannot read this project's settings. Look for a mistake in `.env` "
+            "and the Compose files. Its message is not shown, because it can contain passwords",
+        )
+    name = str(config.get("name") or PROJECT_ROOT.name)
+    project = Project(docker, engine.stdout.strip(), config, name)
+    for each in config["services"]:
+        arguments = (project.service(each).get("build") or {}).get("args") or {}
+        for key, value in {**arguments, **environment_of(project.service(each))}.items():
             text = str(value or "").replace("$$", "$")
-            if re.search(r"PASSWORD|SECRET|TOKEN|KEY|DSN", key.upper()) and len(text) > 3:
+            if re.search(r"PASSWORD|SECRET|TOKEN|KEY|DSN", key.upper()):
                 SECRETS.add(text)
-            parts = split_url(text)
-            if parts and parts.password and len(parts.password) > 3:
-                SECRETS.update({parts.password, unquote(parts.password)})
+            for password in re.findall(r"://[^/@\s]*?:([^/@\s]+)@", text):
+                SECRETS.update({password, unquote(password)})
+    SECRETS.difference_update({secret for secret in SECRETS if len(secret) < 4})
     return project
+
+
+def split_address(key: str, value: str):
+    """The parts of a PostgreSQL address that leads where its host and path say, only."""
+    try:
+        parts = urlsplit(value)
+        plain = parts.port is None or parts.port > 0
+        names = {name for name, _ in parse_qsl(parts.query, keep_blank_values=True)}
+    except ValueError:
+        plain, names = False, set()
+    if not plain or not parts.scheme.startswith("postgres") or not parts.path.strip("/"):
+        raise refuse(f"the backend's {key} is not one plain PostgreSQL address")
+    if names - HARMLESS_QUERY or parts.fragment:
+        raise refuse(f"{key} has settings after the database name that can lead to another one")
+    return parts
 
 
 def find_database(project: Project) -> None:
     """Learn which database is the real one, and refuse whenever that is not certain."""
-    url = environment_of(project.service("backend")).get("DATABASE_URL")
-    parts = split_url(url)
-    project.real = database_of(url)
-    own = {
-        project.real,
-        str(environment_of(project.service("db")).get("POSTGRES_DB") or ""),
-        database_of(dotenv("DATABASE_URL")),
-    }
-    if DATABASE in {name.casefold() for name in own}:
-        raise Stop(
-            EXIT_REFUSED,
-            f"`{DATABASE}` is the database this project itself uses. The Test Site would "
-            "destroy it, so nothing was changed",
-        )
-    if not parts or not project.real or not project.service(parts.hostname or ""):
-        raise Stop(
-            EXIT_REFUSED,
-            "the backend's DATABASE_URL does not name a database in one of this project's "
-            "Compose services, so a Test Site cannot be kept apart from it. Nothing was changed",
-        )
-    project.host = parts.hostname or ""
+    value = str(environment_of(project.service("backend")).get("DATABASE_URL") or "")
+    parts = split_address("DATABASE_URL", value)
+    project.real, project.host = unquote(parts.path[1:]), parts.hostname or ""
     project.user = unquote(parts.username or "postgres")
+    own = environment_of(project.service(project.host))
+    try:
+        dotenv = (PROJECT_ROOT / ".env").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        dotenv = ""
+    if (
+        DATABASE in {project.real.casefold(), str(own.get("POSTGRES_DB")).casefold()}
+        or re.search(rf"(?m)^[^#\n]*DATABASE_URL\s*=.*/{DATABASE}\b", dotenv)
+    ):
+        raise refuse(f"`{DATABASE}` is the database this project itself uses")
+    if project.host not in project.config["services"]:
+        raise refuse("DATABASE_URL does not lead to one of this project's Compose services")
+    for key in own:
+        if PG_SETTING.fullmatch(key):
+            raise refuse(f"{key} on the `{project.host}` service can lead to another database")
 
 
-def require_running(project: Project, *services: str) -> None:
-    listed = run([project.docker, "compose", "ps", "--status", "running", "--services"])
-    missing = [name for name in services if name not in listed.stdout.split()]
-    if missing:
-        raise Stop(EXIT_NOT_READY, f"{', '.join(missing)} not running; {START_HINT}")
-
-
-@contextmanager
-def only_one(project: Project):
-    """Keep two runs from removing each other's site; the system frees it on any exit."""
-    if fcntl is None:
-        yield
-        return
-    key = hashlib.sha256(project.name.encode()).hexdigest()[:12]
-    path = Path(tempfile.gettempdir()) / f"dev-ready-test-site-{os.getuid()}-{key}.lock"
-    with path.open("a") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as error:
-            raise Stop(
-                EXIT_REFUSED,
-                "test_site.py is already working on this project; wait for it or stop that run",
-            ) from error
-        yield
+def find_containers(project: Project, *names: str) -> None:
+    """The running database and Mailpit, by ID: a name could be redirected, an ID cannot."""
+    for name in names:
+        listed = run([project.docker, "compose", "ps", "--status", "running", "-q", name])
+        ids = listed.stdout.split() if listed.returncode == 0 else []
+        if len(ids) != 1:
+            state = "running more than once" if ids else "not running"
+            raise Stop(EXIT_NOT_READY, f"`{name}` is {state}; {START_HINT}")
+        project.database, project.mailpit = project.database or ids[0], ids[0]
 
 
 # --- The database -------------------------------------------------------------------------
 
 
-def client(project: Project, program: str, *arguments: str) -> list[str]:
-    """A PostgreSQL program inside the project's own database container."""
+def client(project: Project, session: str, seconds: int, *words: str) -> list[str]:
+    """A PostgreSQL program inside the database container, which also ends it in time."""
+    limit = ("timeout", str(seconds)) if seconds else ()
     return [
-        *(project.docker, "compose", "exec", "-T", "-e", f"PGAPPNAME={APP_NAME}"),
-        *(project.host, program, "-U", project.user, *arguments),
+        *(project.docker, "exec", "-i", "-e", f"PGAPPNAME={session}", project.database),
+        *(*limit, words[0], "-U", project.user, *words[1:]),
     ]
 
 
-def sql(project: Project, *statements: str) -> Outcome:
+PSQL = ("psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-d")
+
+
+def sql(project: Project, *statements: str) -> subprocess.CompletedProcess:
     """Run statements one by one, connected to the maintenance database."""
     commands = [word for statement in statements for word in ("-c", statement)]
-    options = ("-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-d", "postgres")
-    return run(client(project, "psql", *options, *commands), timeout=120)
+    words = client(project, SESSION, 100, *PSQL, "postgres", *commands)
+    return run(words, timeout=120)
 
 
-def site_database(project: Project) -> str:
-    """`absent`, `ours`, or `theirs`: only `ours` may ever be dropped."""
+@contextmanager
+def only_one(project: Project):
+    """Let one run at a time work on a project.
+
+    The database itself keeps the lock, so it holds for every folder, user, and terminal,
+    and it ends with the session that asked for it, however this script ends.
+    """
+    number = int(hashlib.sha256(project.site.encode()).hexdigest()[:15], 16)
+    pipes = {"stdin": subprocess.PIPE, "stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL}
+    with begin(client(project, f"{SESSION}-lock", 0, *PSQL, "postgres"), **pipes) as session:
+        session.stdin.write(f"SELECT pg_try_advisory_lock({number});\n")
+        session.stdin.flush()
+        answer = session.stdout.readline().strip()
+        if answer == "f":
+            raise refuse("test_site.py is already working on this project; wait for that run")
+        if answer != "t":
+            raise Stop(EXIT_FAILED, f"the `{project.host}` container does not answer")
+        yield
+
+
+def marked_run(project: Project) -> str | None:
+    """The number of the run that made the test database, or None when there is none."""
     found = sql(
         project,
-        "SELECT datallowconn, datconnlimit, coalesce(shobj_description(oid, 'pg_database'), '') "
+        "SELECT 'found:' || coalesce(shobj_description(oid, 'pg_database'), '') "
         f"FROM pg_database WHERE datname = '{DATABASE}'",
     )
     if found.returncode != 0:
         raise Stop(EXIT_FAILED, "could not ask PostgreSQL what exists:\n" + tail(found.stderr))
-    row = found.stdout.strip()
-    if not row:
-        return "absent"
-    state = tuple(row.split("|", 2))
-    return "ours" if state[2] == MARKER or state == HALF_MADE else "theirs"
-
-
-def refuse_theirs(project: Project) -> None:
-    if site_database(project) == "theirs":
-        raise Stop(
-            EXIT_REFUSED,
-            f"the database `{DATABASE}` exists and was not made by test_site.py. Ask the user "
-            "what it is; nothing was changed",
+    if not found.stdout.strip():
+        return None
+    comment = found.stdout.strip().partition(":")[2]
+    match = re.fullmatch(re.escape(project.mark("RUN")).replace("RUN", r"(\w+)"), comment)
+    if not match:
+        raise refuse(
+            f"the database `{DATABASE}` exists without this script's mark. Either somebody else "
+            "made it, or a run was killed in the moment before marking it. Ask the user whether "
+            "it may be removed"
         )
-    listed = run(
-        [
-            *(project.docker, "ps", "-aq", "--no-trunc", "--filter"),
-            f"label=com.docker.compose.project={project.site}",
-        ]
-    )
-    if set(listed.stdout.split()) - set(site_containers(project)):
-        raise Stop(
-            EXIT_REFUSED,
-            f"a Compose project named `{project.site}` exists and was not made by test_site.py; "
-            "nothing was changed",
-        )
+    return match[1]
 
 
 def create_database(project: Project) -> None:
     with SIGNALS.held():
-        made = sql(
-            project,
-            f'CREATE DATABASE "{DATABASE}" TEMPLATE template0 '
-            f"ALLOW_CONNECTIONS false CONNECTION LIMIT {HALF_MADE[1]}",
-            f"COMMENT ON DATABASE \"{DATABASE}\" IS '{MARKER}'",
-            f'ALTER DATABASE "{DATABASE}" WITH ALLOW_CONNECTIONS true CONNECTION LIMIT -1',
-        )
+        made = sql(project, f'CREATE DATABASE "{DATABASE}" TEMPLATE template0')
+        if made.returncode == 0:
+            mark = project.mark(project.run)
+            made = sql(project, f"COMMENT ON DATABASE \"{DATABASE}\" IS '{mark}'")
+            if made.returncode != 0:  # this run just made it, so it is certainly its own
+                sql(project, f'DROP DATABASE "{DATABASE}"')
     if made.returncode != 0:
         raise Stop(EXIT_FAILED, f"could not create `{DATABASE}`:\n" + tail(made.stderr))
 
 
 def copy_database(project: Project) -> None:
     """Stream the real database into the copy. `pg_dump` reads in a read-only transaction."""
-    dump = client(project, "pg_dump", project.real)
+    session = f"{SESSION}-{project.run}"
+    dump = client(
+        project, session, COPY_SECONDS, "pg_dump", "--lock-wait-timeout=10000", project.real
+    )
     load = client(
-        *(project, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction"),
-        *("-o", "/dev/null", "-d", DATABASE),
+        *(project, session, COPY_SECONDS, *PSQL, DATABASE),
+        *("--single-transaction", "-o", "/dev/null"),
     )
     running: list[subprocess.Popen] = []
+    deadline = time.monotonic() + COPY_SECONDS + COPY_GRACE
     with tempfile.TemporaryFile("w+", errors="replace") as errors:
-        options = {"cwd": PROJECT_ROOT, "stderr": errors, "start_new_session": True}
         try:
             running.append(
-                subprocess.Popen(
-                    dump, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, **options
-                )
+                begin(dump, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors)
             )
-            running.append(
-                subprocess.Popen(
-                    load, stdin=running[0].stdout, stdout=subprocess.DEVNULL, **options
-                )
-            )
-            running[0].stdout.close()
-            running[0].stdout = None
-            codes = [process.wait() for process in reversed(running)]
-        except BaseException:
-            for process in running:
-                end_group(process, signal.SIGTERM, 5.0)
-            raise
+            source, running[0].stdout = running[0].stdout, None
+            running.append(begin(load, stdin=source, stdout=subprocess.DEVNULL, stderr=errors))
+            source.close()
+            codes = [each.wait(max(0.1, deadline - time.monotonic())) for each in reversed(running)]
+        except subprocess.TimeoutExpired:
+            codes = [124]
+        finally:  # what still runs inside the container is ended by `remove`
+            for each in running:
+                if each.poll() is None:
+                    end_group(each, signal.SIGTERM, 5.0)
         errors.seek(0)
         problems = [line for line in errors if re.search(r"\b(error|fatal)\b", line, re.I)]
+    if 124 in codes:
+        raise Stop(EXIT_FAILED, f"copying did not finish within {COPY_SECONDS} s and was ended")
     if any(codes):
-        raise Stop(
-            EXIT_FAILED, f"could not copy `{project.real}`:\n" + tail("".join(problems), 5)
+        raise Stop(EXIT_FAILED, f"could not copy `{project.real}`:\n" + tail("".join(problems), 5))
+
+
+# --- Copies of the project's services -------------------------------------------------------
+
+
+def reaches(text: str, service: str) -> bool:
+    """Whether a setting holds the address of a Compose service."""
+    name = re.escape(service)
+    return bool(re.search(rf"(//|@){name}([:/?]|$)|^{name}:\d+", text))
+
+
+def isolated_environment(project: Project, service: dict, changes: dict[str, str]) -> dict:
+    """The service's settings, with every way to the real database led to the test one."""
+    found = {**environment_of(service), **changes}
+    for key, value in found.items():
+        text = str(value or "")
+        if OTHER_DATABASE_SETTING.fullmatch(key) or re.search(r"\bdbname\s*=", text):
+            raise refuse(f"{key} can lead to a database other than the one in DATABASE_URL")
+        if POSTGRES_ADDRESS.search(text):
+            parts = split_address(key, text)
+            if (parts.hostname, unquote(parts.path[1:])) != (project.host, project.real):
+                raise refuse(f"{key} leads to another database, which tests would write to")
+            login, at, address = parts.netloc.rpartition("@")
+            address = project.database[:12] + address[len(project.host) :]
+            led = parts._replace(netloc=login + at + address, path=f"/{DATABASE}")
+            found[key] = urlunsplit(led)
+        elif reaches(text, "backend") or (
+            "VITE_API_URL" in changes and reaches(text, "host.docker.internal")
+        ):
+            raise refuse(f"{key} leads to the real site's backend")
+    return found
+
+
+def isolated_mounts(service: dict) -> list[dict]:
+    """Empty, throwaway folders in the place of everything the service could write to."""
+    mounts = []
+    for mount in service.get("volumes") or []:
+        kind, source, target = mount.get("type"), Path(mount.get("source") or "/"), mount["target"]
+        inside = PROJECT_ROOT in (source.resolve(), *source.resolve().parents)
+        if kind == "tmpfs" or (kind == "bind" and inside and mount.get("read_only")):
+            mounts.append(mount)
+        elif kind == "volume" or (
+            # Docker makes a folder where nothing exists yet.
+            kind == "bind" and inside and (source.is_dir() or not source.exists())
+        ):
+            mounts.append({"type": "volume", "target": target})
+        else:
+            raise refuse(f"the mount at {target} reaches files of this computer")
+    return mounts
+
+
+def isolated(project: Project, name: str, role: str, changes: dict[str, str]) -> dict:
+    """Copy a Compose service without anything that reaches into the owner's site."""
+    service = project.service(name)
+    for key in ("secrets", "configs"):
+        if service.get(key):
+            raise refuse(f"`{name}` uses Docker {key}, which may lead to the real database")
+    words = json.dumps([service.get("command"), service.get("entrypoint")])
+    if re.search(f"DATABASE_URL|{OTHER_DATABASE_SETTING.pattern}|{POSTGRES_ADDRESS.pattern}", words):
+        raise refuse(f"the command of `{name}` chooses a database itself")
+    for entry in service.get("extra_hosts") or []:
+        if re.split(r"[=:]", str(entry))[0].lower() in {project.host, "mailpit", "backend"}:
+            raise refuse(f"`{name}` has an extra_hosts entry that redirects {entry}")
+    build = service.get("build")
+    if not isinstance(build, dict):
+        raise refuse(f"`{name}` has no `build` section, so the current code cannot be built")
+    labels = {LABEL: project.name}
+    networks = project.service("backend").get("networks") or ["default"]
+    return {
+        **{key: service[key] for key in COPIED if service.get(key)},
+        "image": f"{project.site}:{project.run}-{role}",
+        "build": {**{key: build[key] for key in COPIED_BUILD if build.get(key)}, "labels": labels},
+        "pull_policy": "never",
+        "labels": {**labels, "traefik.enable": "false"},
+        # No aliases: the real services keep their own names.
+        "networks": {each: None for each in networks},
+        "environment": isolated_environment(project, service, changes),
+        "volumes": isolated_mounts(service),
+    }
+
+
+def backend_service(project: Project, port: int = 0) -> dict:
+    changes = {
+        **{"SMTP_HOST": project.mailpit[:12], "SMTP_PORT": "1025", "SMTP_USER": ""},
+        **{"SMTP_PASSWORD": "", "SMTP_TLS": "false", "SMTP_SSL": "false"},
+        # Links in emails lead back to the Test Site, not to the owner's site.
+        "FRONTEND_HOST": f"http://localhost:{port}",
+    }
+    return isolated(project, "backend", "site", changes)
+
+
+def runner_service(project: Project, arguments: list[str], url: str = "http://x") -> dict:
+    changes = {
+        **{"PLAYWRIGHT_BASE_URL": url, "VITE_API_URL": url, "PLAYWRIGHT_HTML_OPEN": "never"},
+        "MAILPIT_HOST": f"http://{project.mailpit[:12]}:8025",
+    }
+    service = isolated(project, "playwright", "tests", changes)
+    words = ("bunx", "playwright", "test", *arguments)
+    return {**service, "command": [word.replace("$", "$$") for word in words]}
+
+
+# --- The Test Site's own Compose project ------------------------------------------------------
+
+
+def compose(
+    project: Project, name: str, service: dict, *words: str, timeout: int
+) -> subprocess.CompletedProcess:
+    """Run Compose on a file of its own, which only borrows the project's networks."""
+    declared = project.config.get("networks") or {}
+    networks = {
+        each: {
+            "name": (declared.get(each) or {}).get("name") or f"{project.name}_{each}",
+            "external": True,
+        }
+        for each in service["networks"]
+    }
+    return run(
+        [project.docker, "compose", "-p", project.site, "-f", "-", *words, name],
+        timeout=timeout,
+        stdin=json.dumps({"services": {name: service}, "networks": networks}),
+        # The user's own Compose settings are for their project, not for this one.
+        env={
+            **{key: value for key, value in os.environ.items() if not key.startswith("COMPOSE_")},
+            "BUILDKIT_PROGRESS": "plain",
+        },
+    )
+
+
+def build(project: Project, name: str, service: dict, timeout: int) -> None:
+    done = compose(project, name, service, "build", timeout=timeout)
+    if done.returncode != 0:
+        steps = "\n".join(re.findall(r"(?m)^#\d+ .*", done.stdout + done.stderr))
+        raise Stop(EXIT_FAILED, "the current code could not be built:\n" + tail(steps))
+
+
+def launch(project: Project, name: str, service: dict) -> str:
+    """Start one container and return its ID."""
+    service = {key: value for key, value in service.items() if key != "build"}
+    with SIGNALS.held():
+        up = compose(project, name, service, "up", "-d", timeout=180)
+        ids = site_containers(project, f"label=com.docker.compose.service={name}")
+    if up.returncode != 0 or len(ids) != 1:
+        raise Stop(EXIT_FAILED, f"Docker could not start the container `{name}`")
+    return ids[0]
+
+
+def finished(project: Project, container: str, timeout: int | None) -> int:
+    done = run([project.docker, "wait", container], timeout=timeout)
+    return int(done.stdout) if done.stdout.strip().isdigit() else 124
+
+
+def log_of(project: Project, container: str) -> str:
+    log = run([project.docker, "logs", "--tail", "40", container])
+    return tail(log.stdout + log.stderr)
+
+
+def site_containers(project: Project, *filters: str) -> list[str]:
+    """The Test Site's containers; refuse when one of them does not carry its label."""
+    filters = (f"label=com.docker.compose.project={project.site}", *filters)
+    listed = run(
+        [
+            *(project.docker, "ps", "-a", "--no-trunc"),
+            *(word for each in filters for word in ("--filter", each)),
+            *("--format", '{{.ID}} {{.Label "' + LABEL + '"}}'),
+        ]
+    )
+    if listed.returncode != 0:
+        raise Stop(EXIT_FAILED, "could not list containers")
+    found = [line.partition(" ") for line in listed.stdout.splitlines() if line.strip()]
+    if any(label.strip() != project.name for _, _, label in found):
+        raise refuse(f"a Compose project `{project.site}` exists that this script did not make")
+    return [container for container, _, _ in found]
+
+
+def remove(project: Project) -> bool:
+    """Remove the Test Site, whichever run made it; return whether there was one."""
+    containers, made_by = site_containers(project), marked_run(project)
+    if containers:
+        run([project.docker, "rm", "-f", "-v", *containers], timeout=120)
+        if site_containers(project):
+            raise Stop(EXIT_FAILED, "could not remove the Test Site's containers")
+    if made_by:
+        dropped = sql(
+            project,
+            "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
+            f"WHERE application_name = '{SESSION}-{made_by}'",
+            f'DROP DATABASE "{DATABASE}" WITH (FORCE)',
         )
+        if dropped.returncode != 0:
+            raise Stop(EXIT_FAILED, f"could not remove `{DATABASE}`:\n" + tail(dropped.stderr))
+    listed = run(
+        [
+            *(project.docker, "images", "--filter", f"label={LABEL}={project.name}"),
+            *("--format", "{{.Repository}}:{{.Tag}}"),
+        ]
+    )
+    images = [name for name in listed.stdout.split() if name.startswith(f"{project.site}:")]
+    if images and run([project.docker, "image", "rm", *images], timeout=120).returncode != 0:
+        raise Stop(EXIT_FAILED, f"could not remove the image {', '.join(images)}")
+    return bool(containers or made_by or images)
 
 
-# --- The second backend ---------------------------------------------------------------------
+# --- Starting it ------------------------------------------------------------------------------
+
+
+def prepare(project: Project, service: dict, seed: bool) -> None:
+    """Let the app prove that it uses the test database, and only then migrate and seed it."""
+    probe = PROBE.replace("MARK", repr(project.mark(project.run)))
+    steps = 'python -c "$$0"' + (" && bash scripts/prestart.sh" if seed else "")
+    # As the entrypoint, so that one of the project's own cannot write anything first.
+    once = {**service, "entrypoint": ["bash", "-c", steps, probe], "command": []}
+    container = launch(project, "dev-ready-prepare", once)
+    code = finished(project, container, 900)
+    if code == WRONG_DATABASE:
+        raise Stop(
+            EXIT_REFUSED,
+            f"the app does not connect to `{DATABASE}` when DATABASE_URL says so, so tests could "
+            "write to the real database. No Test Site was started",
+        )
+    if code != 0:
+        log = log_of(project, container)
+        raise Stop(EXIT_FAILED, "the app could not prepare the test database. Its log:\n" + log)
+    run([project.docker, "rm", "-f", "-v", container])
+
+
+def bridge_gateway(project: Project) -> str | None:
+    """This computer's address on Docker's own bridge, where Linux containers reach it."""
+    listed = run([project.docker, "network", "inspect", "bridge"])
+    try:
+        found = json.loads(listed.stdout)[0]["IPAM"]["Config"][0]["Gateway"]
+        address = ipaddress.IPv4Address(found)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind((found, 0))
+    except (ValueError, LookupError, TypeError, OSError):
+        return None
+    return found if address.is_private and not address.is_unspecified else None
 
 
 def free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
-
-
-def separate(project: Project, service: dict) -> dict:
-    """Copy a Compose service without anything that reaches into the owner's site."""
-    found = {key: copy.deepcopy(v) for key, v in service.items() if key not in NOT_COPIED}
-    found["labels"] = {LABEL: project.name, "traefik.enable": "false"}
-    if "network_mode" not in found:  # no aliases: the real service keeps its own names
-        found["networks"] = {name: None for name in service.get("networks") or {"default": None}}
-    return found
-
-
-def backend_service(project: Project, port: int) -> dict:
-    service = project.service("backend")
-    found = separate(project, service)
-    found["image"] = service.get("image") or f"{project.name}-backend"
-    environment = environment_of(service)
-    for key, value in environment.items():
-        parts = split_url(value)
-        if parts and parts.hostname == project.host and database_of(value) == project.real:
-            environment[key] = urlunsplit(parts._replace(path=f"/{DATABASE}"))
-        elif key in {"POSTGRES_DB", "PGDATABASE"}:
-            environment[key] = DATABASE
-    # Links in emails lead back to the Test Site, not to the owner's site.
-    found["environment"] = {**environment, **MAIL, "FRONTEND_HOST": f"http://localhost:{port}"}
-    mounts = []
-    project.left_out = []
-    for mount in service.get("volumes") or []:
-        source = mount.get("source")
-        keep = mount.get("read_only") or mount.get("type") not in {"volume", "bind"}
-        if keep or not source:
-            mounts.append(mount)
-        elif mount["type"] == "bind" and not Path(source).is_dir():
-            mounts.append({**mount, "read_only": True})
-        else:  # an empty, throwaway folder in the same place
-            mounts.append({"type": "volume", "target": mount["target"]})
-            if not mount["target"].endswith("/htmlcov"):
-                project.left_out.append(mount["target"])
-    found["volumes"] = mounts
-    return found
-
-
-def compose_file(project: Project, services: dict[str, dict]) -> str:
-    """A Compose file for the Test Site's own project; it only borrows what exists."""
-    networks = {name for service in services.values() for name in service.get("networks") or {}}
-    volumes = {
-        mount["source"]
-        for service in services.values()
-        for mount in service.get("volumes") or []
-        if mount.get("type") == "volume" and mount.get("source")
-    }
-
-    def borrowed(kind: str, names: set[str]) -> dict:
-        declared = project.config.get(kind) or {}
-        return {
-            name: {
-                "name": (declared.get(name) or {}).get("name") or f"{project.name}_{name}",
-                "external": True,
-            }
-            for name in sorted(names)
-        }
-
-    derived: dict[str, object] = {"services": services, "networks": borrowed("networks", networks)}
-    if volumes:
-        derived["volumes"] = borrowed("volumes", volumes)
-    for kind in ("secrets", "configs"):
-        if project.config.get(kind):
-            derived[kind] = project.config[kind]
-    return json.dumps(derived)
-
-
-def site_compose(project: Project, *arguments: str) -> list[str]:
-    return [project.docker, "compose", "-p", project.site, "-f", "-", *arguments]
-
-
-def compose_env() -> dict[str, str]:
-    """The user's own Compose settings are for their project, not for this one."""
-    return {key: value for key, value in os.environ.items() if not key.startswith("COMPOSE_")}
-
-
-def site_containers(project: Project) -> list[str]:
-    listed = run(
-        [
-            *(project.docker, "ps", "-aq", "--no-trunc", "--filter"),
-            f"label={LABEL}={project.name}",
-        ]
-    )
-    if listed.returncode != 0:
-        raise Stop(EXIT_FAILED, "could not list containers:\n" + tail(listed.stderr))
-    return listed.stdout.split()
-
-
-def remove_containers(project: Project) -> bool:
-    found = site_containers(project)
-    if found:
-        removed = run([project.docker, "rm", "-f", "-v", *found], timeout=120)
-        if removed.returncode != 0 and site_containers(project):
-            raise Stop(EXIT_FAILED, "could not remove the container:\n" + tail(removed.stderr))
-    return bool(found)
-
-
-def remove(project: Project) -> bool:
-    """Remove the Test Site, whoever left it; return whether there was one."""
-    found = remove_containers(project)
-    if site_database(project) == "ours":
-        dropped = sql(
-            project,
-            "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity "
-            f"WHERE application_name = '{APP_NAME}' AND pid <> pg_backend_pid()",
-            f'DROP DATABASE "{DATABASE}" WITH (FORCE)',
-        )
-        if dropped.returncode != 0:
-            raise Stop(EXIT_FAILED, f"could not remove `{DATABASE}`:\n" + tail(dropped.stderr))
-        found = True
-    return remove_containers(project) or found
-
-
-def prepare(project: Project, service: dict, seed: bool) -> None:
-    """Prove the backend really uses the test database, then migrate and seed it."""
-    steps = f"python -c '{PROBE}'" + (" && bash scripts/prestart.sh" if seed else "")
-    once = {key: value for key, value in service.items() if key not in {"ports", "healthcheck"}}
-    once["command"] = ["bash", "-c", steps]
-    done = run(
-        site_compose(project, "run", "--rm", "-T", "prepare"),
-        timeout=900,
-        stdin=compose_file(project, {"prepare": once}),
-        env=compose_env(),
-    )
-    if done.returncode == WRONG_DATABASE:
-        raise Stop(
-            EXIT_FAILED,
-            f"the backend does not use `{DATABASE}` when DATABASE_URL says so, so its tests "
-            "would write to the real database. No Test Site was started",
-        )
-    if done.returncode != 0:
-        raise Stop(EXIT_FAILED, "could not prepare the test database:\n" + tail(done.output))
 
 
 def answers(url: str) -> bool:
@@ -638,60 +699,48 @@ def answers(url: str) -> bool:
         return False
 
 
-def wait_until_ready(project: Project, url: str, timeout: int) -> None:
-    deadline = time.monotonic() + timeout
-    while not answers(url + HEALTH_PATH):
-        running = run(
-            [project.docker, "ps", "-q", "--filter", f"label={LABEL}={project.name}"]
-        ).stdout.split()
-        if not running or time.monotonic() >= deadline:
-            what = f"did not answer within {timeout} s" if running else "stopped"
-            logs = "".join(
-                run([project.docker, "logs", "--tail", "40", container]).output
-                for container in site_containers(project)
-            )
-            raise Stop(EXIT_FAILED, f"the second backend {what}. Its log:\n" + tail(logs))
-        time.sleep(0.5)
-
-
-def start(project: Project, copy_data: bool) -> str:
-    """Bring a fresh Test Site up and return its address."""
-    build = run([project.docker, "compose", "build", "backend"], timeout=1800)
-    if build.returncode != 0:
-        raise Stop(EXIT_FAILED, "`docker compose build backend` failed:\n" + tail(build.output))
+def start(project: Project, copy_data: bool = False) -> tuple[str, str]:
+    """Bring a fresh Test Site up; return its address and its container."""
     port = free_port()
     service = backend_service(project, port)
+    build(project, "dev-ready-site", service, timeout=1800)
     create_database(project)
+    prepare(project, service, seed=not copy_data)
     if copy_data:
         copy_database(project)
-    prepare(project, service, seed=not copy_data)
-    report(
-        "PASS",
-        "database",
-        f"`{DATABASE}` is an exact copy of `{project.real}`; no migration was run on it"
-        if copy_data
-        else f"`{DATABASE}` created, migrated, and seeded",
-    )
-    if copy_data and project.left_out:
-        report("NOTE", "files", f"not copied, so they are missing here: {', '.join(project.left_out)}")
-    # Docker Desktop reaches a loopback port from its containers; Linux does not.
-    address = "0.0.0.0" if sys.platform.startswith("linux") else "127.0.0.1"
+        report("PASS", "database", f"`{DATABASE}` is an exact copy of `{project.real}`")
+        emptied = [each["target"] for each in service["volumes"] if "source" not in each]
+        if missing := [target for target in emptied if not target.endswith("/htmlcov")]:
+            report("NOTE", "files", f"not copied, so they are missing here: {', '.join(missing)}")
+    else:
+        report("PASS", "database", f"`{DATABASE}` created, migrated, and seeded")
+    settings = [str(value or "") for value in service["environment"].values()]
+    for name in project.config["services"]:
+        if name != "mailpit" and any(reaches(text, name) or text == name for text in settings):
+            report("NOTE", "shared", f"`{name}` is the real site's: avoid actions that change it")
+    # Docker Desktop leads containers to a loopback port; Docker on Linux needs its bridge.
+    linux = sys.platform.startswith("linux") and "Docker Desktop" not in project.engine
+    bridge = bridge_gateway(project) if linux else None
     service["ports"] = [
         {"target": 8000, "published": str(port), "host_ip": address, "protocol": "tcp"}
+        for address in ("127.0.0.1", bridge)
+        if address
     ]
-    with SIGNALS.held():
-        up = run(
-            site_compose(project, "up", "-d", "test-site"),
-            timeout=180,
-            stdin=compose_file(project, {"test-site": service}),
-            env=compose_env(),
-        )
-    if up.returncode != 0:
-        raise Stop(EXIT_FAILED, "could not start the second backend:\n" + tail(up.output))
-    url = f"http://localhost:{port}"
-    wait_until_ready(project, url, timeout=180)
+    container = launch(project, "dev-ready-site", service)
+    url, deadline = f"http://localhost:{port}", time.monotonic() + 180
+    while not answers(url + HEALTH_PATH):
+        state = run([project.docker, "ps", "-q", "--filter", f"id={container}"]).stdout
+        if not state.strip() or time.monotonic() >= deadline:
+            log = log_of(project, container)
+            raise Stop(EXIT_FAILED, "the second backend does not answer. Its log:\n" + log)
+        time.sleep(0.5)
     report("PASS", "site", f"{url} answers")
-    return url
+    say(f"Test Site:    {url}")
+    if linux and not bridge:
+        say("The Browser Tool cannot reach it: use a browser on this computer instead")
+    else:
+        say(f"Browser Tool: http://host.docker.internal:{port}")
+    return url, container
 
 
 # --- The browser suite ------------------------------------------------------------------------
@@ -708,16 +757,15 @@ def local_playwright() -> list[str] | None:
     return [bunx] if bunx else [str(bun), "x"]
 
 
-def runner_image(project: Project) -> str:
-    return project.service("playwright").get("image") or f"{project.name}-playwright"
-
-
 def require_runner(project: Project, build_runner: bool) -> None:
-    if local_playwright() or build_runner:
+    """Without a local Playwright, the project's image has to be known and safe to copy."""
+    if local_playwright():
         return
     if not project.service("playwright"):
         raise Stop(EXIT_NOT_READY, "Playwright is not installed: run `bun install`, then try again")
-    if run([project.docker, "image", "inspect", runner_image(project)]).returncode != 0:
+    runner_service(project, [])
+    image = project.service("playwright").get("image") or f"{project.name}-playwright"
+    if not build_runner and run([project.docker, "image", "inspect", image]).returncode != 0:
         raise Stop(
             EXIT_NOT_READY,
             "Playwright is not installed here. Ask the user which they prefer: `bun install` "
@@ -726,51 +774,38 @@ def require_runner(project: Project, build_runner: bool) -> None:
         )
 
 
-def run_suite(project: Project, url: str, arguments: list[str]) -> int:
+def run_suite(project: Project, url: str, container: str, arguments: list[str]) -> int:
     local = local_playwright()
-    if local:
-        env = {
-            **os.environ,
-            "PLAYWRIGHT_BASE_URL": url,
-            "VITE_API_URL": url,
-            "PLAYWRIGHT_HTML_OPEN": "never",  # a report server would keep the site alive
-        }
-        mailpit, database = project.published("mailpit", 8025), project.published(project.host, 5432)
-        if mailpit:
-            env["MAILPIT_HOST"] = f"http://localhost:{mailpit}"
-        address = str(environment_of(project.service("backend"))["DATABASE_URL"])
-        parts = urlsplit(address.replace("$$", "$"))
-        if database:  # for tests that open the database themselves
-            credentials = parts.netloc.rpartition("@")[0]
-            env["DATABASE_URL"] = f"postgresql://{credentials}@localhost:{database}/{DATABASE}"
-        else:
-            env["DATABASE_URL"] = ""
-        return stream([*local, "playwright", "test", *arguments], FRONTEND, env)
-    build = run([project.docker, "compose", "build", "playwright"], timeout=3600)
-    if build.returncode != 0:
-        raise Stop(EXIT_FAILED, "`docker compose build playwright` failed:\n" + tail(build.output))
-    original = project.service("playwright")
-    service = separate(project, original)
-    service["image"] = runner_image(project)
-    service["command"] = [
-        word.replace("$", "$$") for word in ("bunx", "playwright", "test", *arguments)
-    ]
-    service["environment"] = {
-        "MAILPIT_HOST": "http://mailpit:8025",
-        **environment_of(original),
-        "PLAYWRIGHT_BASE_URL": "http://test-site:8000",
-        "VITE_API_URL": "http://test-site:8000",
-        "PLAYWRIGHT_HTML_OPEN": "never",
+    if not local:
+        service = runner_service(project, arguments, f"http://{container[:12]}:8000")
+        build(project, "dev-ready-tests", service, timeout=3600)
+        tests = launch(project, "dev-ready-tests", service)
+        stream([project.docker, "logs", "-f", tests], PROJECT_ROOT, dict(os.environ))
+        return finished(project, tests, 60)
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("PG") and not POSTGRES_ADDRESS.search(value)
     }
-    return stream(
-        site_compose(project, "run", "--rm", "-T", "browser-tests"),
-        PROJECT_ROOT,
-        compose_env(),
-        stdin=compose_file(project, {"browser-tests": service}),
-    )
+    env.update(PLAYWRIGHT_BASE_URL=url, VITE_API_URL=url)
+    env["PLAYWRIGHT_HTML_OPEN"] = "never"  # a report server would keep the site alive
+    env["DATABASE_URL"] = ""  # a test that opens the database itself must not find the real one
+    for entry in project.service("mailpit").get("ports") or []:
+        if entry.get("target") == 8025 and entry.get("published"):
+            env["MAILPIT_HOST"] = f"http://localhost:{entry['published']}"
+    return stream([*local, "playwright", "test", *arguments], FRONTEND, env)
 
 
 # --- Commands of this script --------------------------------------------------------------------
+
+
+def show(project: Project, copy_data: bool) -> int:
+    start(project, copy_data)
+    login = environment_of(project.service("backend")).get("FIRST_SUPERUSER")
+    if login:
+        say(f"Log in:       {login} (the password is the same as on the real site)")
+    say("Remove it when you are done: python3 .agents/skills/verify/scripts/test_site.py stop")
+    return EXIT_OK
 
 
 def with_site(project: Project, keep: bool, work) -> int:
@@ -793,84 +828,35 @@ def with_site(project: Project, keep: bool, work) -> int:
     return code
 
 
-def command_start(project: Project, copy_data: bool) -> int:
-    def work() -> int:
-        url = start(project, copy_data)
-        say(f"Test Site:    {url}")
-        say(f"Browser Tool: {url.replace('localhost', 'host.docker.internal')}")
-        login = environment_of(project.service("backend")).get("FIRST_SUPERUSER")
-        if login:
-            say(f"Log in:       {login} (the password is the same as on the real site)")
-        say("Remove it when you are done: python3 .agents/skills/verify/scripts/test_site.py stop")
-        return EXIT_OK
-
-    require_running(project, project.host, "mailpit")
-    refuse_theirs(project)
-    return with_site(project, keep=True, work=work)
-
-
-def command_test(project: Project, arguments: list[str]) -> int:
-    build_runner = "--build-runner" in arguments
-    arguments = [word for word in arguments if word != "--build-runner"]
-
-    def work() -> int:
-        url = start(project, copy_data=False)
-        code = run_suite(project, url, arguments)
-        report("PASS" if code == 0 else "FAIL", "tests", f"Playwright finished with exit code {code}")
-        return code
-
-    require_running(project, project.host, "mailpit")
-    refuse_theirs(project)
-    require_runner(project, build_runner)
-    return with_site(project, keep=False, work=work)
-
-
-def command_stop(project: Project) -> int:
-    require_running(project, project.host)
-    refuse_theirs(project)
-    with SIGNALS.held():
-        found = remove(project)
-    report("PASS", "clean", "the Test Site is removed" if found else "there was nothing to remove")
-    return EXIT_OK
-
-
 def main(argv: list[str] | None = None) -> int:
-    words = list(sys.argv[1:] if argv is None else argv)
-    suite_arguments: list[str] = []
-    if words[:1] == ["test"] and words[1:2] not in (["-h"], ["--help"]):
-        words, suite_arguments = words[:1], words[1:]
-        if suite_arguments[:1] == ["--"]:
-            del suite_arguments[0]
-    parser = argparse.ArgumentParser(
-        description="A second copy of the app for tests, with a database of its own.",
-        allow_abbrev=False,
-    )
-    commands = parser.add_subparsers(dest="command", required=True)
-    starting = commands.add_parser("start", help="start a Test Site", allow_abbrev=False)
-    starting.add_argument(
-        "--copy-data", action="store_true", help="copy the real database instead of an empty one"
-    )
-    commands.add_parser(
-        "test",
-        help="run the browser suite on a Test Site, then remove it",
-        usage="%(prog)s [--build-runner] [PLAYWRIGHT ARGUMENTS]",
-    )
-    commands.add_parser("stop", help="remove the Test Site")
-    options = parser.parse_args(words)
+    command, *suite = (sys.argv[1:] if argv is None else argv) or [""]
+    known = ["start"], ["start", "--copy-data"], ["stop"]
+    help_wanted = "--help" in [command, *suite[:1]]
+    if help_wanted or (command != "test" and [command, *suite] not in known):
+        print(__doc__.strip())
+        return 0 if help_wanted else 2
 
     try:
         SIGNALS.install()
         project = load_project()
         find_database(project)
+        needed = () if command == "stop" else ("mailpit",)
+        find_containers(project, project.host, *needed)
         with only_one(project):
-            if options.command == "start":
-                return command_start(project, options.copy_data)
-            if options.command == "test":
-                return command_test(project, suite_arguments)
-            return command_stop(project)
+            site_containers(project), marked_run(project)  # refuse what is not this script's
+            if command == "stop":
+                with SIGNALS.held():
+                    found = "the Test Site is removed" if remove(project) else "nothing to remove"
+                report("PASS", "clean", found)
+                return EXIT_OK
+            backend_service(project)  # refuse an unsafe setup before anything is built
+            if command == "start":
+                return with_site(project, True, lambda: show(project, copy_data=bool(suite)))
+            require_runner(project, "--build-runner" in suite)
+            words = [word for word in suite if word != "--build-runner"]
+            return with_site(project, False, lambda: run_suite(project, *start(project), words))
     except Stop as stop:
-        status = "FAIL" if stop.code == EXIT_FAILED else "ACTION"
-        report(status, "test site", str(stop))
+        report("FAIL" if stop.code == EXIT_FAILED else "ACTION", "test site", str(stop))
         return stop.code
     except Interrupted as interrupted:
         report("ACTION", "test site", "interrupted")
