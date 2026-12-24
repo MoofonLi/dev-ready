@@ -6,18 +6,18 @@ All notable changes to dev-ready are documented here.
 
 ### Added
 
-- **A Test Site, so tests no longer leave accounts, bookings, or orders in your app.** Browser tests, and any trial clicking that creates or changes something, now run on a temporary second copy of your app with its own database. It is removed afterwards, also when a test fails or the run is stopped. The AI only looks at your own site.
+- **A Test Site, so tests no longer leave accounts, bookings, or orders in your app.** Browser tests, and any trial clicking that creates or changes something, now run on a temporary second copy of your app with its own database. It is removed afterwards, also when a test fails or the run is stopped, and only your own computer can open it. When the AI cannot be certain that your data stays out of reach, it says so and starts nothing. The AI only looks at your own site.
 - **The AI looks for a fault in your real database.** When something is broken, it checks the real database first and then repeats the problem on an exact copy of it, so your data stays as it is. Passing tests no longer count as proof that the database is fine.
 
 ### Changed
 
 - **Small changes are checked faster.** `/verify` can skip the backend or the frontend checks when nothing they check has changed since they last passed, and says so. The first check of a feature and every deployment still check everything.
-- **The guard lets the AI remove its own test databases.** Only when the name plainly says `test`, `tmp`, or `e2e`, it is not your project's database, and no other server is involved. In every other case it still asks or refuses.
+- **`/verify` never passes on old code.** When the running app is older than your files, it says so and asks for a restart instead of reporting a pass. It also stops before running backend tests that would empty your app's own database.
 - **Existing projects get all of this** the next time you ask dev-ready to update them.
 
 ### Fixed
 
-- **`/verify` no longer fails on files the browser tests leave behind.**
+- **`/verify` no longer fails on files the browser tests leave behind,** and no longer calls a lost database connection a difference in the database.
 
 ## [1.7.2] — 2026-12-24
 

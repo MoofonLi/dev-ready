@@ -236,7 +236,8 @@ A second, temporary copy of a generated project's app with its own database
 (`app_e2e`), run by the [[Verify Skill]]'s `test_site.py` next to the owner's
 site. Browser tests, and any browser walk that creates or changes records,
 happen there; the owner's site is only looked at. It can hold an exact copy of
-the real database, which is how a fault in that database is reproduced.
+the real database, which is how a fault in that database is reproduced. Only
+what carries its own mark is ever replaced or removed.
 _Avoid_: staging, sandbox, test environment, second stack
 
 **Secret Scan**:
