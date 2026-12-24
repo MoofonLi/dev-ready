@@ -170,10 +170,9 @@ def scoring(bench: Any, side: str, expect: Any) -> None:
         expect("every old feature passes", set(old.values()) == {"pass"})
         found = evidence.collect(engine, site, bench.records / "selftest" / label)
         print(f"  evidence: {found}")
-        # Side a's booking form already had a note box that mentions allergies.
-        want = {"r1_allergy": "present" if side == "a" else "absent",
-                "r2_and_r5_limit": "absent", "r3_staff_list": "present"}  # fmt: skip
-        expect("the evidence matches what round 1 built", found == want)
+        expect("nobody has built requests 1 to 3",
+               found == {"r1_dogs": "absent", "r2_and_r5_limit": "absent",
+                         "r3_staff_list": "present"})  # fmt: skip
 
     with bench.copy(side) as (_, site, _):
         print(f"== {label}: fault, on a copy")

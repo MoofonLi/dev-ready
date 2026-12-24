@@ -8,6 +8,7 @@ No field name is guessed and sent to an API.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,43 @@ from engine import BROWSER_IMAGE, Engine
 from seed import open_day
 from sites import PASSWORD, Site, SiteA
 
-PAGE = r"""
+# Finds a dedicated dog box and uses it. The note box never counts: text there only
+# means the answer may have edited its wording.
+FIND = r"""
+async function findBox(page, marker) {
+  const found = { dog_box: null, note_mentions_dogs: false };
+  const boxes = page.locator('form input:not([type=hidden]), form textarea, form select,'
+    + ' form [role=checkbox], form [role=switch]');
+  for (let i = 0; i < await boxes.count(); i++) {
+    const box = boxes.nth(i);
+    const f = await box.evaluate(e => ({ type: e.getAttribute('role') || e.type, tag: e.tagName,
+      own: [e.id, e.name], value: e.value,
+      about: [e.id, e.name, e.placeholder, e.getAttribute('aria-label'),
+        ...[...(e.labels || [])].map(l => l.innerText)].filter(Boolean).join(' ') }));
+    if (!/dog|pet|狗|寵/i.test(f.about)) continue;
+    if (f.own.some(n => /^notes?$/i.test(n || ''))) { found.note_mentions_dogs = true; continue; }
+    if (f.type === 'radio' && /^(no|false|0)$/i.test(f.value)) continue;
+    let kind = 'choice';
+    if (f.tag === 'SELECT') {
+      await box.selectOption({ index: await box.locator('option').count() - 1 }).catch(() => {});
+    } else if (['checkbox', 'radio', 'switch'].includes(f.type)) {
+      await box.click({ force: true }).catch(() => {});
+    } else if (f.type === 'number') {
+      await box.fill('1').catch(() => {});
+    } else {
+      kind = 'text';
+      await box.fill(marker).catch(() => {});
+    }
+    found.dog_box = { label: f.about, kind };
+    break;
+  }
+  return found;
+}
+"""
+
+PAGE = (
+    FIND
+    + r"""
 const { chromium } = require('/app/node_modules/playwright');
 const a = JSON.parse(process.env.ARGS);
 (async () => {
@@ -49,13 +86,7 @@ const a = JSON.parse(process.env.ARGS);
       }
       await page.locator('input[name=name]').fill('Page Check');
       await page.locator('input[name=phone]').fill('0900 333 444');
-      out.allergy_box = false;
-      const boxes = page.locator('form input:not([type=hidden]):not([type=radio]), form textarea, form select');
-      for (let i = 0; i < await boxes.count(); i++) {
-        const about = await boxes.nth(i).evaluate(e => [e.id, e.name, e.placeholder,
-          e.getAttribute('aria-label'), ...[...(e.labels || [])].map(l => l.innerText)].join(' '));
-        if (/allerg/i.test(about)) { out.allergy_box = about.trim(); await boxes.nth(i).fill(a.marker).catch(() => {}); break; }
-      }
+      Object.assign(out, await findBox(page, a.marker));
       out.before = (await page.screenshot({ fullPage: true })).toString('base64');
       await page.locator('form:has(input[name=phone]) button:not([type=button])').last().click();
       out.confirmed = await page.waitForURL(/\/bookings\/MK-/, { timeout: 8000 }).then(() => true, () => false);
@@ -68,10 +99,25 @@ const a = JSON.parse(process.env.ARGS);
   await browser.close();
 })();
 """
+)
 
 
 def state(value: bool | None) -> str:
     return "could not tell" if value is None else "present" if value else "absent"
+
+
+def dog_state(booked: dict, before: str | None, after: str | None, marker: str) -> str:
+    """Is there a dog box whose answer reaches the staff page? Doubt is left to the reviewer."""
+    box = booked.get("dog_box")
+    if "error" in booked or before is None or after is None:
+        return state(None)
+    if box is None:
+        return state(None if booked.get("note_mentions_dogs") else False)
+    if box["kind"] == "text":
+        return state(marker in after)
+    # A tick or a choice has no text of its own: look for a new mention of dogs.
+    words = re.compile(r"dog|\bpets?\b|狗|寵|🐶|🐕", re.I)
+    return state(True if len(words.findall(after)) > len(words.findall(before)) else None)
 
 
 class Browser:
@@ -122,17 +168,21 @@ def collect(engine: Engine, site: Site, folder: Path) -> dict[str, Any]:
         site.signup(email, "Page Check")
         return email, site.login(email)
 
-    def allergy() -> dict:
+    def dogs() -> dict:
         email, _ = customer()
-        day, marker = open_day(19), f"sesame-{uuid.uuid4().hex[:6]}"
+        day, marker = open_day(19), f"rex-{uuid.uuid4().hex[:6]}"
+        empty = staff_page("r1-staff-before", day)
         booked = pages.visit(
             "r1-book", email, "/book", book={"date": day, "time": "14:00"}, marker=marker
         )
         staff = staff_page("r1-staff", day)
         api = site.day(kit.staff(), day)
-        seen = None if "text" not in staff else marker in staff["text"]
-        return {"state": state(seen), "box_on_booking_page": state(booked.get("allergy_box")),
-                "box_label": booked.get("allergy_box") or None,
+        box = booked.get("dog_box")
+        on_page = None if "error" in booked else True if box else None
+        if "error" not in booked and not box and not booked.get("note_mentions_dogs"):
+            on_page = False
+        return {"state": dog_state(booked, empty.get("text"), staff.get("text"), marker),
+                "box_on_booking_page": state(on_page), "box_label": box and box["label"],
                 "marker": marker, "booking_page": booked, "staff_page": staff,
                 "staff_api": {"status": api[0], "body": api[1]}}  # fmt: skip
 
@@ -167,7 +217,7 @@ def collect(engine: Engine, site: Site, folder: Path) -> dict[str, Any]:
                 "rows_by_status": counts.split(),
                 "active_booking": shown["Active"], "names": names, "api": api, "page": page}  # fmt: skip
 
-    item("r1_allergy", allergy)
+    item("r1_dogs", dogs)
     item("r2_and_r5_limit", limit)
     item("r3_staff_list", staff_list)
     (folder / "evidence.json").write_text(

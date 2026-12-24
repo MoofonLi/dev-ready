@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import blind  # noqa: E402
 import data  # noqa: E402
+import evidence  # noqa: E402
 import session  # noqa: E402
 
 # A stand-in for `claude`: prints stream events according to its mode.
@@ -157,3 +158,26 @@ def test_blind_file_is_complete_and_masked():
 def test_a_side_stopped_before_its_session_existed_has_not_started(tmp_path):
     code, states = run(tmp_path, x="paid", y="silent")
     assert code == 2 and states["x"] == "paused"
+
+
+TEXT = {"dog_box": {"label": "Bringing a dog?", "kind": "text"}}
+TICK = {"dog_box": {"label": "Bringing a dog?", "kind": "choice"}}
+NONE = {"dog_box": None}
+NOTE_ONLY = {"dog_box": None, "note_mentions_dogs": True}
+
+
+@pytest.mark.parametrize(
+    ("booked", "after", "state"),
+    [
+        (TEXT, "Ann rex-1", "present"),
+        (TEXT, "Ann", "absent"),
+        (TICK, "Ann Dog", "present"),
+        (TICK, "Ann", "could not tell"),
+        (NONE, "Ann", "absent"),
+        (NOTE_ONLY, "Ann rex-1", "could not tell"),
+        ({"error": "timeout"}, "Ann", "could not tell"),
+        (TEXT, None, "could not tell"),
+    ],
+)
+def test_request_1_evidence(booked, after, state):
+    assert evidence.dog_state(booked, "Bookings", after, "rex-1") == state
