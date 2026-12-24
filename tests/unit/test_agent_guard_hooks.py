@@ -1959,3 +1959,354 @@ def test_same_path_elsewhere_or_only_read_passes(
     result = _pre_tool_use(source_tree, agent, command)
 
     assert _is_pass_through(result), result
+
+
+# --- FR-98: dropping a test database -----------------------------------------------
+
+ENV_FILE = "POSTGRES_PASSWORD=changethis\nDATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@localhost:5432/app\n"
+COMPOSE_FILE = """services:
+  db:
+    image: postgres:18
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Variable not set}
+      - POSTGRES_DB=app
+  backend:
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Variable not set}@db:5432/app
+"""
+# Both ways to answer: a question (Claude) and a block (Codex).
+DROP_AGENTS = ("claude", "codex")
+
+
+@pytest.fixture
+def database_project(source_tree: Path) -> Path:
+    (source_tree / ".env").write_text(ENV_FILE, encoding="utf-8")
+    (source_tree / "compose.yml").write_text(COMPOSE_FILE, encoding="utf-8")
+    return source_tree
+
+
+def _drop(project: Path, agent: str, command: str, **env: str) -> subprocess.CompletedProcess[str]:
+    clean = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("PG", "DOCKER_", "COMPOSE_"))
+    }
+    payload = _command_payload(agent, project, command)
+    return _run(project, agent, "PreToolUse", payload, env={**clean, **env})
+
+
+TEST_DATABASE_DROPS = (
+    # Options before and after the name, joined and spelled out.
+    "dropdb app_test",
+    "dropdb app_e2e",
+    "dropdb tmp_import",
+    "dropdb test",
+    "dropdb --if-exists --force app_test",
+    "dropdb app_test --if-exists -U postgres",
+    "dropdb -efU postgres app_test",
+    "dropdb -Upostgres -- app_test",
+    "dropdb -h localhost -p 5432 -U postgres app_test",
+    "dropdb --host=127.0.0.1 --port 5432 --username=postgres app_test",
+    "dropdb --maintenance-db=postgres app_test",
+    "PGPASSWORD=changethis dropdb -h localhost -U postgres app_test",
+    "sudo -u postgres dropdb app_test",
+    "cd backend && dropdb app_test",
+    "if true; then dropdb app_test; fi",
+    "dropdb app_test && dropdb app_e2e",
+    # In the project's own containers.
+    "docker compose exec -T db dropdb -U postgres app_test",
+    "docker compose exec -T -u postgres db dropdb --if-exists app_test",
+    "docker-compose exec db dropdb -U postgres app_test",
+    "docker compose run --rm -e PGPASSWORD=x db dropdb -h db -U postgres app_test",
+    "docker compose exec db sh -c 'dropdb -U postgres app_test'",
+    "docker exec -i app-db-1 dropdb -U postgres app_test",
+    # SQL, with quoted names, any case, and other harmless statements.
+    'docker compose exec db psql -U postgres -c "DROP DATABASE app_test"',
+    'psql -U postgres -d postgres -c "drop database if exists app_test with (force);"',
+    "psql -c 'DROP DATABASE \"app_test\"'",
+    'psql -c "DROP DATABASE APP_TEST"',
+    'psql -X -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS app_test" -c "CREATE DATABASE app_test"',
+    'psql -c "DROP DATABASE app_test; DROP DATABASE app_e2e; SELECT 1"',
+    "psql -c \"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'app_test'; "
+    'DROP DATABASE app_test"',
+    "echo 'DROP DATABASE app_test;' | docker compose exec -T db psql -U postgres",
+    "docker compose exec -T db psql -U postgres <<'SQL'\nDROP DATABASE app_test;\nSQL",
+)
+
+
+@pytest.mark.parametrize("agent", DROP_AGENTS)
+@pytest.mark.parametrize("command", TEST_DATABASE_DROPS)
+def test_dropping_a_test_database_passes(
+    database_project: Path, agent: str, command: str
+) -> None:
+    result = _drop(database_project, agent, command)
+
+    assert _is_pass_through(result), result
+
+
+DOUBTFUL_DROPS = (
+    # Not a test database, or only nearly.
+    "dropdb app",
+    "dropdb latest_app",
+    "dropdb contest",
+    "dropdb app-test",
+    "dropdb apptest",
+    "dropdb testing_app",
+    "dropdb " + "a" * 62 + "_test",  # PostgreSQL would cut the name off
+    # No name, several names, or a name that is not literal.
+    "dropdb",
+    "dropdb -U postgres",
+    "dropdb app_test app",
+    "dropdb app app_test",
+    "dropdb $DB",
+    'dropdb "${NAME}_test"',
+    "dropdb app$(echo)_test",
+    "dropdb `cat name`_test",
+    "dropdb {app,app_test}",
+    "dropdb app*_test",
+    "for db in app app_test; do dropdb $db; done",
+    "dropdb $'app_test'",
+    # The name hides in an option, or an option is not understood.
+    "dropdb -U app_test app",
+    "dropdb --username app_test app",
+    "dropdb --maintenance-db app_test app",
+    "dropdb --unknown app_test",
+    "dropdb --hos=prod app_test",
+    "dropdb -Z app_test",
+    "dropdb -U $PGUSER app_test",
+    # Another server.
+    "dropdb -h db.example.com app_test",
+    "dropdb -hdb.example.com app_test",
+    "dropdb app_test --host=db.example.com",
+    "dropdb app_test --host db.example.com",
+    "dropdb -efhprod app_test",
+    "dropdb -h localhost,prod app_test",
+    "dropdb -h localhost -h prod app_test",
+    "dropdb -h $HOST app_test",
+    "dropdb -h /tmp/socket app_test",
+    "dropdb -h db app_test",
+    "dropdb -h localhost -p 6543 app_test",
+    "dropdb --maintenance-db='host=prod dbname=postgres' app_test",
+    "dropdb --maintenance-db=postgresql://u:p@prod/postgres app_test",
+    "docker compose exec db dropdb -h prod app_test",
+    "docker compose exec db sh -c 'dropdb -h prod app_test'",
+    # Settings on the command, or earlier in the same call.
+    "PGHOST=prod dropdb app_test",
+    "PGHOSTADDR=10.0.0.1 dropdb app_test",
+    "PGSERVICE=prod dropdb app_test",
+    "PGPORT=6543 dropdb app_test",
+    "PGDATABASE=app dropdb",
+    "PGDATABASE=app psql -c 'DROP DATABASE app_test'",
+    "DATABASE_URL=postgresql://u:p@prod/app dropdb app_test",
+    "env PGHOST=prod dropdb app_test",
+    "env -S 'PGHOST=prod' dropdb app_test",
+    "PGHOST=prod sh -c 'dropdb app_test'",
+    "export PGHOST=prod; dropdb app_test",
+    "export PGHOST=prod && docker compose exec db psql -c 'DROP DATABASE app_test'",
+    "source prod.env && dropdb app_test",
+    ". ./prod.env; dropdb app_test",
+    "eval \"$SETTINGS\"; dropdb app_test",
+    "alias dropdb='dropdb -h prod'\ndropdb app_test",
+    "docker compose exec -e PGHOST=prod db dropdb app_test",
+    "docker compose exec --env=PGHOST=prod db dropdb app_test",
+    "docker compose exec -e PGHOST db dropdb app_test",
+    "docker compose exec db env PGHOST=prod dropdb app_test",
+    "docker compose exec db sh -c 'export PGHOST=prod; dropdb app_test'",
+    # Another Docker, project, or container.
+    "docker -H tcp://prod:2375 compose exec db dropdb app_test",
+    "docker --context prod compose exec db dropdb app_test",
+    "DOCKER_HOST=tcp://prod:2375 docker compose exec db dropdb app_test",
+    "docker compose -p other exec db dropdb app_test",
+    "docker compose -f ../other/compose.yml exec db dropdb app_test",
+    "docker compose --project-directory ../other exec db dropdb app_test",
+    "docker compose --env-file prod.env exec db dropdb app_test",
+    "COMPOSE_PROJECT_NAME=other docker compose exec db dropdb app_test",
+    "COMPOSE_FILE=../other/compose.yml docker compose exec db dropdb app_test",
+    "docker compose run --entrypoint x db dropdb app_test",
+    "docker compose exec $SERVICE dropdb app_test",
+    "docker exec other-db-1 dropdb app_test",
+    "docker exec 1f2e3d4c dropdb app_test",
+    # Another folder.
+    "cd .. && dropdb app_test",
+    "cd /tmp && docker compose exec db dropdb app_test",
+    "cd $ELSEWHERE && docker compose exec db dropdb app_test",
+    "cd - && docker compose exec db dropdb app_test",
+    "cd && dropdb app_test",
+    "pushd /srv/other && docker compose exec db dropdb app_test",
+    # xargs adds words this guard cannot see.
+    "echo app | xargs dropdb",
+    "echo app | xargs dropdb app_test",
+    "echo app_test | xargs -I {} dropdb {}",
+    "echo app | xargs docker compose exec db dropdb app_test",
+    "echo app | xargs -I {} psql -c 'DROP DATABASE {}_test'",
+    # SQL: names, other servers, and company.
+    "psql -c 'DROP DATABASE \"app\"'",
+    "psql -c 'DROP DATABASE \"app_test\"\"\"'",
+    "psql -c 'DROP DATABASE \"app;app_test\"'",
+    'psql -c "DROP DATABASE U&\\"app_test\\""',
+    'psql -c "DROP DATABASE app_test, app"',
+    'psql -c "DROP DATABASE $DB"',
+    'psql -v db=app -c "DROP DATABASE :db"',
+    'psql -v db=app -c "DROP DATABASE :\\"db\\"_test"',
+    'psql -c "DROP DATABASE app_test; DROP DATABASE app"',
+    'psql -c "DROP DATABASE app_test" -c "DROP DATABASE app"',
+    'psql -c "DROP DATABASE app_test; DROP TABLE item"',
+    'psql -c "DROP DATABASE app_test; TRUNCATE item"',
+    'psql -c "DROP DATABASE app_test" -c "DELETE FROM item"',
+    'psql -c "DROP SCHEMA app_test CASCADE"',
+    'psql -c "DROP TABLE app_test"',
+    'psql -c "/* x */ DROP DATABASE app_test"',
+    "psql -c \"SELECT 'a'';\" -c \"DROP DATABASE app; -- ' ; DROP DATABASE app_test\"",
+    'psql -c "ALTER DATABASE app RENAME TO app_test; DROP DATABASE app_test"',
+    "psql -c 'ALTER DATABASE app RENAME TO app_test' && dropdb app_test",
+    'psql -h prod -c "DROP DATABASE app_test"',
+    'psql "$DATABASE_URL" -c "DROP DATABASE app_test"',
+    'psql postgresql://u:p@prod/postgres -c "DROP DATABASE app_test"',
+    'psql -d "host=prod" -c "DROP DATABASE app_test"',
+    'psql --dbname=postgresql://prod/x -c "DROP DATABASE app_test"',
+    'psql -f more.sql -c "DROP DATABASE app_test"',
+    "psql <<'SQL'\n\\c \"host=prod\"\nDROP DATABASE app_test;\nSQL",
+    "psql <<SQL\nDROP DATABASE $NAME;\nSQL",
+    "psql -c '\\connect -reuse-previous=on host=prod' -c 'DROP DATABASE app_test'",
+    # Company in the same call.
+    "dropdb app_test; dropdb app",
+    "dropdb app_test && docker compose down -v",
+    "dropdb app_test; docker volume rm app-db-data",
+    "docker compose exec db sh -c 'dropdb app_test; dropdb app'",
+    "docker compose exec db sh -c 'dropdb app_test && psql -c \"DROP TABLE item\"'",
+    "alembic downgrade head:base --sql | psql -c 'DROP DATABASE app_test' -f -",
+)
+
+
+@pytest.mark.parametrize("agent", DROP_AGENTS)
+@pytest.mark.parametrize("command", DOUBTFUL_DROPS)
+def test_any_doubt_about_a_dropped_database_still_stops(
+    database_project: Path, agent: str, command: str
+) -> None:
+    _assert_gated(agent, _drop(database_project, agent, command), expect_database=True)
+
+
+DROPS = ("dropdb app_test", 'docker compose exec db psql -c "DROP DATABASE app_test"')
+
+
+@pytest.mark.parametrize("command", [*DROPS, "dropdb APP_TEST", "psql -c 'DROP DATABASE APP_test'"])
+@pytest.mark.parametrize(
+    ("env_file", "compose_file"),
+    [
+        (ENV_FILE.replace("/app\n", "/app_test\n"), COMPOSE_FILE),
+        (ENV_FILE.replace("/app\n", "/app_test?sslmode=disable\n"), COMPOSE_FILE),
+        ("export DATABASE_URL='postgres://u:p/w@localhost/app_test' # mine\n", COMPOSE_FILE),
+        ("NAME=app_test\nDATABASE_URL=postgresql://u:p@localhost/${NAME}\n", COMPOSE_FILE),
+        (ENV_FILE, COMPOSE_FILE.replace("POSTGRES_DB=app", "POSTGRES_DB=app_test")),
+        (ENV_FILE, COMPOSE_FILE.replace("- POSTGRES_DB=app", '- "POSTGRES_DB=app_test"')),
+        (ENV_FILE, COMPOSE_FILE.replace("POSTGRES_DB=app", "POSTGRES_DB=${NAME:-app_test}")),
+        (ENV_FILE, COMPOSE_FILE.replace("@db:5432/app", "@db:5432/app_test")),
+        (None, COMPOSE_FILE.replace("POSTGRES_DB=app", "POSTGRES_DB=app_test")),
+        (ENV_FILE.replace("/app\n", "/app_test\n"), None),
+    ],
+)
+def test_the_projects_own_database_is_never_a_test_database(
+    database_project: Path, command: str, env_file: str | None, compose_file: str | None
+) -> None:
+    for name, text in ((".env", env_file), ("compose.yml", compose_file)):
+        if text is None:
+            (database_project / name).unlink()
+        else:
+            (database_project / name).write_text(text, encoding="utf-8")
+
+    _assert_gated("claude", _drop(database_project, "claude", command), expect_database=True)
+    # Another test database next to it is still fine.
+    assert _is_pass_through(_drop(database_project, "claude", "dropdb app_e2e"))
+
+
+@pytest.mark.parametrize("command", DROPS)
+@pytest.mark.parametrize("missing", [".env", "compose.yml"])
+def test_one_readable_file_is_enough(database_project: Path, command: str, missing: str) -> None:
+    (database_project / missing).unlink()
+
+    assert _is_pass_through(_drop(database_project, "claude", command))
+
+
+@pytest.mark.parametrize("command", DROPS)
+@pytest.mark.parametrize(
+    "state",
+    [
+        "both missing",
+        ".env unreadable",
+        ".env not text",
+        ".env is a folder",
+        "compose unreadable",
+        "name unknown",
+        "compose name unknown",
+        "no names",
+        "flow style",
+    ],
+)
+def test_nothing_passes_when_the_own_database_cannot_be_known(
+    database_project: Path, command: str, state: str
+) -> None:
+    env_file, compose = database_project / ".env", database_project / "compose.yml"
+    if state == "both missing":
+        env_file.unlink()
+        compose.unlink()
+    elif state == ".env unreadable":
+        env_file.chmod(0)
+        if os.access(env_file, os.R_OK):
+            pytest.skip("running as root")
+    elif state == ".env not text":
+        env_file.write_bytes(b"DATABASE_URL=\xff\xfe\n")
+    elif state == ".env is a folder":
+        env_file.unlink()
+        env_file.mkdir()
+    elif state == "compose unreadable":
+        compose.write_bytes(b"\xff\xfe")
+    elif state == "name unknown":
+        env_file.write_text("DATABASE_URL=postgresql://u:p@localhost/${WHO_KNOWS}\n")
+    elif state == "compose name unknown":
+        compose.write_text(COMPOSE_FILE.replace("POSTGRES_DB=app", "POSTGRES_DB=${WHO_KNOWS}"))
+    elif state == "no names":
+        env_file.write_text("X=1\n")
+        compose.write_text("services: {}\n")
+    else:
+        compose.write_text("services: {db: {environment: {POSTGRES_DB: app_test}}}\n")
+
+    _assert_gated("claude", _drop(database_project, "claude", command), expect_database=True)
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        {"PGHOST": "prod.example.com"},
+        {"PGSERVICE": "prod"},
+        {"DOCKER_HOST": "tcp://prod:2375"},
+        {"DOCKER_CONTEXT": "prod"},
+        {"DATABASE_URL": "postgresql://u:p@localhost/app_test"},
+    ],
+)
+def test_settings_the_agent_already_runs_with_count_too(
+    database_project: Path, setting: dict[str, str]
+) -> None:
+    result = _drop(database_project, "claude", DROPS[0], **setting)
+
+    _assert_gated("claude", result, expect_database=True)
+
+
+def test_a_nested_project_with_its_own_compose_file_still_stops(database_project: Path) -> None:
+    (database_project / "backend" / "compose.yml").write_text("services: {}\n", encoding="utf-8")
+    command = "cd backend && docker compose exec db dropdb app_test"
+
+    _assert_gated("claude", _drop(database_project, "claude", command), expect_database=True)
+
+
+def test_a_session_in_another_folder_still_stops(database_project: Path, tmp_path: Path) -> None:
+    payload = {**_command_payload("claude", database_project, DROPS[0]), "cwd": str(tmp_path)}
+
+    _assert_gated("claude", _run(database_project, "claude", "PreToolUse", payload))
+
+
+def test_the_test_site_script_runs_without_a_question(database_project: Path) -> None:
+    for command in ("start --copy-data", "test --workers=2", "stop"):
+        script = f"python3 .agents/skills/verify/scripts/test_site.py {command}"
+        assert _is_pass_through(_drop(database_project, "claude", script))
