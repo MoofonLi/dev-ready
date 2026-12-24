@@ -242,6 +242,17 @@ def test_a_fresh_clone_gets_its_settings_from_the_example(project: Path, tmp_pat
     assert ".env.example" in _line(result.stdout, "PASS", "settings")
 
 
+def test_an_unreadable_configuration_never_shows_a_password(project: Path, tmp_path: Path) -> None:
+    quoted = 'failed to read .env: unterminated quoted value "trial_secret_not_real'
+    env = _env(tmp_path, docker=_docker("{}", ("compose config", quoted, 1, None)))
+
+    result = _start(project, env)
+
+    assert result.returncode == 1
+    assert "`.env`" in _line(result.stdout, "FAIL", "services")
+    assert "trial_secret_not_real" not in result.stdout + result.stderr
+
+
 def test_existing_settings_are_never_changed(project: Path, tmp_path: Path) -> None:
     before = (project / ".env").read_bytes()
     (project / ".env.example").write_text("PROJECT_NAME=other\n", encoding="utf-8")

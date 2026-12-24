@@ -271,7 +271,13 @@ def resolve_services(docker: str) -> tuple[str, list[Service]]:
     except ValueError:
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("services"), dict):
-        report("FAIL", "services", f"`docker compose config` failed:\n{tail(config.output)}")
+        # Compose quotes the line it cannot read, which may hold a password.
+        report(
+            "FAIL",
+            "services",
+            "Docker Compose cannot read this project's settings. Look for a mistake in `.env` and "
+            "the Compose files. Its message is not shown, because it can contain passwords",
+        )
         raise Stop(EXIT_FAILED)
     services = [
         Service(name, published_ports(definition.get("ports")), "build" in definition)
