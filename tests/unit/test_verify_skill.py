@@ -8,7 +8,6 @@ ephemeral ``127.0.0.1`` HTTP stubs and stub ``docker`` / ``bunx`` binaries on
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import shutil
@@ -18,7 +17,6 @@ import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
@@ -83,14 +81,20 @@ def server() -> Iterator[dict[str, object]]:
 
 
 def _stub(bin_dir: Path, name: str, log: Path, responses: list[tuple[str, str, int]]) -> None:
-    """A Python stub: the first response whose needle is in argv wins."""
+    """A Python stub: the first response whose needle is in argv wins.
+
+    ``IN <folder>`` as the output runs the given Python code for real in that folder.
+    """
     script = (
         f"#!{sys.executable}\n"
-        "import sys\n"
+        "import os, sys\n"
         "args = ' '.join(sys.argv[1:])\n"
         f"open({str(log)!r}, 'a').write({name!r} + ' ' + args + '\\n')\n"
         f"for needle, out, code in {responses!r}:\n"
         "    if needle in args:\n"
+        "        if out.startswith('IN '):\n"
+        "            os.chdir(out[3:])\n"
+        "            sys.exit(exec(sys.argv[-1]))\n"
         "        print(out)\n"
         "        sys.exit(code)\n"
         "sys.exit(1)\n"
@@ -146,26 +150,28 @@ def _calls(tmp_path: Path) -> str:
     return log.read_text(encoding="utf-8") if log.exists() else ""
 
 
+IMAGE = "sha256:" + "a1" * 32
 HEALTHY_DOCKER = [
     ("info", "27.0", 0),
-    ("compose config", "{}", 0),
-    ("code_files", "current", 0),  # the container runs the code on disk
+    ("hashlib", "IN backend", 0),  # the container runs the code on disk
     ("compose ps --status running -q backend", "3f2a", 0),
-    ("compose ps --status running -q db", "9c1d", 0),
     ("alembic heads", "1a2b3c (head)", 0),
     ("alembic check", "No new upgrade operations detected.", 0),
-    ("compose cp", "", 0),
-    ("dotenv_values", "server: 7\nUserWarning: a default is used", 0),  # what the app's own settings reach
-    ("-Atc", "postgres|7\ntime=x level=warning msg=unset", 0),  # the project's own database container
-    ("scripts/lint.sh", "Success: no issues found", 0),
-    ("createdb", "", 0),
-    ("scripts/tests-start.sh", "======= 128 passed, 3 warnings in 9.1s =======", 0),
-    ("compose build backend", "built", 0),
+    ("build -q", f"warning\n{IMAGE}", 0),
+    ("biome check", "", 0),
+    ("tsc", "", 0),
+    ("image rm", "", 0),
 ]
 
 
 def _docker(*overrides: tuple[str, str, int]) -> list[tuple[str, str, int]]:
     return [*overrides, *HEALTHY_DOCKER]
+
+
+def _test_site(project: Path, tmp_path: Path, output: str, code: int = 0) -> None:
+    """Stand in for `test_site.py`, which has its own tests."""
+    _stub(tmp_path, "test_site", tmp_path / "calls.log", [("backend", output, code)])
+    shutil.copy(tmp_path / "test_site", (project / RUNNER).with_name("test_site.py"))
 
 
 # --- Skill document -------------------------------------------------------------
@@ -185,15 +191,13 @@ def test_verify_skill_ships_model_and_user_invocable(project: Path) -> None:
         "python3 .agents/start/start_app.py",
         "--stop-conflicting",
         "scripts/test_site.py test",
-        "scripts/test_site.py start --copy-data",
+        "scripts/test_site.py start",
         "--only live_health,alembic_migrations",
-        "--changed",
         ".scratch/evidence/",
         "Verification Evidence",
         "ask the user before downloading",
         "mid-task clarifying question",
         "project-rules.json",
-        "app_test",
         "verify_app.py",
     ):
         assert needle in text, needle
@@ -345,6 +349,9 @@ def test_live_health_fails_on_errors_or_unexpected_payloads(
 
 @POSIX_ONLY
 def test_running_stack_passes_every_docker_layer(project: Path, tmp_path: Path) -> None:
+    _project_code(project)
+    _test_site(project, tmp_path, "======= 128 passed, 3 warnings in 9.1s =======")
+
     result, layers = _verify(project, _env(tmp_path, docker=_docker()))
 
     assert result.returncode == 0, result.stdout
@@ -355,36 +362,11 @@ def test_running_stack_passes_every_docker_layer(project: Path, tmp_path: Path) 
     calls = _calls(tmp_path)
     assert "docker compose exec -T backend alembic heads" in calls
     assert "docker compose exec -T backend alembic check" in calls
-    assert "docker compose exec -T backend bash scripts/lint.sh" in calls
-    assert "docker compose build backend" in calls
-    for forbidden in ("compose up", "compose run", "compose down", " install"):
+    assert "test_site backend\n" in calls
+    # Nothing touches the app's own containers, database, or image.
+    for forbidden in ("compose up", "compose run", "compose down", "compose build", "compose cp",
+                      "createdb", " install"):
         assert forbidden not in calls
-
-
-@POSIX_ONLY
-def test_backend_tests_never_touch_the_development_database(
-    project: Path, tmp_path: Path
-) -> None:
-    _verify(project, _env(tmp_path, docker=_docker()))
-
-    calls = _calls(tmp_path)
-    assert "docker compose exec -T db createdb -U postgres app_test" in calls
-    (tests_call,) = [line for line in calls.splitlines() if "tests-start.sh" in line]
-    assert tests_call.index("app_test") < tests_call.index("alembic upgrade head")
-    assert calls.index("dotenv_values") < calls.index("createdb")
-
-
-@POSIX_ONLY
-def test_backend_tests_are_synced_into_the_container_when_present(
-    project: Path, tmp_path: Path
-) -> None:
-    (project / "backend" / "tests").mkdir(parents=True)
-    env = _env(tmp_path, docker=_docker())
-
-    _, layers = _verify(project, env)
-
-    assert "docker compose cp backend/tests/. backend:/app/backend/tests" in _calls(tmp_path)
-    assert layers["backend_checks"]["status"] == "PASS"
 
 
 @POSIX_ONLY
@@ -422,40 +404,16 @@ def test_a_check_that_could_not_run_is_not_called_drift(
 
 
 @POSIX_ONLY
-def test_failing_backend_tests_fail_with_counts(project: Path, tmp_path: Path) -> None:
-    failing = ("scripts/tests-start.sh", "==== 2 failed, 126 passed in 9.0s ====", 1)
-
-    result, layers = _verify(project, _env(tmp_path, docker=_docker(failing)))
-
-    assert result.returncode == 1
-    assert layers["backend_checks"]["status"] == "FAIL"
-    assert "2 failed, 126 passed" in layers["backend_checks"]["detail"]
-
-
-@POSIX_ONLY
 def test_stopped_backend_container_skips_docker_layers(project: Path, tmp_path: Path) -> None:
-    stopped = _docker(
-        ("compose ps --status running -q backend", "", 0),
-        ("compose ps --status running -q db", "", 0),
-    )
+    stopped = _docker(("compose ps --status running -q backend", "", 0))
 
-    result, layers = _verify(project, _env(tmp_path, docker=stopped))
+    result, layers = _verify(
+        project, _env(tmp_path, docker=stopped), "--only", "alembic_migrations"
+    )
 
     assert result.returncode == 0
     assert layers["alembic_migrations"]["status"] == "SKIP"
-    assert layers["backend_checks"]["status"] == "SKIP"
     assert "alembic" not in _calls(tmp_path)
-
-
-@POSIX_ONLY
-def test_frontend_build_failure_in_docker_fails(project: Path, tmp_path: Path) -> None:
-    broken = ("compose build backend", "error TS2322: Type 'string' is not assignable", 1)
-
-    result, layers = _verify(project, _env(tmp_path, docker=_docker(broken)))
-
-    assert result.returncode == 1
-    assert layers["frontend_checks"]["status"] == "FAIL"
-    assert "TS2322" in layers["frontend_checks"]["detail"]
 
 
 @POSIX_ONLY
@@ -463,7 +421,36 @@ def test_skip_docker_build_is_reported_as_skip(project: Path, tmp_path: Path) ->
     _, layers = _verify(project, _env(tmp_path, docker=_docker()), "--skip-docker-build")
 
     assert layers["frontend_checks"]["status"] == "SKIP"
-    assert "compose build" not in _calls(tmp_path)
+    assert "docker build" not in _calls(tmp_path)
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize(
+    ("answer", "status", "expected"),
+    [
+        (None, "PASS", "biome check"),
+        (("build -q", "error TS2322: Type 'string' is not assignable", 1), "FAIL", "TS2322"),
+        (("build -q", 'target stage "frontend-build" could not be found', 1), "SKIP", "NOT checked"),
+        (("biome check", "organizeImports: the imports are not sorted", 1), "FAIL", "organizeImports"),
+        (("tsc", "error TS1", 1), "FAIL", "TS1"),
+    ],
+)
+def test_without_bun_the_linter_and_the_types_run_in_docker(
+    project: Path, tmp_path: Path, answer: tuple[str, str, int] | None, status: str, expected: str
+) -> None:
+    (project / "frontend" / ".gitignore").parent.mkdir(exist_ok=True)
+    (project / "frontend" / ".gitignore").write_text("/test-results/\n", encoding="utf-8")
+    env = _env(tmp_path, docker=_docker(*([answer] if answer else [])))
+
+    _, layers = _verify(project, env, "--only", "frontend_checks")
+
+    assert layers["frontend_checks"]["status"] == status, layers
+    assert expected in layers["frontend_checks"]["detail"]
+    calls = _calls(tmp_path)
+    assert "docker build -q --target frontend-build -f backend/Dockerfile ." in calls
+    built = "build -q" not in (answer or ("",))[0]
+    assert (f"--network none {IMAGE} bunx biome check ./ --vcs-enabled=true" in calls) == built
+    assert (f"docker image rm {IMAGE}" in calls) == built
 
 
 @POSIX_ONLY
@@ -565,7 +552,7 @@ def test_an_existing_evidence_gitignore_gains_the_wildcard(project: Path, tmp_pa
     assert (evidence / ".gitignore").read_text(encoding="utf-8") == "*.tmp\n*\n"
 
 
-# --- One layer, or only what changed (FR-97, FR-98) ------------------------------------------
+# --- One layer or one test (FR-97, FR-98) ---------------------------------------------------
 
 
 def _project_code(project: Path) -> None:
@@ -575,16 +562,10 @@ def _project_code(project: Path) -> None:
         "pyproject.toml": "[project]\n",
         "bun.lock": "{}\n",
         "compose.yml": "services: {}\n",
-        "docs/notes.md": "x\n",
     }.items():
         (project / relative).parent.mkdir(parents=True, exist_ok=True)
         (project / relative).write_text(text, encoding="utf-8")
     _commit_all(project)
-
-
-def _changed(project: Path, tmp_path: Path, *args: str) -> dict[str, dict[str, str]]:
-    """Run `--changed` and return the layers, with a container that is up to date."""
-    return _verify(project, _env(tmp_path, docker=_docker()), "--changed", *args)[1]
 
 
 @POSIX_ONLY
@@ -632,122 +613,53 @@ def test_only_names_a_tool_the_project_does_not_have(project: Path, tmp_path: Pa
     assert layers["knip"]["status"] == "SKIP"
 
 
-@POSIX_ONLY
-def test_the_first_changed_run_runs_everything(project: Path, tmp_path: Path) -> None:
-    _project_code(project)
-
-    layers = _changed(project, tmp_path)
-
-    assert layers["backend_checks"]["status"] == "PASS"
-    assert layers["frontend_checks"]["status"] == "PASS"
+# --- Never old code, never the app's own database ------------------------------------------------
 
 
 @POSIX_ONLY
 @pytest.mark.parametrize(
-    ("relative", "backend", "frontend"),
+    ("change", "current"),
     [
-        (None, False, False),
-        ("docs/notes.md", False, False),
-        ("backend/app/main.py", True, False),
-        ("backend/app/new.py", True, False),
-        ("frontend/src/main.tsx", False, True),
-        ("frontend/tests/new.spec.ts", False, True),
-        ("pyproject.toml", True, True),
-        ("bun.lock", True, True),
-        ("compose.yml", True, True),
-        ("compose.override.yml", True, True),
-        (".env", True, True),
-    ],
-)
-@pytest.mark.parametrize("committed", [False, True])
-def test_changed_runs_only_the_side_that_changed_since_it_last_passed(
-    project: Path,
-    tmp_path: Path,
-    relative: str | None,
-    backend: bool,
-    frontend: bool,
-    committed: bool,
-) -> None:
-    _project_code(project)
-    _changed(project, tmp_path)
-    if relative is not None:
-        (project / relative).parent.mkdir(parents=True, exist_ok=True)
-        (project / relative).write_text("changed\n", encoding="utf-8")
-        if committed:  # a commit is still unchecked work
-            _commit_all(project)
-
-    layers = _changed(project, tmp_path)
-
-    for name, ran in (("backend_checks", backend), ("frontend_checks", frontend)):
-        assert layers[name]["status"] == ("PASS" if ran else "SKIP"), layers[name]
-        assert layers[name]["reason"] == ("" if ran else "no change")
-    assert layers["alembic_migrations"]["status"] == "PASS"  # the cheap layers always run
-    assert layers["guard_rules"]["status"] == "PASS"
-
-
-@POSIX_ONLY
-def test_the_text_report_says_no_change(project: Path, tmp_path: Path) -> None:
-    _project_code(project)
-    _changed(project, tmp_path)
-    result = subprocess.run(
-        [sys.executable, str(project / RUNNER), "--changed", "--base-url", CLOSED_URL],
-        capture_output=True,
-        text=True,
-        cwd=project,
-        env=_env(tmp_path, docker=_docker()),
-        timeout=60,
-        check=False,
-    )
-
-    assert "SKIP (no change)  backend_checks" in result.stdout
-    assert "SKIP (no change)  frontend_checks" in result.stdout
-
-
-@POSIX_ONLY
-def test_a_deleted_file_is_a_change(project: Path, tmp_path: Path) -> None:
-    _project_code(project)
-    (project / "backend" / "app" / "old.py").write_text("x = 1\n", encoding="utf-8")
-    _changed(project, tmp_path)
-    (project / "backend" / "app" / "old.py").unlink()
-
-    assert _changed(project, tmp_path)["backend_checks"]["status"] == "PASS"
-
-
-@POSIX_ONLY
-def test_a_failed_check_is_never_skipped_next_time(project: Path, tmp_path: Path) -> None:
-    _project_code(project)
-    _changed(project, tmp_path)
-    failing = ("scripts/tests-start.sh", "== 1 failed, 2 passed in 1s ==", 1)
-    _verify(project, _env(tmp_path, docker=_docker(failing)))
-
-    assert _changed(project, tmp_path)["backend_checks"]["status"] == "PASS"  # it ran again
-
-
-@POSIX_ONLY
-@pytest.mark.parametrize(
-    ("answer", "status"),
-    [
-        (("code_files", "older: app/main.py differs", 0), "FAIL"),
-        (("code_files", "Traceback: no uv", 1), "SKIP"),
-        (("code_files", "", 0), "SKIP"),
+        (None, True),
+        ("app/main.py", False),
+        ("app/new.py", False),
+        ("app/email-templates/x.html", False),
+        ("app/alembic/versions/1.py", False),
+        ("alembic.ini", False),
+        ("-app/main.py", False),
+        ("app/frontend/index.html", True),  # made while building the image
+        ("app/__pycache__/main.pyc", True),
+        ("tests/test_x.py", True),
     ],
 )
 def test_a_container_with_other_code_never_passes(
-    project: Path, tmp_path: Path, answer: tuple[str, str, int], status: str
+    project: Path, tmp_path: Path, change: str | None, current: bool
 ) -> None:
     _project_code(project)
-    env = _env(tmp_path, docker=_docker(answer))
+    backend, inside = project / "backend", tmp_path / "inside"
+    shutil.copytree(backend, inside)
+    if change and change.startswith("-"):
+        (backend / change[1:]).unlink()
+    elif change:
+        (backend / change).parent.mkdir(parents=True, exist_ok=True)
+        (backend / change).write_text("changed\n", encoding="utf-8")
+    env = _env(tmp_path, docker=_docker(("hashlib", f"IN {inside}", 0)))
 
-    result, layers = _verify(project, env, "--only", "alembic_migrations,backend_checks")
+    result, layers = _verify(project, env, "--only", "alembic_migrations")
 
-    assert result.returncode == (1 if status == "FAIL" else 0)
-    for layer in layers.values():
-        assert layer["status"] == status, layer
-        assert "python3 .agents/start/start_app.py" in layer["detail"]
-    if status == "FAIL":
-        assert "app/main.py differs" in layers["backend_checks"]["detail"]
-    assert "tests-start.sh" not in _calls(tmp_path)
-    assert _changed(project, tmp_path)["backend_checks"]["status"] == "PASS"  # nothing was stored
+    assert layers["alembic_migrations"]["status"] == ("PASS" if current else "FAIL"), layers
+    if not current:
+        assert "python3 .agents/start/start_app.py" in layers["alembic_migrations"]["detail"]
+
+
+@POSIX_ONLY
+def test_code_that_cannot_be_compared_never_passes(project: Path, tmp_path: Path) -> None:
+    _project_code(project)
+    env = _env(tmp_path, docker=_docker(("hashlib", "no such container", 1)))
+
+    _, layers = _verify(project, env, "--only", "alembic_migrations")
+
+    assert layers["alembic_migrations"]["status"] == "FAIL"
 
 
 @POSIX_ONLY
@@ -755,7 +667,7 @@ def test_a_fault_in_the_database_is_still_reported_by_an_older_container(
     project: Path, tmp_path: Path
 ) -> None:
     drift = ("alembic check", "New upgrade operations detected: remove_column", 1)
-    older = ("code_files", "older: app/main.py differs", 0)
+    older = ("hashlib", "code 0", 0)
 
     _, layers = _verify(
         project, _env(tmp_path, docker=_docker(drift, older)), "--only", "alembic_migrations"
@@ -765,373 +677,39 @@ def test_a_fault_in_the_database_is_still_reported_by_an_older_container(
     assert "remove_column" in layers["alembic_migrations"]["detail"]
 
 
-CONTAINER = """#!{python}
-import os, shutil, subprocess, sys
-args = sys.argv[1:]
-if "code_files" in " ".join(args):  # run it for real, on a copy of the image's files
-    code = args[args.index("-c") + 1].replace("/app/backend", {inside!r})
-    done = subprocess.run([sys.executable, "-c", code], input=sys.stdin.read(), text=True)
-    sys.exit(done.returncode)
-if "mountinfo" in " ".join(args):
-    code = args[args.index("-c") + 1].replace("/app/backend", {inside!r})
-    code = code.replace("/proc/self/mountinfo", {inside!r} + "-mounts")
-    sys.exit(subprocess.run([sys.executable, "-c", code]).returncode)
-if args[:2] == ["compose", "cp"]:
-    shutil.copytree("backend/tests", {inside!r} + "/tests", dirs_exist_ok=True)
-sys.exit(subprocess.run([{fallback!r}, *args]).returncode)
-"""
-UV = """#!{python}
-import os, pathlib, sys
-assert sys.argv[1:3] == ["sync", "--check"] and "--frozen" in sys.argv
-assert os.environ["UV_PROJECT_ENVIRONMENT"] == "/app/.venv"
-if pathlib.Path("uv.lock").read_text() == "old lock":
-    sys.exit(0)
-print("The environment is outdated; run `uv sync` to update the environment", file=sys.stderr)
-sys.exit(1)
-"""
-
-
 @POSIX_ONLY
 @pytest.mark.parametrize(
-    ("change", "reason"),
+    ("output", "code", "status", "expected"),
     [
-        (None, None),
-        ("backend/app/main.py", "app/main.py"),
-        ("backend/app/new.py", "app/new.py"),
-        ("backend/app/email-templates/x.html", "app/email-templates/x.html"),
-        ("backend/scripts/lint.sh", "scripts/lint.sh"),
-        ("backend/alembic.ini", "alembic.ini"),
-        ("backend/pyproject.toml", "pyproject.toml"),
-        ("backend/tests/test_x.py", None),  # copied in before every run
-        ("uv.lock", "dependencies"),
-        ("backend/app/frontend/index.html", None),  # the built frontend is made in the image
-        ("backend/app/__pycache__/main.pyc", None),
-        ("-backend/app/old.py", "app/old.py"),
-        ("-backend/tests/test_old.py", None),  # a deleted or renamed test leaves no copy
-        ("-backend/tests", None),
+        ("==== 2 failed, 126 passed in 9.0s ====", 1, "FAIL", "2 failed, 126 passed"),
+        ("== 9 passed in 1s ==\nscripts/lint.sh failed:\nE501", 1, "FAIL", "E501"),
+        ("ACTION test site: the app connects to another database", 3, "FAIL", "another database"),
+        ("ACTION test site: Docker is not running", 4, "SKIP", "Docker is not running"),
     ],
 )
-def test_what_the_container_runs_is_compared_with_the_disk(
-    project: Path, tmp_path: Path, change: str | None, reason: str | None
+def test_backend_checks_report_what_the_throwaway_run_said(
+    project: Path, tmp_path: Path, output: str, code: int, status: str, expected: str
 ) -> None:
-    for relative, text in {
-        "backend/app/main.py": "app = 1\n",
-        "backend/app/old.py": "old = 1\n",
-        "backend/app/email-templates/x.html": "x",
-        "backend/scripts/lint.sh": "true\n",
-        "backend/tests/test_old.py": "",
-        "backend/tests/test_x.py": "",
-        "backend/alembic.ini": "",
-        "backend/pyproject.toml": "[project]\n",
-        "pyproject.toml": "[project]\n",
-        "uv.lock": "old lock",
-    }.items():
-        (project / relative).parent.mkdir(parents=True, exist_ok=True)
-        (project / relative).write_text(text, encoding="utf-8")
-    inside = tmp_path / "inside"
-    shutil.copytree(project / "backend", inside)
-    (tmp_path / "inside-mounts").write_text(f"1 0 0:1 / / rw\n2 1 0:2 / {inside}/htmlcov rw\n")
-    env = _env(tmp_path, docker=_docker())
-    stub = tmp_path / "bin" / "docker"
-    fallback = stub.rename(tmp_path / "docker-stub")
-    for path, text in (
-        (stub, CONTAINER.format(python=sys.executable, inside=str(inside), fallback=str(fallback))),
-        (tmp_path / "bin" / "uv", UV.format(python=sys.executable)),
-    ):
-        path.write_text(text, encoding="utf-8")
-        path.chmod(0o755)
-    if change and change.startswith("-"):
-        gone = project / change[1:]
-        shutil.rmtree(gone) if gone.is_dir() else gone.unlink()
-    elif change:
-        (project / change).parent.mkdir(parents=True, exist_ok=True)
-        (project / change).write_text("changed\n", encoding="utf-8")
+    _test_site(project, tmp_path, output, code)
 
-    _, layers = _verify(project, env, "--only", "backend_checks")
+    result, layers = _verify(project, _env(tmp_path), "--only", "backend_checks")
 
-    assert layers["backend_checks"]["status"] == ("FAIL" if reason else "PASS"), layers
-    assert (reason or "") in layers["backend_checks"]["detail"]
-
-
-@POSIX_ONLY
-def test_inputs_that_git_ignores_still_count(project: Path, tmp_path: Path) -> None:
-    _project_code(project)
-    ignored = ("compose.override.yml", "frontend/src/routeTree.gen.ts", "backend/app/local.py")
-    (project / ".gitignore").write_text("\n".join(ignored) + "\n", encoding="utf-8")
-
-    def ran(relative: str) -> set[str]:
-        _changed(project, tmp_path)
-        (project / relative).write_text("broken\n", encoding="utf-8")
-        layers = _changed(project, tmp_path)
-        return {name for name in ("backend_checks", "frontend_checks") if not layers[name]["reason"]}
-
-    assert ran("compose.override.yml") == {"backend_checks", "frontend_checks"}
-    assert ran("frontend/src/routeTree.gen.ts") == {"frontend_checks"}
-    assert ran("backend/app/local.py") == {"backend_checks"}
-
-
-@POSIX_ONLY
-@pytest.mark.parametrize(
-    "answer", [("compose config", '{"from": "another file"}', 0), ("compose config", "", 1)]
-)
-def test_a_compose_setup_that_changed_or_cannot_be_read_runs_everything(
-    project: Path, tmp_path: Path, answer: tuple[str, str, int]
-) -> None:
-    _project_code(project)
-    _changed(project, tmp_path)
-
-    _, layers = _verify(project, _env(tmp_path, docker=_docker(answer)), "--changed")
-
-    assert layers["backend_checks"]["status"] == layers["frontend_checks"]["status"] == "PASS"
-
-
-@POSIX_ONLY
-def test_what_the_checks_leave_behind_is_not_a_change(project: Path, tmp_path: Path) -> None:
-    _project_code(project)
-    _changed(project, tmp_path)
-    for relative in (
-        "backend/htmlcov/index.html", "backend/.coverage", "backend/.mypy_cache/x",
-        "backend/app/__pycache__/main.pyc", "backend/app/frontend/index.html",
-        "frontend/node_modules/x/index.js", "frontend/test-results/.last-run.json",
-        "frontend/playwright-report/index.html", "frontend/playwright/.auth/user.json",
-        "frontend/dist/index.html",
-    ):
-        (project / relative).parent.mkdir(parents=True, exist_ok=True)
-        (project / relative).write_text("made", encoding="utf-8")
-
-    layers = _changed(project, tmp_path)
-
-    assert layers["backend_checks"]["reason"] == layers["frontend_checks"]["reason"] == "no change"
-
-
-@POSIX_ONLY
-def test_a_source_folder_named_like_an_output_folder_counts(project: Path, tmp_path: Path) -> None:
-    _project_code(project)
-    _changed(project, tmp_path)
-    (project / "frontend" / "src" / "dist").mkdir()
-    (project / "frontend" / "src" / "dist" / "a.ts").write_text("x", encoding="utf-8")
-
-    assert _changed(project, tmp_path)["frontend_checks"]["status"] == "PASS"
-
-
-# --- Backend tests stay on app_test ------------------------------------------------------------
-
-
-@POSIX_ONLY
-def test_app_test_as_the_real_database_is_refused(project: Path, tmp_path: Path) -> None:
-    (project / ".env").write_text("DATABASE_URL=postgresql://u:p@localhost/app_test?x=1\n")
-
-    result, layers = _verify(project, _env(tmp_path, docker=_docker()), "--only", "backend_checks")
-
-    assert result.returncode == 1
-    assert "real database" in layers["backend_checks"]["detail"]
-    for forbidden in ("tests-start.sh", "createdb"):
-        assert forbidden not in _calls(tmp_path)
-
-
-@POSIX_ONLY
-@pytest.mark.parametrize(
-    ("answer", "expected"),
-    [
-        (("dotenv_values", "real 7", 0), "real database"),
-        (("dotenv_values", "refused: DATABASE_URL has settings after the name", 0), "has settings"),
-        (("dotenv_values", "password=hunter2", 1), "could not show"),
-        (("dotenv_values", "", 0), "could not show"),
-        (("dotenv_values", "server: 8", 0), "own `db` container"),
-        (("-Atc", "", 1), "own `db` container"),
-    ],
-)
-def test_nothing_is_written_before_the_app_shows_its_own_database(
-    project: Path, tmp_path: Path, answer: tuple[str, str, int], expected: str
-) -> None:
-    _project_code(project)
-    (project / "backend" / "tests").mkdir(parents=True, exist_ok=True)
-
-    result, layers = _verify(
-        project, _env(tmp_path, docker=_docker(answer)), "--test", "tests/test_x.py"
-    )
-
-    assert result.returncode == 1
+    assert result.returncode == (1 if status == "FAIL" else 0)
+    assert layers["backend_checks"]["status"] == status
     assert expected in layers["backend_checks"]["detail"]
-    assert "hunter2" not in result.stdout
-    for forbidden in ("createdb", "compose cp", "mountinfo", "pytest", "alembic upgrade"):
-        assert forbidden not in _calls(tmp_path)
 
 
 @POSIX_ONLY
-def test_tests_do_not_run_when_app_test_is_not_reached(project: Path, tmp_path: Path) -> None:
-    refused = ("scripts/tests-start.sh", "", 79)
+def test_single_tests_are_no_full_pass(project: Path, tmp_path: Path) -> None:
+    path = "tests/api/routes/test_items.py"
+    _test_site(project, tmp_path, "=== 3 passed in 1s ===")
 
-    result, layers = _verify(project, _env(tmp_path, docker=_docker(refused)))
+    result, layers = _verify(project, _env(tmp_path), "--test", path)
 
-    assert result.returncode == 1
-    assert "could not show" in layers["backend_checks"]["detail"]
-
-
-# The parts of the app, SQLAlchemy, and dotenv that the scripts use. An engine connects as
-# libpq does: `dbname` in the query wins over the path.
-FAKE_APP = {
-    "dotenv.py": (
-        "import re\n"
-        "def dotenv_values(path):\n"
-        "    try:\n"
-        "        return dict(re.findall(r'(?m)^(\\w+)=(.*)$', open(path).read()))\n"
-        "    except OSError:\n"
-        "        return {}\n"
-    ),
-    "sqlalchemy.py": (
-        "import contextlib, os\n"
-        "from urllib.parse import parse_qs, urlsplit\n"
-        "text = str\n"
-        "class Engine:\n"
-        "    def __init__(self, url): self.url = url\n"
-        "    def __enter__(self): return self\n"
-        "    def __exit__(self, *_): pass\n"
-        "    def connect(self): return self\n"
-        "    def execute(self, _): return self\n"
-        "    def one(self):\n"
-        "        parts = urlsplit(self.url)\n"
-        "        if parts.hostname != 'db': raise OSError('no server')\n"
-        "        return parse_qs(parts.query).get('dbname', [parts.path[1:]])[0], 7\n"
-        "create_engine = Engine\n"
-    ),
-    "app/__init__.py": "",
-    "app/core/__init__.py": "",
-    "app/core/config.py": (
-        "import os\nfrom types import SimpleNamespace\n"
-        "settings = SimpleNamespace(DATABASE_URL=os.environ['DATABASE_URL'])\n"
-    ),
-    "app/core/db.py": (
-        "import os\nfrom sqlalchemy import create_engine\n"
-        "from app.core.config import settings\n"
-        "fixed = os.environ.get('ENGINE_DATABASE')\n"
-        "engine = create_engine(f'postgresql://db/{fixed}' if fixed else settings.DATABASE_URL)\n"
-    ),
-}
-
-
-def _inside(project: Path, tmp_path: Path) -> tuple[ModuleType, Path]:
-    """The rendered script as a module, and a folder that stands for /app/backend."""
-    spec = importlib.util.spec_from_file_location("verify_app", project / RUNNER)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["verify_app"] = module
-    spec.loader.exec_module(module)
-    backend = tmp_path / "container" / "backend"
-    for name, body in FAKE_APP.items():
-        (backend / name).parent.mkdir(parents=True, exist_ok=True)
-        (backend / name).write_text(body, encoding="utf-8")
-    return module, backend
-
-
-@pytest.mark.parametrize(
-    ("settings", "answer"),
-    [
-        ({}, "server: 7"),
-        ({"DATABASE_URL": "postgresql://u:hunter2@db/app?sslmode=disable"}, "server: 7"),
-        ({"DATABASE_URL": "postgresql://u:hunter2@db/app?dbname=app_test"}, "refused: DATABASE_URL"),
-        ({"DATABASE_URL": "postgresql://u:hunter2@db/app?dbname=app"}, "refused: DATABASE_URL"),
-        ({"DATABASE_URL": "postgresql://u:hunter2@db/app?options=-csearch_path"}, "refused: DATABASE"),
-        ({"DATABASE_URL": "postgresql://u:hunter2@db/app_test"}, "real 7"),
-        ({"PGDATABASE": "app_test"}, "refused: PGDATABASE"),
-        ({"PGOPTIONS": ""}, "refused: PGOPTIONS"),
-        ({"POSTGRES_DB": "app_test"}, "refused: POSTGRES_DB"),
-        ({"REPORTS_URL": "postgresql://u:hunter2@db/app"}, "refused: REPORTS_URL"),
-        ({"ENGINE_DATABASE": "app_test"}, "refused: the app connects"),
-        ({"DOTENV": "PGSERVICE=x"}, "refused: PGSERVICE"),
-        ({"DATABASE_URL": "postgresql://u:hunter2@elsewhere/app"}, None),
-    ],
-)
-def test_the_question_to_the_app_about_its_own_database(
-    project: Path, tmp_path: Path, settings: dict[str, str], answer: str | None
-) -> None:
-    module, backend = _inside(project, tmp_path)
-    if "DOTENV" in settings:
-        (backend.parent / ".env").write_text(settings.pop("DOTENV") + "\n", encoding="utf-8")
-    env = {"PATH": "/usr/bin", "DATABASE_URL": "postgresql://u:hunter2@db:5432/app", **settings}
-
-    done = subprocess.run(
-        [sys.executable, "-c", module.ASK],
-        cwd=backend, env=env, capture_output=True, text=True, timeout=30, check=False,
-    )
-
-    assert (done.returncode == 0) == (answer is not None), done.stderr
-    assert done.stdout.startswith(answer or ""), done.stdout
-    assert "hunter2" not in done.stdout
-
-
-@POSIX_ONLY
-@pytest.mark.parametrize(
-    ("settings", "code", "used"),
-    [
-        ({}, 0, "postgresql://u:p@db:5432/app_test"),
-        (
-            {"DATABASE_URL": "postgresql://u:p@db/app?sslmode=disable"},
-            0,
-            "postgresql://u:p@db/app_test?sslmode=disable",
-        ),
-        ({"ENGINE_DATABASE": "app"}, 79, ""),
-        ({"SERVER": "8"}, 79, ""),
-        ({"DATABASE_URL": "postgresql://u:p@elsewhere/app"}, 79, ""),
-    ],
-)
-def test_the_shell_that_selects_app_test(
-    project: Path, tmp_path: Path, settings: dict[str, str], code: int, used: str
-) -> None:
-    module, backend = _inside(project, tmp_path)
-    log = tmp_path / "used"
-    bin_dir = tmp_path / "container" / "bin"
-    bin_dir.mkdir()
-    (bin_dir / "python").symlink_to(sys.executable)
-    (bin_dir / "alembic").write_text(f'#!/bin/sh\nprintf %s "$DATABASE_URL" > {log}\n')
-    (bin_dir / "alembic").chmod(0o755)
-    script = module.USE_TEST_DATABASE.replace("SERVER", settings.pop("SERVER", "7")) + "true"
-
-    done = subprocess.run(
-        ["bash", "-c", script],
-        cwd=backend,
-        env={
-            "PATH": f"{bin_dir}:{os.environ['PATH']}",
-            "PYTHONPATH": str(backend),
-            "DATABASE_URL": "postgresql://u:p@db:5432/app",
-            **settings,
-        },
-        capture_output=True, text=True, timeout=30, check=False,
-    )
-
-    assert done.returncode == code, done
-    assert (log.read_text() if log.exists() else "") == used
-
-
-def test_both_scripts_judge_addresses_with_the_same_lines(project: Path) -> None:
-    def shared(name: str) -> str:
-        text = (project / RUNNER).with_name(name).read_text(encoding="utf-8")
-        return text.partition("# --- Addresses:")[2].partition("# --- End of the same lines")[0]
-
-    assert "def address_problem" in shared("verify_app.py")
-    assert shared("verify_app.py") == shared("test_site.py")
-
-
-@POSIX_ONLY
-def test_mounted_tests_are_neither_cleared_nor_written(project: Path, tmp_path: Path) -> None:
-    module, backend = _inside(project, tmp_path)
-    (backend / "tests").mkdir()
-    (backend / "tests" / "test_owner.py").write_text("", encoding="utf-8")
-    mounts = tmp_path / "mounts"
-    code = module.CLEAR_TESTS.replace("/app/backend", str(backend))
-    code = code.replace("/proc/self/mountinfo", str(mounts))
-    run = [sys.executable, "-c", code]
-    for mounted in (backend, backend / "tests", backend / "tests" / "data", backend.parent):
-        mounts.write_text(f"1 0 0:1 / / rw\n2 1 0:2 /x {mounted} rw\n", encoding="utf-8")
-        assert subprocess.check_output(run, text=True).strip() == "mounted"
-        assert (backend / "tests" / "test_owner.py").exists()
-    mounts.write_text(f"1 0 0:1 / / rw\n2 1 0:2 /x {backend}/htmlcov rw\n", encoding="utf-8")
-    assert subprocess.check_output(run, text=True).strip() == ""
-    assert not (backend / "tests").exists()
-
-    (project / "backend" / "tests").mkdir(parents=True)
-    _verify(project, _env(tmp_path, docker=_docker(("mountinfo", "mounted\nlevel=warning", 0))))
-    assert "compose cp" not in _calls(tmp_path)
+    assert result.returncode == 0, result.stdout
+    assert list(layers) == ["backend_checks"]
+    assert f"only {path}: 3 passed" in layers["backend_checks"]["detail"]
+    assert _calls(tmp_path) == f"test_site backend {path}\n"
 
 
 # --- Never another project's port ----------------------------------------------------------------
@@ -1178,85 +756,6 @@ def test_live_health_never_passes_on_a_default_port(
     assert layer["status"] == "SKIP", layer
     assert "this project's" in layer["detail"]
     assert "8000/" not in layer["detail"] and "localhost" not in layer["detail"]
-
-
-@POSIX_ONLY
-@pytest.mark.parametrize("answer", ["server: 7", "server: 8"])
-def test_the_local_route_needs_this_projects_own_database(
-    project: Path, tmp_path: Path, answer: str
-) -> None:
-    """Another project's PostgreSQL may listen on the port in `.env`."""
-    _project_code(project)
-    tools = project / "backend" / ".venv" / "bin"
-    tools.mkdir(parents=True)
-    log = tmp_path / "calls.log"
-    _stub(tools, "python", log, [("dotenv_values", answer, 0)])
-    _stub(tools, "alembic", log, [("heads", "1a (head)", 0), ("check", "", 0)])
-    _stub(tmp_path, "bash", log, [("lint.sh", "", 0), ("tests-start.sh", "=== 5 passed ===", 0)])
-    docker = _docker(("-q backend", "", 1))
-    env = _env(tmp_path, docker=docker)
-    (tmp_path / "bin" / "bash").unlink()
-    (tmp_path / "bash").rename(tmp_path / "bin" / "bash")
-
-    _, layers = _verify(project, env, "--only", "alembic_migrations,backend_checks")
-
-    own = answer == "server: 7"
-    assert layers["alembic_migrations"]["status"] == ("PASS" if own else "SKIP"), layers
-    assert layers["backend_checks"]["status"] == ("PASS" if own else "FAIL"), layers
-    assert ("createdb" in _calls(tmp_path)) == own
-
-
-@POSIX_ONLY
-def test_single_tests_run_on_app_test_and_are_no_full_pass(project: Path, tmp_path: Path) -> None:
-    _project_code(project)
-    path = "tests/api/routes/test_items.py"
-
-    result, layers = _verify(project, _env(tmp_path, docker=_docker(
-        ("python -m pytest", "=== 3 passed in 1s ===", 0))), "--test", path)
-
-    assert result.returncode == 0, result.stdout
-    assert list(layers) == ["backend_checks"]
-    assert "3 passed" in layers["backend_checks"]["detail"]
-    assert path in layers["backend_checks"]["detail"]
-    calls = _calls(tmp_path)
-    (call,) = [line for line in calls.splitlines() if "python -m pytest" in line]
-    assert "/app_test" in call and call.endswith(path)
-    assert "lint.sh" not in calls and "tests-start.sh" not in calls
-    assert _changed(project, tmp_path)["backend_checks"]["status"] == "PASS"  # not stored
-
-
-@POSIX_ONLY
-@pytest.mark.parametrize("broken", ["no-repository", "no-git", "bad-record"])
-def test_when_git_cannot_tell_everything_runs(
-    project: Path, tmp_path: Path, broken: str
-) -> None:
-    _project_code(project)
-    _changed(project, tmp_path)
-    env = _env(tmp_path, docker=_docker())
-    if broken == "no-repository":
-        shutil.rmtree(project / ".git")
-    elif broken == "no-git":
-        (tmp_path / "bin" / "git").unlink()
-    else:
-        (project / ".git" / "dev-ready-verify.json").write_text("[1", encoding="utf-8")
-
-    _, layers = _verify(project, env, "--changed")
-
-    assert layers["backend_checks"]["status"] == "PASS"
-    assert layers["frontend_checks"]["status"] == "PASS"
-
-
-@POSIX_ONLY
-def test_without_changed_everything_runs_even_when_nothing_changed(
-    project: Path, tmp_path: Path
-) -> None:
-    _project_code(project)
-    _changed(project, tmp_path)
-
-    _, layers = _verify(project, _env(tmp_path, docker=_docker()))
-
-    assert layers["backend_checks"]["status"] == "PASS"
-    assert layers["frontend_checks"]["status"] == "PASS"
 
 
 # --- Secret Scan (FR-85) --------------------------------------------------------------
