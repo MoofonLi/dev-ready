@@ -21,6 +21,7 @@ Second message, whatever the AI answered:
 - **With dev-ready:** the first message starts with "Use dev-ready.", and the session has the dev-ready skill. That is the only difference.
 - **After the second message the owner adds nothing.** If the AI stops before it says the website is finished, the owner follows the same [fixed rules](../one-prompt/README.md#the-owners-part) as in the last test. The first finished version counts.
 - **The same on both sides:** `claude-sonnet-5-6` in Claude Code, effort `high`, no personal settings, plugins, or memory, at most 150 minutes and $40 at list price, the same [note about the computer](../one-prompt/computer.md), and both at the same time.
+- **The version:** dev-ready 1.7.3 as reviewed and before its release, commit `b387df4`.
 
 ## What is checked
 
