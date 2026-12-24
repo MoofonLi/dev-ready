@@ -19,7 +19,10 @@ All notable changes to dev-ready are documented here.
 ### Fixed
 
 - **Your password no longer ends up in Git.** In new projects, Git ignores `.env`, the file with your passwords. `.env.example` holds only the defaults, and starting a fresh copy of the project creates `.env` from it. In an existing project, ask dev-ready to update it: it tells you when your passwords are in Git and offers to fix it. Then change the password too, because the old one stays in the history.
-- **Nobody can create an account in your local app without signing in.** The base template left such a door open for its tests. In new projects it is closed, and only tests open it.
+- **A door meant only for tests is closed.** The base template let anyone who could reach your local app create accounts through a test-only address, without the normal sign-up. In new projects it is closed, and only tests open it. The normal sign-up page works as before.
+- **New projects no longer start with a failing check on GitHub.** The commit-checks workflow is only included when you chose commit checks, and the browser tests now also run on pull requests in private projects.
+- **The project's own guides no longer tell you to run tests that empty your app's database.**
+- **Starting the app no longer shows your password** when there is a typing mistake in `.env`.
 - **`/verify` now checks the frontend's code style without Bun on your computer.** Before, it passed that check without running it.
 - **`/verify` no longer fails on files the browser tests leave behind,** and no longer calls a lost database connection a difference in the database. Renaming or deleting a backend test no longer needs a restart.
 

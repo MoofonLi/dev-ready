@@ -20,7 +20,7 @@ A review of real generated projects then found four faults that are older than v
 | What was wrong | Cause |
 | --- | --- |
 | A password chosen at setup ended up in Git | Upstream tracks `.env` |
-| Anybody who could reach the local site could create an account without signing in | Upstream opens a test-only route in development |
+| Anybody who could reach the local site could create accounts through a test-only address | Upstream opens that route in development |
 | No test ran after a push to `main` | Upstream's test workflows start on `master` only |
 | `/verify` passed the frontend without running its linter | Without Bun it only built the frontend |
 
@@ -41,12 +41,14 @@ A review of real generated projects then found four faults that are older than v
    - All that it makes carries the label `dev-ready.test-site` with the project's name and folder. Only what carries it is ever removed.
    - It listens on the loopback address only, on Linux also on Docker's bridge gateway when it is found.
    - Passwords never appear in its output.
+   - Every Compose command for it names its project and ignores the owner's Compose settings, also those in `.env`. When Compose would still use another project name, it refuses.
+   - The browser runner always gets the Test Site's own addresses, whatever the project sets.
    - One run at a time works on a project. What a killed run left behind is removed by the next.
 4. The `verify` skill and the generated `AGENTS.md` send the browser suite, and any browser walk that creates or changes records, to the Test Site. The owner's site is only looked at. The upstream Playwright files stay unedited.
 
 ### FR-97: diagnose on the real database
 
-5. `verify_app.py` has `--only <layer>[,<layer>]`. Without `--base-url` and `--mailpit-url`, `live_health` asks the ports that this project's running containers publish. When they are not known it is a `SKIP`, never a pass from a default port.
+5. `verify_app.py` has `--only <layer>[,<layer>]`. Without `--base-url` and `--mailpit-url`, `live_health` asks the ports that this project's running containers publish. When they are not known it is a `SKIP`, never a pass from a default port. A known Mailpit that does not answer is a `FAIL`. Compose finds containers by the project's name alone, so a running container counts only when it was started from this folder; otherwise the layer is a `SKIP` that names the other folder.
 6. One rule for "something is broken": read the logs, run `--only live_health,alembic_migrations` on the real stack, read what the failing record looks like in the real database, and then enter the same case on a Test Site. Passing tests on a new database never prove that the real one is healthy.
 
 ### FR-98: less work for small changes
@@ -58,10 +60,11 @@ A review of real generated projects then found four faults that are older than v
 ### FR-99: four old faults
 
 10. **Passwords stay out of Git.** A new project ignores `/.env` and tracks `.env.example` with the defaults. The Start Script creates a missing `.env` from it, and so do the test workflows. The deploy workflows never read `.env`. Update mode points out a tracked `.env` in one plain sentence and offers the steps: stop tracking it, and change the password, because the old one stays in the history.
-11. **No accounts without signing in.** `ENABLE_PRIVATE_ROUTES`, `false` by default, now also has to be on for upstream's test-only route. Only the Test Site, the backend tests, client generation, and the browser-test workflow turn it on.
-12. **Tests run on `main` too.** The test workflows start on `main` and `master`. The deploy workflows are unchanged, so a first push deploys nothing.
+11. **The test-only account route is closed.** `ENABLE_PRIVATE_ROUTES`, `false` by default, now also has to be on for upstream's test-only route. Only the Test Site, the backend tests, client generation, and the browser-test workflow turn it on. The normal sign-up stays open, and the generated `AGENTS.md` says that staff pages and routes need their own permission check.
+12. **Tests run on `main` too.** The test workflows start on `main` and `master`. The deploy workflows are unchanged, so a first push deploys nothing. Every workflow of a default project that runs on a pull request can pass without extra setup: `pre-commit.yml` ships only with the commit checks (`prek`), and the browser workflow may read the pull request's file list, also in a private repository.
 13. **The linter runs without Bun.** `frontend_checks` then runs `biome` and `tsc` in the stage of `backend/Dockerfile` that builds the frontend, as an image without a name that is removed afterwards. When that stage is missing, the layer is a `SKIP`.
-14. Items 10 to 12 are exact replacements in `src/dev_ready/upstream_edits.py`. `scripts/check_stack_facts.py` reports upstream changes to every line that items 10 to 13 rely on.
+14. **Guides keep tests away from the owner's data.** The test sections of upstream's `backend/README.md` and `frontend/README.md` name the commands of this spec. The Start Script does not show Compose's message about a broken `.env`, which can quote a password.
+15. Items 10, 11, 12, and the guides are exact replacements in `src/dev_ready/upstream_edits.py`. `scripts/check_stack_facts.py` reports upstream changes to every line that items 10 to 14 rely on.
 
 ## What Was Left Out, and Why
 
@@ -79,7 +82,7 @@ The first version of v1.7.3 held all of this. None of it was released.
 - Real runs on a freshly generated project:
   - the owner's row counts and image IDs are the same before and after the complete browser suite, after Ctrl-C, and after a kill followed by a new run;
   - a fault put into the real database is named by `--only live_health,alembic_migrations`;
-  - an anonymous request cannot create an account on the owner's site, and the browser suite still passes on the Test Site;
+  - an anonymous request cannot use the test-only account route on the owner's site, and the browser suite still passes on the Test Site;
   - a fresh clone starts with the Start Script, and its history holds no chosen password;
   - a wrongly ordered import is reported by `/verify` on a computer without Bun.
 - The guard file is unchanged (SHA-256 `cac5c092ca691138ac4bb0602f9f1e764b27f7ec357209dd7c9d39cc9002d653`), so the published 1.7.2 scores still describe it.
