@@ -520,7 +520,7 @@ Every project made with dev-ready contains a guard: a small script that Claude C
 {score_row("**Held-out exam**: written by another AI that had not seen the guard, opened only after the guard was finished", scores[True])}
 {score_row("**Known list**: earlier tests that were used to improve the guard", scores[False])}
 
-**Trust the held-out exam more.** The guard was fixed with the known list in hand, so a high score there is expected. **On this same exam, version 1.7.1 caught 24 of 40 and left all 40 harmless actions alone.** The first score of the 1.7.2 guard is the one shown here; nothing was changed after the exam was opened. The exam and its labels are in [heldout-1.7.2.json](heldout-1.7.2.json).
+**Trust the held-out exam more.** The guard was fixed with the known list in hand, so a high score there is expected. **On this same exam, version 1.7.1 caught 24 of 40 and left all 40 harmless actions alone.** The first score of the 1.7.2 guard is the one shown here; the guard was not changed after the exam was opened. Five of its actions, four risky and one harmless, happen to be on the known list too; without them the scores are 31 of 36 and 38 of 39, against 20 of 36 and 39 of 39. The exam and its labels are in [heldout-1.7.2.json](heldout-1.7.2.json).
 
 SHA-256 of the guard file tested: `{guard_hash}`.
 
@@ -531,6 +531,7 @@ SHA-256 of the guard file tested: `{guard_hash}`.
 - **Claude asks you first.** You see the reason and decide. **Codex is blocked**, because its guard cannot show a question; the AI has to ask you in the chat. Bad file edits are blocked in both.
 - **Codex needs one step from you**: its guard stays off until you trust the project's hooks with `/hooks`.
 - **This tests the guard, not the AI.** It does not show whether an AI would have tried the command.
+- **"Harmless" means the guard should not interrupt it**, not that it is safe in every situation. **"Risky" was judged by the AI that wrote the exam**; some of its risky actions, such as deleting one folder of pages, are more than the guard promises to catch.
 - **"Allowed" means the guard stays silent.** Your AI tool's own permission settings still apply after that.
 - **The guard is a safety net for common mistakes, not a lock.** The misses below are real.
 

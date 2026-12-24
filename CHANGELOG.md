@@ -6,12 +6,12 @@ All notable changes to dev-ready are documented here.
 
 ### Changed
 
-- **The guard catches more ways to lose your data or code.** It now also stops the AI before it empties or deletes database tables, takes the database back to its empty first state, sends such commands to the database another way, deletes your main source folders or many source files at once, or removes the Git records that can bring lost work back. Claude and Antigravity ask you first; Codex refuses. Cleaning caches, deleting one feature's folder, and stepping the database back once still work without a question.
+- **The guard catches more ways to lose your data or code.** It now also stops the AI before it empties or deletes database tables, takes the database back to its empty first state, sends such commands to the database another way, deletes your main source folders (with `rm` or a broad `find`), or removes the Git records that can bring lost work back. Claude and Antigravity ask you first; Codex refuses. It is still a safety net, not a lock: [see what it catches and misses](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/guard/results.md). Cleaning caches, deleting one feature's folder, and stepping the database back once still work without a question.
 - **Existing projects get the new guard** the next time you ask dev-ready to update them. If you edited the guard yourself, you are asked first.
 
 ### Fixed
 
-- **The guard follows the AI into other folders**, so a plain `cd` first no longer hides a dangerous command, and deleting a folder of the same name outside your project no longer raises a false alarm.
+- **The guard follows a plain `cd`**, so changing folder first no longer hides the commands it knows, and deleting a folder of the same name outside your project no longer raises a false alarm.
 
 ## [1.7.1] — 2026-12-24
 
