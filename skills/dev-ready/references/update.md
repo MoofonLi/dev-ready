@@ -11,7 +11,7 @@ Run update mode when the user asks to update or refresh an existing project's de
    - Read the recorded `"project_name"`, `"flow"`, and `"with"` list.
 3. **Regenerate into a temporary directory at this skill's pinned CLI version.**
    - Create an empty temporary directory outside the project tree (e.g. `mktemp -d`).
-   - Run `uvx dev-ready==1.7.3 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
+   - Run `uvx dev-ready==1.7.4 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
    - Leave out any recorded `with` id that dev-ready no longer offers (such as `webapp-testing`, removed in v1.6): tell the user, and treat its skill directory like any skill missing from the fresh copy.
 4. **Compare and update `.agents/skills/` directory by directory.**
    - For each skill directory in `<temp_dir>/fresh/.agents/skills/<skill>/` and `<project>/.agents/skills/<skill>/`:
@@ -31,4 +31,4 @@ Run update mode when the user asks to update or refresh an existing project's de
    3. Change the passwords, because the old ones stay in the history: `FIRST_SUPERUSER_PASSWORD` in the app itself (its settings page), since editing `.env` does not change an existing account, and everywhere else the same password is used.
 
    If the user declines, change nothing in Git and say so in your summary. In the `AGENTS.md` diff of step 6, leave out the fresh line on `.env`, because Git still tracks that file in this project; write there instead that nobody may put a real password in it.
-9. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "1.7.3"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.
+9. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "1.7.4"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.
