@@ -523,21 +523,6 @@ def test_product_scenario_question_folds_in_sensitive_data() -> None:
         assert topic in scenario
 
 
-def test_the_owners_goals_come_from_that_answer_and_never_from_the_agent() -> None:
-    """FR-100: no extra question, and nothing the user did not say becomes a goal."""
-    scenario = _must_ask("What, for whom, and sensitive data", "Project Folder")
-    assert "be able to do" in scenario
-    assert "Never ask a second question to collect goals" in scenario
-    assert "`docs/requirements.md`" in _procedure_step(6)
-    rules = " ".join(PROJECT_CONTEXT_REF_PATH.read_text(encoding="utf-8").split())
-    assert "at most three outcomes the user really stated" in rules
-    assert "never count the approval of the command as agreement" in rules
-    update = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
-    assert "never add headings to it or fill it in" in update
-    for name in ("project-goals", "design-principles", "empirical-research"):
-        assert f"`{name}`" in update
-
-
 def test_tools_question_sets_up_the_second_review_not_an_agent_count() -> None:
     """FR-89: ask which tools the user has, never how many agents to run."""
     tools = _must_ask("Coding tools", "Look and design language")

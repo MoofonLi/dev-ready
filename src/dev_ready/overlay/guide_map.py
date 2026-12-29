@@ -60,13 +60,6 @@ _INFRASTRUCTURE: tuple[dict[str, str], ...] = (
         "changes nothing.",
     },
     {
-        "name": "Owner's judgement",
-        "command": "",
-        "what": "Your goals, principles, and requirements in docs/requirements.md; the agent "
-        "follows them, asks before adding a principle, and tests costly guesses first "
-        "(/project-goals, /design-principles, /empirical-research).",
-    },
-    {
         "name": "Deploy",
         "command": "/deploy",
         "what": "Publishes the app after pre-flight checks; only runs when the user types it.",

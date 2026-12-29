@@ -25,9 +25,6 @@ app's containers (`.agents/start/start_app.py` starts the app). The Secret Scan 
 frontend checks run one throwaway container each. The backend tests delete every user and
 item in the database they use, so `test_site.py backend` runs them away from the app's own.
 
-After the layers it lists the promises in docs/requirements.md that changed since the branch
-began (or since `--base`) and references that lead nowhere. That list never fails a run.
-
 Exit code: 0 when no layer failed, 1 when any layer failed.
 """
 
@@ -67,9 +64,6 @@ SCAN_MAX_BYTES = 5 * 1024 * 1024
 # ast-grep runs through uvx at the version dev-ready pins (ADR-039).
 AST_GREP_REQUIREMENT = "{{ast_grep_requirement}}"
 AST_GREP_RULES = PROJECT_ROOT / ".ast-grep" / "rules"
-OWNER_FILE = "docs/requirements.md"
-# One promise: `- FR-3. <text>`, with an id the owner's file uses.
-PROMISE = re.compile(r"^\s*(?:[-*]\s+)?(?:\*\*)?((?:FR-|NFR-|[GNPE])\d+)(?:\*\*)?[.:]?\s+(.+)$")
 # Prints one value for the app's code. It runs on the files here and inside the container.
 CODE = """
 import hashlib
@@ -620,80 +614,6 @@ def screenshots(paths: list[str]) -> Layer:
     return Layer("screenshots", "PASS", f"{len(paths)} screenshot(s): " + ", ".join(paths))
 
 
-# --- The owner's promises -----------------------------------------------------
-
-
-def promises_in(text: str) -> dict[str, str]:
-    """Each id with its whole text; `<placeholder>` lines of older templates do not count."""
-    found: dict[str, str] = {}
-    current = None
-    for line in text.splitlines():
-        if match := PROMISE.match(line):
-            current = match[1]
-            found[current] = match[2].strip()
-        elif current and line[:1] in (" ", "\t") and line.strip() and line.strip()[0] not in "-*#":
-            found[current] += " " + line.strip()
-        else:
-            current = None
-    return {name: words for name, words in found.items() if not re.fullmatch(r"<[^>]*>", words)}
-
-
-def comparison_base(named: str) -> tuple[str | None, str]:
-    """The commit to compare with, and how to call it; None when there is none."""
-
-    def commit(name: str) -> str | None:
-        found = run(["git", "rev-parse", "--verify", "--quiet", name + "^{commit}"], timeout=30)
-        return found.output if found.returncode == 0 else None
-
-    if named:
-        return commit(named), f"since {named}"
-    here = commit("HEAD")
-    for branch in ("origin/HEAD", "main", "master"):
-        if (start := commit(branch)) is None:
-            continue
-        shared = run(["git", "merge-base", "HEAD", start], timeout=30)
-        if shared.returncode == 0 and shared.output != here:
-            return shared.output, "since this branch began"
-        break
-    return here, "since the last commit"
-
-
-def promises_report(named_base: str) -> list[str]:
-    """What changed in the owner's file, and references that lead nowhere. Never a verdict."""
-    try:
-        now = promises_in((PROJECT_ROOT / OWNER_FILE).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError):
-        now = {}
-    lines = []
-    for name, words in now.items():
-        for path in re.findall(r"check:\s*`?([\w./-]+\.(?:py|tsx?))", words):
-            if not any((root / path).is_file() for root in (PROJECT_ROOT, BACKEND, FRONTEND)):
-                lines.append(f"{name} names a check that does not exist: {path}")
-        if name.startswith("P") and not re.search(r"\(Owner, \d{4}-\d{2}-\d{2}", words):
-            lines.append(f"{name} does not say when the owner agreed to it")
-    base, since = comparison_base(named_base)
-    if base is None:
-        if now or named_base:
-            lines.append(f"changes to {OWNER_FILE} could not be compared: no such commit")
-        return lines or [f"{OWNER_FILE} holds no goals or requirements yet"]
-    earlier = run(["git", "show", f"{base}:{OWNER_FILE}"], timeout=30)
-    before = promises_in(earlier.output) if earlier.returncode == 0 else {}
-    changes = [
-        f'{name} changed: was "{before[name]}", now "{now[name]}"'
-        for name in before
-        if name in now and " ".join(now[name].split()) != " ".join(before[name].split())
-    ]
-    changes += [f'{name} removed: "{before[name]}"' for name in before if name not in now]
-    changes += [f'{name} added: "{now[name]}"' for name in now if name not in before]
-    if changes:
-        lines += [f"changed {since}; tell the owner which promise is different now:", *changes]
-    elif not now:
-        lines.append(f"{OWNER_FILE} holds no goals or requirements yet")
-    else:
-        lines.append(f"no promise changed {since}")
-    return lines
-
-
 # --- Report -------------------------------------------------------------------
 
 
@@ -730,9 +650,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--test", action="append", default=[], metavar="PATH", help="run only these backend tests"
     )
-    parser.add_argument(
-        "--base", default="", metavar="COMMIT", help="compare the owner's promises with this commit"
-    )
     options = parser.parse_args(argv)
     if options.test:
         options.only = ["backend_checks"]
@@ -761,22 +678,14 @@ def main(argv: list[str] | None = None) -> int:
         status: sum(layer.status == status for layer in layers)
         for status in ("PASS", "FAIL", "SKIP")
     }
-    promises = promises_report(options.base)
     if options.json:
-        report = {
-            "layers": [asdict(layer) for layer in layers],
-            "summary": counts,
-            "promises": promises,
-        }
+        report = {"layers": [asdict(layer) for layer in layers], "summary": counts}
         print(json.dumps(report, indent=2))
     else:
         print("Verification report (/verify)")
         for layer in layers:
             print(f"{layer.status:<4}  {layer.name}: {layer.detail}")
         print(f"Summary: {counts['PASS']} PASS, {counts['FAIL']} FAIL, {counts['SKIP']} SKIP")
-        print(f"Promises ({OWNER_FILE}):")
-        for line in promises:
-            print(f"    {line}")
         print(
             "Report every layer to the user: link the screenshots, give the test counts, "
             "and state each SKIP and its reason. Never present a SKIP as a pass."

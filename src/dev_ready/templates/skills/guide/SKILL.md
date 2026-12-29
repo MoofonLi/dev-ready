@@ -24,6 +24,6 @@ When the script reports a Second Review waiting for its report, that review is t
 1. Translate the result into the Conversation Language recorded under `## Project context` in `AGENTS.md` (otherwise the language the user writes in). Keep commands and skill names exactly as printed.
 2. Say which Engineering Flow the project uses and mark where the work stands in its Flow Chain, using the progress signals: specs, tickets, and plans written, commits, and whether the app is running.
 3. Mention what is always on and the extras chosen at setup in one or two lines each; list every skill only when the user asks for it.
-4. End with **the single next step**: one command, or one sentence the user can act on now (for example "ask me to start the app", or the next Flow Chain step exactly as the script prints it). When `docs/requirements.md` holds a goal or requirement that this step serves, name that one in plain words. Never give a percentage of goals done, and never start an interview because the file is empty.
+4. End with **the single next step**: one command, or one sentence the user can act on now (for example "ask me to start the app", or the next Flow Chain step exactly as the script prints it).
 
 If the script reports that the project map is missing, say so and suggest updating the project with dev-ready; still give the rest.

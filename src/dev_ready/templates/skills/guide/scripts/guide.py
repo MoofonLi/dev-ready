@@ -25,10 +25,7 @@ SKILLS_DIR = PROJECT_ROOT / ".agents" / "skills"
 MAP_PATH = Path(__file__).resolve().parents[1] / "project-map.json"
 BASE_URL = "http://localhost:8000"
 HEALTH_PATH = "/api/v1/utils/health-check/"
-BUILT_IN = (
-    *("verify", "guide", "second-review", "deploy"),
-    *("project-goals", "design-principles", "empirical-research"),
-)
+BUILT_IN = ("verify", "guide", "second-review", "deploy")
 REVIEWS_DIR = PROJECT_ROOT / ".scratch" / "reviews"
 STACK = ("fastapi", "sqlmodel", "router-core", "router-query", "react-router", "shadcn")
 BROWSER_TOOL_FILES = (

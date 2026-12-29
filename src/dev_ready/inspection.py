@@ -69,7 +69,7 @@ _CORE_TOOL_FILES = tuple(
 
 def _core_overlay_files() -> tuple[str, ...]:
     """Every file shipped unconditionally: rules, every packaged file of every
-    infrastructure skill (the built-in skills and the Stack Skills),
+    infrastructure skill (`deploy`, `verify`, `guide`, `second-review`, and the Stack Skills),
     the Agent Guard Hooks, the start script, and the Browser Tool."""
     skill_files = tuple(
         (destination / relative).as_posix()

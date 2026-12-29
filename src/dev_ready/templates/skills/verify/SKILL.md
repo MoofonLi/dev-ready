@@ -77,7 +77,6 @@ Repeat `--screenshot` for each capture. Add `--only` as described above, and `--
 | `ast_grep` | Only when the project chose it: the pinned `ast-grep` finds no `error` match for the rules in `.ast-grep/rules/`. `SKIP` until there is a rule |
 | `screenshots` | Every screenshot exists under `.scratch/evidence/` and is a real PNG, JPEG, or WebP image |
 
-- After the layers, the script lists the promises in `docs/requirements.md` that were changed, added, or removed since the branch began (`--base <commit>` names another start), and references that lead nowhere. It never judges whether a promise is kept: a test file that exists is no proof.
 - Upstream's test suite deletes every user and item in the database it uses, so **never** run `scripts/tests-start.sh`, `scripts/test.sh`, or `pytest` directly. The runner gives the tests a new database server of their own and removes it afterwards.
 - When a layer says that the container runs other code than this project, restart the app with the start script and check again. Do that before `/deploy` too: an older container never counts as checked.
 - `.scratch/evidence/` holds its own `.gitignore`, so screenshots never show up in `git status` or block `/deploy`.
@@ -101,8 +100,7 @@ Only after the checks, tell the user, in their language:
 
 1. **What you saw**: a link to each screenshot in `.scratch/evidence/` and one line on what it shows.
 2. **What ran**: the PASS and FAIL counts per layer and the real test numbers (for example "backend: 128 passed"; "Playwright: 14 passed").
-3. **The owner's promises**: only the goals and requirements this change touches, by id and in plain words, each with the result you really saw or "not proven" and why. When the change depends on one that is not proven, the work is not finished. If the script lists a changed or removed promise, say in one sentence what is different now and when the owner agreed. Skip this point when no promise is touched.
-4. **What did not run**: every `SKIP` and its reason, such as "Docker was not running, so the live app and migrations were not checked".
+3. **What did not run**: every `SKIP` and its reason, such as "Docker was not running, so the live app and migrations were not checked".
 
 Never write "should work", "looks good", or "probably fine" in place of evidence. If something could not be verified, say exactly that.
 
