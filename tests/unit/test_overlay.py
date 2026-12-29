@@ -2296,6 +2296,37 @@ def test_reply_skills_and_code_map_ship_only_when_selected(
     )
 
 
+def _logical_blocks(text: str) -> list[str]:
+    """Join wrapped lines within each paragraph or list item for the 600-char limit (FR-104)."""
+    blocks: list[str] = []
+    current: list[str] = []
+    in_fence = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("```"):
+            if current:
+                blocks.append(" ".join(current))
+                current = []
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if not line:
+            if current:
+                blocks.append(" ".join(current))
+                current = []
+            continue
+        if line.startswith("#") or re.match(r"^(?:[-*+]|\d+\.)\s+", line):
+            if current:
+                blocks.append(" ".join(current))
+            current = [line]
+        else:
+            current.append(line)
+    if current:
+        blocks.append(" ".join(current))
+    return blocks
+
+
 @pytest.mark.parametrize("flow_id", FLOW_IDS)
 def test_agents_md_fixed_part_stays_within_its_size_for_every_flow(tmp_path: Path, flow_id: str) -> None:
     optional_skills = {item.id for item in CATALOG["skills"] if item.kind != "development-loop"}
@@ -2309,6 +2340,6 @@ def test_agents_md_fixed_part_stays_within_its_size_for_every_flow(tmp_path: Pat
             case = (flow_id, sorted(skills), sorted(docs_items))
             # Every session reads all of it, so the limit counts characters, not lines (FR-104).
             assert len(fixed) <= 7000, (len(fixed), case)
-            assert not [line for line in fixed.splitlines() if len(line) > 600], case
+            assert not [block for block in _logical_blocks(fixed) if len(block) > 600], case
             assert "/verify" in agents_md
             assert "Guardrail Ratchet" in agents_md

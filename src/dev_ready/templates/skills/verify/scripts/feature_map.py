@@ -53,7 +53,12 @@ LISTED_PAGE = re.compile(r"\b(?:from|import\()\s*(['\"])\./routes/([^'\"\n]+)\1"
 SOURCE_SUFFIX = re.compile(r"\.(?:tsx?|jsx?|vue)$")
 # The router leaves a file without this export out of its list.
 ROUTE_EXPORT = re.compile(
-    r"^\s*export\s+(?:(?:const|let|var)\s+Route\b|\{[^}]*\bRoute\b[^}]*\})", re.MULTILINE
+    r"(?:^|[;{}\n])\s*export\s+(?:(?:const|let|var)\s+Route\b|\{[^}]*\bRoute\b[^}]*\})"
+)
+JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/\w*")
+JS_WORD = re.compile(r"[\w$]+")
+JS_BEFORE_REGEX = frozenset(
+    "return typeof case in of delete void throw new else do instanceof yield await default".split()
 )
 
 SHAPE = (
@@ -136,7 +141,13 @@ def is_in_project(relative: str) -> bool:
         if part not in names_in(folder.as_posix()):
             return False
         folder /= part
-    return PROJECT_ROOT in (PROJECT_ROOT / relative).resolve().parents
+    try:
+        resolved = (PROJECT_ROOT / relative).resolve(strict=True)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except (RuntimeError, OSError) as error:
+        raise Unreadable(f"{relative} could not be read ({error})") from error
+    return PROJECT_ROOT in resolved.parents
 
 
 def switched_on() -> bool:
@@ -294,6 +305,98 @@ def read_route_list() -> tuple[list[str], set[str]]:
     return [address for address in addresses if address.startswith("/")], pages
 
 
+def strip_js_comments_and_strings(text: str) -> str:
+    """Replace comments, strings, templates, and regexes with spaces so only code tokens stay."""
+    out: list[str] = []
+    at, length = 0, len(text)
+    after_value = False
+    template_braces: list[int] = []
+    while at < length:
+        char = text[at]
+        if text.startswith("//", at):
+            end = text.find("\n", at + 2)
+            out.append(" ")
+            at = length if end < 0 else end
+        elif text.startswith("/*", at):
+            end = text.find("*/", at + 2)
+            span = text[at:] if end < 0 else text[at : end + 2]
+            out.append("\n" * span.count("\n") or " ")
+            at = length if end < 0 else end + 2
+        elif char in "\"'":
+            at += 1
+            while at < length and text[at] != char and text[at] != "\n":
+                at += 2 if text[at] == "\\" else 1
+            if at < length and text[at] == char:
+                at += 1
+            out.append('""')
+            after_value = True
+        elif char == "`":
+            at += 1
+            out.append(" ")
+            while at < length:
+                if text[at] == "\\":
+                    at += 2
+                elif text[at] == "`":
+                    at += 1
+                    after_value = True
+                    break
+                elif text.startswith("${", at):
+                    template_braces.append(0)
+                    out.append("{")
+                    at += 2
+                    after_value = False
+                    break
+                else:
+                    if text[at] == "\n":
+                        out.append("\n")
+                    at += 1
+        elif char == "}" and template_braces and template_braces[-1] == 0:
+            template_braces.pop()
+            out.append("}")
+            at += 1
+            while at < length:
+                if text[at] == "\\":
+                    at += 2
+                elif text[at] == "`":
+                    at += 1
+                    after_value = True
+                    break
+                elif text.startswith("${", at):
+                    template_braces.append(0)
+                    out.append("{")
+                    at += 2
+                    after_value = False
+                    break
+                else:
+                    if text[at] == "\n":
+                        out.append("\n")
+                    at += 1
+        elif char == "/" and not after_value and (match := JS_REGEX.match(text, at)):
+            out.append('""')
+            at = match.end()
+            after_value = True
+        elif match := JS_WORD.match(text, at):
+            word = match.group()
+            out.append(word)
+            after_value = word not in JS_BEFORE_REGEX
+            at = match.end()
+        else:
+            if template_braces:
+                if char == "{":
+                    template_braces[-1] += 1
+                elif char == "}":
+                    template_braces[-1] -= 1
+            out.append(char)
+            if not char.isspace():
+                after_value = char in ")]"
+            at += 1
+    return "".join(out)
+
+
+def has_route_export(text: str) -> bool:
+    return ROUTE_EXPORT.search(strip_js_comments_and_strings(text)) is not None
+
+
 def route_list_problems(listed: set[str]) -> list[str]:
     files = {
         SOURCE_SUFFIX.sub("", path): path
@@ -307,7 +410,7 @@ def route_list_problems(listed: set[str]) -> list[str]:
     new = [
         f"{ROUTE_LIST} does not name the page file {ROUTES}/{path}. {REFRESH}"
         for page, path in sorted(files.items())
-        if page not in listed and ROUTE_EXPORT.search(read(f"{ROUTES}/{path}"))
+        if page not in listed and has_route_export(read(f"{ROUTES}/{path}"))
     ]
     return gone + new
 

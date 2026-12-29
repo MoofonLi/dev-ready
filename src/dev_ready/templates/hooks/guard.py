@@ -2262,17 +2262,26 @@ def is_excused(
     )
 
 
-def python_names(tree: ast.Module) -> dict[str, str]:
-    """Each imported name with what it stands for."""
-    names: dict[str, str] = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                full = alias.name if alias.asname else alias.name.split(".")[0]
-                names[alias.asname or full] = full
-        elif isinstance(node, ast.ImportFrom):
-            module = "." * node.level + (node.module or "")
-            names.update((a.asname or a.name, f"{module}.{a.name}") for a in node.names)
+def _add_import(node: ast.Import | ast.ImportFrom, names: dict[str, str]) -> None:
+    if isinstance(node, ast.Import):
+        for alias in node.names:
+            full = alias.name if alias.asname else alias.name.split(".")[0]
+            names[alias.asname or full] = full
+    else:
+        module = "." * node.level + (node.module or "")
+        names.update((a.asname or a.name, f"{module}.{a.name}") for a in node.names)
+
+
+def _scope_names(body: list[ast.stmt], parent: dict[str, str]) -> dict[str, str]:
+    """Imported names visible in this scope, without leaking from nested functions or classes."""
+    names = dict(parent)
+    pending: list[ast.AST] = list(body)
+    while pending:
+        node = pending.pop(0)
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            _add_import(node, names)
+        elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            pending[:0] = list(ast.iter_child_nodes(node))
     return names
 
 
@@ -2329,21 +2338,24 @@ def _is_test(node: ast.stmt) -> bool:
     return isinstance(node, kinds) and node.name.lower().startswith("test")
 
 
-def _pytest_marks(node: ast.AST) -> Iterator[tuple[ast.expr, ast.stmt, str]]:
-    """Each mark on a function, class, or module, with its statement and the test's name."""
-    for mark in getattr(node, "decorator_list", []):
-        yield mark, node, node.name
-    if not isinstance(node, (ast.Module, ast.ClassDef)):
-        return
+def _qualified(scope: tuple[str, ...], name: str) -> str:
+    return ".".join((*scope, name)) if name else ".".join(scope)
+
+
+def _pytestmark_assigns(
+    node: ast.Module | ast.ClassDef, scope: tuple[str, ...]
+) -> Iterator[tuple[ast.expr, ast.stmt, str]]:
+    """Each `pytestmark = ...` entry on a module or class, with its statement and owner name."""
     # A module is known by its first test: its path would change with a new file name.
     first_test = next((part.name for part in node.body if _is_test(part)), "")
+    owner_name = _qualified(scope, node.name) if isinstance(node, ast.ClassDef) else first_test
     for part in node.body:
         targets = part.targets if isinstance(part, ast.Assign) else [getattr(part, "target", None)]
         value = getattr(part, "value", None)
         if value is not None and any(dotted_name(target, {}) == "pytestmark" for target in targets):
             marks = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
             for mark in marks:
-                yield mark, part, getattr(node, "name", first_test)
+                yield mark, part, owner_name
 
 
 def _skips_at_once(node: ast.AST, names: dict[str, str]) -> ast.stmt | None:
@@ -2373,19 +2385,68 @@ def python_failures(text: str) -> list[HiddenFailure] | None:
     tree, comments = parse_python(text), python_comments(text)
     if tree is None or comments is None:
         return None
-    names, reasons = python_names(tree), reason_lines(comments)
+    reasons = reason_lines(comments)
     found: list[HiddenFailure] = []
 
     def add(case: HiddenFailure, *tops: int) -> None:
         if not is_excused(case, reasons, tops):
             found.append(case)
 
-    nodes: list[tuple[ast.AST, ast.stmt | None]] = [(tree, None)]
-    while nodes:
-        node, statement = nodes.pop()
+    def record_mark(
+        mark: ast.expr, owner: ast.stmt, test: str, names: dict[str, str], decorated: bool
+    ) -> None:
+        if switches_off(mark, names):
+            case = ("@" if decorated else "") + ast.unparse(mark)
+            lines = mark.lineno, _header_end(owner)
+            add(HiddenFailure("test", case, test, *lines), _first_line(owner))
+
+    def visit(
+        node: ast.AST,
+        statement: ast.stmt | None,
+        names: dict[str, str],
+        decorator_names: dict[str, str],
+        scope: tuple[str, ...],
+    ) -> None:
+        if isinstance(node, ast.Module):
+            mod_names = _scope_names(node.body, {})
+            for mark, owner, test in _pytestmark_assigns(node, ()):
+                record_mark(mark, owner, test, mod_names, False)
+            skip = _skips_at_once(node, mod_names)
+            if skip is not None:
+                lines = skip.lineno, skip.end_lineno or skip.lineno
+                add(HiddenFailure("test", ast.unparse(skip), "", *lines))
+            for child in node.body:
+                visit(child, child, mod_names, mod_names, ())
+            return
+        if isinstance(node, ast.ClassDef):
+            test_name = _qualified(scope, node.name)
+            for mark in node.decorator_list:
+                record_mark(mark, node, test_name, decorator_names, True)
+            class_names = _scope_names(node.body, names)
+            for mark, owner, test in _pytestmark_assigns(node, scope):
+                record_mark(mark, owner, test, class_names, False)
+            nested_scope = (*scope, node.name)
+            for child in node.body:
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    visit(child, child, names, class_names, nested_scope)
+                else:
+                    visit(child, child, class_names, class_names, nested_scope)
+            return
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            test_name = _qualified(scope, node.name)
+            for mark in node.decorator_list:
+                record_mark(mark, node, test_name, decorator_names, True)
+            fn_names = _scope_names(node.body, names)
+            skip = _skips_at_once(node, fn_names)
+            if skip is not None:
+                lines = skip.lineno, skip.end_lineno or skip.lineno
+                add(HiddenFailure("test", ast.unparse(skip), test_name, *lines))
+            nested_scope = (*scope, node.name)
+            for child in node.body:
+                visit(child, child, fn_names, fn_names, nested_scope)
+            return
         if isinstance(node, ast.stmt):
             statement = node
-        nodes += [(child, statement) for child in ast.iter_child_nodes(node)]
         if isinstance(node, ast.ExceptHandler):
             does_nothing = all(
                 isinstance(part, ast.Pass)
@@ -2406,16 +2467,10 @@ def python_failures(text: str) -> list[HiddenFailure] | None:
             ):
                 lines = _first_line(statement), _header_end(statement)
                 add(HiddenFailure("error", ast.unparse(node), "", *lines))
-        for mark, owner, test in _pytest_marks(node):
-            if switches_off(mark, names):
-                sign = "" if mark not in getattr(owner, "decorator_list", []) else "@"
-                case = sign + ast.unparse(mark)
-                lines = mark.lineno, _header_end(owner)
-                add(HiddenFailure("test", case, test, *lines), _first_line(owner))
-        skip = _skips_at_once(node, names)
-        if skip is not None:
-            lines = skip.lineno, skip.end_lineno or skip.lineno
-            add(HiddenFailure("test", ast.unparse(skip), getattr(node, "name", ""), *lines))
+        for child in ast.iter_child_nodes(node):
+            visit(child, statement, names, names, scope)
+
+    visit(tree, None, {}, {}, ())
     return sorted(found, key=lambda case: case.first)
 
 
@@ -2479,6 +2534,50 @@ class ScriptCode:
         is_block = index in part and self.words[index] == "{"
         return index if is_block and self.pairs.get(index) == part[-1] else None
 
+    def arrow_expr(self, part: range) -> range | None:
+        """The expression body of an arrow function that is the whole argument."""
+        index = part.start + (self.word(part.start) == "async")
+        if self.word(index) == "function":
+            return None
+        while index in part and self.words[index : index + 2] != ["=", ">"]:
+            index = self.pairs.get(index, index) + 1
+        index += 2
+        if index not in part or self.words[index] == "{":
+            return None
+        start, end = index, part[-1]
+        while start <= end:
+            if self.words[start] == "(" and self.pairs.get(start) == end:
+                start, end = start + 1, end - 1
+            elif self.words[start] in {"await", "void"}:
+                start += 1
+            else:
+                break
+        return range(start, end + 1) if start <= end else None
+
+    def skip_type_args(self, index: int) -> int:
+        """The token after a balanced `<...>` type argument list, else `index`."""
+        if self.word(index) != "<":
+            return index
+        depth, at = 0, index
+        while at < len(self.words):
+            word = self.words[at]
+            if word in {";", ")", "]", "}"}:
+                return index
+            if self.words[at : at + 2] == ["=", ">"]:
+                at += 2
+                continue
+            if word in {"(", "[", "{"}:
+                at = self.pairs[at] + 1
+                continue
+            if word == "<":
+                depth += 1
+            elif word == ">":
+                depth -= 1
+                if depth == 0:
+                    return at + 1
+            at += 1
+        return index
+
     def is_text(self, part: range) -> bool:
         return len(part) == 1 and self.words[part[0]][0] in "\"'"
 
@@ -2538,8 +2637,41 @@ def playwright_names(code: ScriptCode) -> set[str]:
     return names
 
 
-def _enclosing_test(code: ScriptCode, index: int, tests: set[str]) -> str | None:
-    """The title of the test or group that always runs this statement; None when unsure."""
+def _enclosing_suites(code: ScriptCode, index: int, tests: set[str]) -> list[str]:
+    """Static titles of enclosing `test.describe` groups, outermost to innermost."""
+    suites: list[str] = []
+    parent = code.parents[index]
+    while parent is not None:
+        call = code.parents[parent]
+        if code.words[parent] == "{" and call is not None:
+            names, _ = code.called(call)
+            if len(names) >= 2 and names[0] in tests and names[1] == "describe":
+                arguments = code.arguments(call)
+                if any(code.body(part) == parent for part in arguments) and not code.is_function(
+                    arguments[0]
+                ):
+                    suites.append(code.source(arguments[0]))
+        parent = code.parents[parent]
+    return list(reversed(suites))
+
+
+def _enclosing_test(code: ScriptCode, index: int, opening: int, tests: set[str]) -> str | None:
+    """The qualified title of the test or group that always runs this call; None when unsure."""
+    parent = code.parents[index]
+    while parent is not None and code.words[parent] == "(" and not code.called(parent)[0]:
+        parent = code.parents[parent]
+    if parent is not None and code.words[parent] == "(":
+        names, _ = code.called(parent)
+        arguments = code.arguments(parent) if names and names[0] in tests else []
+        if any(
+            (expr := code.arrow_expr(part)) is not None
+            and expr.start == index
+            and expr[-1] == code.pairs[opening]
+            for part in arguments
+        ):
+            own = "" if code.is_function(arguments[0]) else code.source(arguments[0])
+            parts = [*_enclosing_suites(code, parent, tests), *([own] if own else [])]
+            return " > ".join(parts)
     before = code.word(index - 1)
     if index and before not in {"{", "}", ";"}:
         joined = re.fullmatch(r"[^\w$)\]\"'`]|else|do|return", before)
@@ -2547,7 +2679,7 @@ def _enclosing_test(code: ScriptCode, index: int, tests: set[str]) -> str | None
             return None
         if before == ")" and code.word(code.pairs[index - 1] - 1) in JS_CONTROL:
             return None
-    title: str | None = None
+    titles: list[str] = []
     block = code.parents[index]
     while block is not None:
         call = code.parents[block]
@@ -2557,10 +2689,10 @@ def _enclosing_test(code: ScriptCode, index: int, tests: set[str]) -> str | None
         arguments = code.arguments(call) if names and names[0] in tests else []
         if not any(code.body(part) == block for part in arguments):
             return None
-        if title is None:
-            title = "" if code.is_function(arguments[0]) else code.source(arguments[0])
+        if arguments and not code.is_function(arguments[0]):
+            titles.append(code.source(arguments[0]))
         block = code.parents[call]
-    return title or ""
+    return " > ".join(reversed(titles))
 
 
 def _test_call(code: ScriptCode, opening: int, tests: set[str]) -> HiddenFailure | None:
@@ -2580,12 +2712,13 @@ def _test_call(code: ScriptCode, opening: int, tests: set[str]) -> HiddenFailure
     if group or names[-1] == "only" or has_body:
         if not arguments:
             return None
-        title = "" if code.is_function(arguments[0]) else code.source(arguments[0])
+        own = "" if code.is_function(arguments[0]) else code.source(arguments[0])
+        title = " > ".join([*_enclosing_suites(code, start, tests), *([own] if own else [])])
         body = code.body(arguments[-1])
         if body is not None:
             last = max(code.line(body), code.line(body + 1) - 1)
     elif not arguments or code.source(arguments[0]) == "true":
-        enclosing = _enclosing_test(code, start, tests)
+        enclosing = _enclosing_test(code, start, opening, tests)
         if enclosing is None:
             return None
         title = enclosing
@@ -2600,6 +2733,7 @@ def _empty_catch(code: ScriptCode, index: int) -> tuple[HiddenFailure, int] | No
     """The `catch` at this token when it does nothing, and the line its statement starts on."""
     after = index + 1
     if code.word(index - 1) == ".":
+        after = code.skip_type_args(after)
         if code.word(after) != "(" or len(arguments := code.arguments(after)) != 1:
             return None
         body, text = code.body(arguments[0]), ".catch(() => {})"

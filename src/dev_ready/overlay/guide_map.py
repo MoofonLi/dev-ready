@@ -61,7 +61,7 @@ _INFRASTRUCTURE: tuple[dict[str, str], ...] = (
         "command": f"python3 {_FEATURE_MAP}",
         "path": _FEATURE_MAP,
         "what": "One short page per feature in docs/features/: what it does, where it opens, and "
-        "what proves that it works. /verify and GitHub check that the pages point at real places.",
+        "what proves that it works. /verify checks that the pages point at real places.",
     },
     {
         "name": "Second Review",

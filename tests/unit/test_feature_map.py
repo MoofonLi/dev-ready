@@ -315,7 +315,33 @@ def test_files_that_are_no_pages_are_left_alone(project: Path) -> None:
     for name in ("-parts/Box.tsx", "_layout/-box.tsx", ".hidden.tsx", "style.css"):
         _write(project, f"{ROUTES}/{name}", ROUTE)
     _write(project, f"{ROUTES}/helper.ts", "// export const Route = 1\nexport const a = 1\n")
+    _write(
+        project,
+        f"{ROUTES}/commented.tsx",
+        "/*\nexport const Route = x\n*/\nexport const help = 1\n",
+    )
+    _write(project, f"{ROUTES}/quoted.ts", 'export const msg = "export const Route = 1"\n')
     _passes(project)
+
+
+def test_single_line_route_export_is_detected_as_unlisted_page(project: Path) -> None:
+    _write(
+        project,
+        f"{ROUTES}/extra.tsx",
+        'import {createFileRoute} from "@tanstack/react-router"; '
+        'export const Route = createFileRoute("/login")({})\n',
+    )
+    _finds(project, "frontend/src/routes/extra.tsx")
+
+
+def test_dangling_and_cyclic_symlinks_in_code_are_handled_safely(project: Path) -> None:
+    (project / "dangling").symlink_to("missing")
+    _page(project, PAGE + "- **Code**: `dangling`\n")
+    _finds(project, "`dangling`")
+
+    (project / "loop").symlink_to("loop")
+    _page(project, PAGE + "- **Code**: `loop`\n")
+    _cannot(project, "loop could not be read")
 
 
 def test_double_quotes_semicolons_and_windows_line_ends_are_known_forms(project: Path) -> None:

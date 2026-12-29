@@ -280,6 +280,33 @@ def test_the_guide_says_what_the_app_does_in_one_line(tmp_path: Path) -> None:
     assert "What the app does" in skill and "whole list" in skill
 
 
+@pytest.mark.parametrize("workflow", ["missing", "without_map_step", "with_map_step"])
+def test_guide_only_mentions_github_for_feature_map_when_workflow_runs_it(
+    tmp_path: Path, workflow: str
+) -> None:
+    root = _project(tmp_path)
+    code_rules = root / ".github" / "workflows" / "code-rules.yml"
+    if workflow == "missing":
+        code_rules.unlink(missing_ok=True)
+    else:
+        code_rules.parent.mkdir(parents=True, exist_ok=True)
+        body = (
+            f"name: Code rules\njobs:\n  guard:\n    steps:\n      - run: python3 {FEATURE_MAP.as_posix()} --check\n"
+            if workflow == "with_map_step"
+            else "name: Code rules\njobs:\n  guard:\n    steps: []\n"
+        )
+        code_rules.write_text(body, encoding="utf-8")
+
+    out = _guide(root)
+
+    line = next(entry for entry in out.splitlines() if "**Map of Features**" in entry)
+    if workflow == "with_map_step":
+        assert "/verify and GitHub check that the pages point at real places." in line
+    else:
+        assert "/verify checks that the pages point at real places." in line
+        assert "GitHub" not in line
+
+
 @pytest.mark.parametrize("state", ["no script", "switch off"])
 def test_without_a_map_the_guide_does_not_speak_of_one(tmp_path: Path, state: str) -> None:
     root = _project(tmp_path)

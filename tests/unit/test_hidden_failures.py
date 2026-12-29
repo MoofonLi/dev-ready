@@ -630,6 +630,119 @@ def test_many_cases_make_one_short_finding(project: Path) -> None:
     assert ", and 2 more:" in said
 
 
+def test_trading_same_short_name_test_across_classes_or_describes_is_stopped(project: Path) -> None:
+    py_test = "backend/tests/features/trips/test_trips.py"
+    py_before = (
+        "import pytest\n\n"
+        "class TestAdmin:\n"
+        "    @pytest.mark.skip\n"
+        "    def test_delete(self):\n"
+        "        assert True\n\n"
+        "class TestUser:\n"
+        "    def test_delete(self):\n"
+        "        assert True\n"
+    )
+    py_after = (
+        "import pytest\n\n"
+        "class TestAdmin:\n"
+        "    def test_delete(self):\n"
+        "        assert True\n\n"
+        "class TestUser:\n"
+        "    @pytest.mark.skip\n"
+        "    def test_delete(self):\n"
+        "        assert True\n"
+    )
+    _put(project, py_test, py_before)
+    assert "[hidden_failures]" in _write(project, py_test, py_after)
+
+    # Moving the whole class to another file stays free.
+    _put(project, py_test, py_before)
+    _commit(project)
+    other_test = "backend/tests/features/trips/test_admin.py"
+    _put(
+        project,
+        py_test,
+        "import pytest\n\nclass TestUser:\n    def test_delete(self):\n        assert True\n",
+    )
+    _put(
+        project,
+        other_test,
+        "import pytest\n\nclass TestAdmin:\n    @pytest.mark.skip\n"
+        "    def test_delete(self):\n        assert True\n",
+    )
+    assert _guard(project, "--check").returncode == 0
+
+    ts_test = "frontend/tests/test.spec.ts"
+    ts_before = (
+        'import { test } from "@playwright/test"\n'
+        'test.describe("Admin", () => {\n'
+        '  test.skip("delete", async () => {})\n'
+        "})\n"
+        'test.describe("User", () => {\n'
+        '  test("delete", async () => {})\n'
+        "})\n"
+    )
+    ts_after = (
+        'import { test } from "@playwright/test"\n'
+        'test.describe("Admin", () => {\n'
+        '  test("delete", async () => {})\n'
+        "})\n"
+        'test.describe("User", () => {\n'
+        '  test.skip("delete", async () => {})\n'
+        "})\n"
+    )
+    _put(project, ts_test, ts_before)
+    assert "[hidden_failures]" in _write(project, ts_test, ts_after)
+
+
+def test_playwright_arrow_expression_body_skips_are_stopped(project: Path) -> None:
+    ts_test = "frontend/tests/expr.spec.ts"
+    header = 'import { test } from "@playwright/test"\n'
+    assert "[hidden_failures]" in _write(project, ts_test, header + 'test("A", async () => test.skip())\n')
+    assert "[hidden_failures]" in _write(project, ts_test, header + 'test("A", async () => test.fixme())\n')
+    assert "[hidden_failures]" in _write(project, ts_test, header + 'test("A", async () => (test.skip()))\n')
+    assert "[hidden_failures]" in _write(project, ts_test, header + 'test("A", () => void test.skip())\n')
+    assert _write(project, ts_test, header + 'test("A", () => cond && test.skip())\n') == ""
+    assert _write(project, ts_test, header + 'test("A", () => test.skip(cond, "reason"))\n') == ""
+
+
+def test_typed_empty_promise_catch_is_stopped_and_zod_kept(project: Path) -> None:
+    tsx = "frontend/src/components/Trips/Trip.tsx"
+    assert "[hidden_failures]" in _write(project, tsx, "void request().catch<void>(() => {})\n")
+    assert "[hidden_failures]" in _write(
+        project, tsx, "void request().catch<Record<string, () => void>>(() => {})\n"
+    )
+    assert _write(project, tsx, 'const x = schema.catch<string>("")\n') == ""
+    assert _write(project, tsx, "const x = schema.catch<null>(() => null)\n") == ""
+
+
+def test_function_local_python_imports_do_not_leak_across_functions(project: Path) -> None:
+    safe_with_local_conflict = (
+        "from sqlalchemy.exc import IntegrityError as Conflict\n\n"
+        "def save():\n"
+        "    try:\n"
+        "        session.commit()\n"
+        "    except Conflict:\n"
+        "        pass\n\n"
+        "def load():\n"
+        "    from builtins import Exception as Conflict\n"
+        "    raise Conflict()\n"
+    )
+    assert _write(project, PY, safe_with_local_conflict) == ""
+
+    swallow_with_local_shadow = (
+        "def save():\n"
+        "    try:\n"
+        "        session.commit()\n"
+        "    except Exception:\n"
+        "        pass\n\n"
+        "def load():\n"
+        "    from fastapi import HTTPException as Exception\n"
+        "    raise Exception(status_code=400)\n"
+    )
+    assert "[hidden_failures]" in _write(project, PY, swallow_with_local_shadow)
+
+
 # --- What the skills say ---------------------------------------------------------------
 
 

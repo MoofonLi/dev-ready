@@ -29,6 +29,7 @@ HEALTH_PATH = "/api/v1/utils/health-check/"
 BUILT_IN = ("verify", "guide", "second-review", "deploy")
 REVIEWS_DIR = PROJECT_ROOT / ".scratch" / "reviews"
 FEATURE_MAP = ".agents/skills/verify/scripts/feature_map.py"
+CODE_RULES = ".github/workflows/code-rules.yml"
 STACK = ("fastapi", "sqlmodel", "router-core", "router-query", "react-router", "shadcn")
 BROWSER_TOOL_FILES = (
     ("Claude", ".mcp.json"),
@@ -216,6 +217,14 @@ def skill_line(name: str, info: dict[str, str], extra: str = "") -> str:
     return f"- `{name}` ({info['runs']}{extra}){description}"
 
 
+def github_checks_feature_map() -> bool:
+    workflow = PROJECT_ROOT / CODE_RULES
+    try:
+        return workflow.is_file() and FEATURE_MAP in workflow.read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
 def render(project_map: dict | None, base_url: str = BASE_URL) -> str:
     present = skills()
     out = ["# Project guide", ""]
@@ -256,8 +265,14 @@ def render(project_map: dict | None, base_url: str = BASE_URL) -> str:
                 continue
             if item.get("path") == FEATURE_MAP and not features:
                 continue
+            what = item["what"]
+            if item.get("path") == FEATURE_MAP:
+                if github_checks_feature_map():
+                    what = what.replace("/verify checks ", "/verify and GitHub check ")
+                else:
+                    what = what.replace("/verify and GitHub check ", "/verify checks ")
             command = f" (`{item['command']}`)" if item.get("command") else ""
-            out.append(f"- **{item['name']}**{command}: {item['what']}")
+            out.append(f"- **{item['name']}**{command}: {what}")
         out.append("")
         enhancements = project_map.get("enhancements", [])
         out += ["## Extras chosen at setup", ""]

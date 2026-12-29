@@ -26,6 +26,34 @@ GUARD = Path(".agents", "hooks", "guard.py")
 FEATURE_MAP = Path(".agents", "skills", "verify", "scripts", "feature_map.py")
 IMAGE = "postgres:18"
 IMPORT_RULES = ("may not import", "is not the public side", "[max_file_lines]", "[hidden_failures]")
+# Upstream files are never edited (ADR-022), so comparing against an empty commit produces this
+# exact set of inherited findings (7 legacy structure, 9 comments, 5 v1.4/v1.5 lint patterns) and
+# zero findings from imports, file-size, or hidden-failure rules.
+INHERITED_UPSTREAM_FINDINGS = frozenset(
+    {
+        ("backend/app/api/routes/items.py", "[structure]"),
+        ("backend/app/api/routes/login.py", "[structure]"),
+        ("backend/app/api/routes/login.py", "a comment must give a reason"),
+        ("backend/app/api/routes/private.py", "[structure]"),
+        ("backend/app/api/routes/users.py", "[structure]"),
+        ("backend/app/api/routes/utils.py", "[structure]"),
+        ("backend/app/core/config.py", "bare `# type: ignore`"),
+        ("backend/app/core/config.py", "a comment must give a reason"),
+        ("backend/app/core/db.py", "a comment must give a reason"),
+        ("backend/app/crud.py", "[structure]"),
+        ("backend/app/crud.py", "a comment must give a reason"),
+        ("backend/app/models.py", "[structure]"),
+        ("backend/app/models.py", "a comment must give a reason"),
+        ("backend/app/utils.py", "a comment must give a reason"),
+        ("frontend/src/components/Admin/EditUser.tsx", "a comment must give a reason"),
+        ("frontend/src/components/UserSettings/UserInformation.tsx", "a comment must give a reason"),
+        ("frontend/src/components/theme-provider.tsx", "`useEffect` is not allowed"),
+        ("frontend/src/components/ui/sidebar.tsx", "`useEffect` is not allowed"),
+        ("frontend/src/hooks/useMobile.ts", "`useEffect` in `frontend/src/hooks/`"),
+        ("frontend/src/routes/signup.tsx", "a comment must give a reason"),
+        ("frontend/src/utils.ts", "`as any` is not allowed"),
+    }
+)
 
 DRIVER_MODELS = '''import uuid
 
@@ -331,21 +359,49 @@ def commit(project: Path, message: str, *options: str) -> None:
 
 
 def check_untouched_project(project: Path) -> None:
-    """Compare with an empty commit, so that every upstream file counts as new."""
+    """Verify the fresh project passes its own checks, and only known upstream lines fire vs empty."""
     if (project / ".git").exists():
         sys.exit(f"{project} is a Git repository already; give a freshly generated project")
+    run((sys.executable, str(FEATURE_MAP), "--check"), project)
     run(("git", "init", "-q"), project)
     commit(project, "empty", "--allow-empty")
     found = subprocess.run(
         (sys.executable, str(GUARD), "--check"), cwd=project, capture_output=True, text=True
     )
-    summary = found.stdout.partition("\n")[0]
-    wrong = [line for line in found.stdout.splitlines() if any(x in line for x in IMPORT_RULES)]
-    if found.returncode not in (0, 1) or "changed file(s) scanned" not in summary or wrong:
-        sys.exit("\n".join(["upstream's own files break the rules:", *wrong, found.stderr]))
-    print(f"import and size rules find nothing in upstream's files ({summary})", flush=True)
+    lines = found.stdout.splitlines()
+    summary = lines[0] if lines else ""
+    finding_lines = [line for line in lines if line.startswith("- ")]
+    wrong = [line for line in finding_lines if any(x in line for x in IMPORT_RULES)]
+    unexpected = [
+        line
+        for line in finding_lines
+        if not any(
+            line.startswith(f"- {path}: ") and tag in line
+            for path, tag in INHERITED_UPSTREAM_FINDINGS
+        )
+    ]
+    if (
+        found.returncode not in (0, 1)
+        or "changed file(s) scanned" not in summary
+        or wrong
+        or unexpected
+        or len(finding_lines) != len(INHERITED_UPSTREAM_FINDINGS)
+    ):
+        sys.exit(
+            "\n".join(
+                [
+                    "upstream's own files broke an unexpected rule:",
+                    *wrong,
+                    *unexpected,
+                    found.stdout,
+                    found.stderr,
+                ]
+            )
+        )
+    print(f"untouched upstream matches exact inherited baseline ({summary})", flush=True)
     run(("git", "add", "-A"), project)
     commit(project, "generated project")
+    run((sys.executable, str(GUARD), "--check"), project)
 
 
 def write_files(project: Path, files: dict[str, str]) -> None:
