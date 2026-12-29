@@ -67,7 +67,7 @@ Repeat `--screenshot` for each capture. Add `--only` as described above, and `--
 
 | Layer | What it proves |
 |---|---|
-| `guard_rules` | No new `useEffect` in routes or components (installed ones in `components/motion/` excepted), no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in what is not committed, and in the commits that are not yet pushed (default branch) or merged (other branch). It prints the commit it compared with. `SKIP` when there is no earlier commit to compare with; `FAIL` also when a part could not be checked, with the reason. GitHub runs the same check on every push to `main` and every pull request |
+| `guard_rules` | No new `useEffect` in routes or components (installed ones in `components/motion/` excepted), no diagnostic-suppression comments, no swallowed error or switched-off test (`hidden_failures`), no `.agents/hooks/project-rules.json` violations in what is not committed, and in the commits that are not yet pushed (default branch) or merged (other branch). It prints the commit it compared with. `SKIP` when there is no earlier commit to compare with; `FAIL` also when a part could not be checked, with the reason. GitHub runs the same check on every push to `main` and every pull request |
 | `secret_scan` | The Secret Scan: the pinned gitleaks image finds no credential in tracked or untracked-but-not-ignored files. Values are redacted. `SKIP` when Docker is not running |
 | `live_health` | At the ports this project's own containers publish, `/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit answers. `SKIP` when a port is not known, or when the running containers belong to another folder with the same project name. `--base-url` and `--mailpit-url` name other addresses |
 | `alembic_migrations` | Exactly one Alembic head, and `alembic check` finds no difference between the models and the real database |
@@ -85,12 +85,17 @@ Repeat `--screenshot` for each capture. Add `--only` as described above, and `--
 
 ## 4. When something is broken
 
-Find the cause on the real database before changing anything:
+Change no code before step 5, and repair nothing before step 6: a test that was never seen to fail does not show that the repair works.
 
 1. Read the logs: `docker compose logs --tail 200 backend db`.
-2. Check the real stack: `python3 .agents/skills/verify/scripts/verify_app.py --only live_health,alembic_migrations`. When `alembic check` names differences although no model changed, the real database itself differs from the code. When it could not finish, such as on a connection or password error, solve that first: it says nothing about the tables.
+2. Check the real stack: `python3 .agents/skills/verify/scripts/verify_app.py --only live_health,alembic_migrations`. When `alembic check` names differences although no model changed, the real database itself differs from the code. When it could not finish, such as on a connection or password error, find out why first: it says nothing about the tables.
 3. Read what the failing record looks like in the real database, only with `SELECT`. That shows which case the tests missed.
-4. Start a Test Site (`python3 .agents/skills/verify/scripts/test_site.py start`), enter the same case there, and repeat the failing action. Read its errors with the `docker logs` command it prints, make the repair, add a test for the case, then `stop`.
+4. Start a Test Site (`python3 .agents/skills/verify/scripts/test_site.py start`), enter the same case there, and repeat the failing action. Read its errors with the `docker logs` command it prints, then `stop`.
+5. Write the test for this case, run only that test, and **see it fail** for the reason you found. When it passes, or fails for another reason, you have not found the cause yet: go back to step 3.
+6. Repair the cause where it arises, not where it shows, with the smallest change. Look for the same mistake elsewhere and name what you find; that is no permission to widen the change.
+7. Run the same test again and see it pass. Then run the checks of section 3.
+
+When you already repaired before a test failed, say so and call the repair **not proven**. **Never** undo unrelated work to make up for the missed run.
 
 Passing tests on a new database **never** prove that the real database is healthy: it cannot have the fault. Never tell the user that nothing is wrong with the database before step 2.
 
@@ -100,7 +105,8 @@ Only after the checks, tell the user, in their language:
 
 1. **What you saw**: a link to each screenshot in `.scratch/evidence/` and one line on what it shows.
 2. **What ran**: the PASS and FAIL counts per layer and the real test numbers (for example "backend: 128 passed"; "Playwright: 14 passed").
-3. **What did not run**: every `SKIP` and its reason, such as "Docker was not running, so the live app and migrations were not checked".
+3. **For a repair**: the cause in one sentence, the failing assertion from before the repair, and the same test, by name, passing after it. Both come from real output, shortened, without passwords or personal data. A setup error, a skipped test, an expected failure, or no run before the repair means **not proven**: say so. When you did not find the cause, call the change a workaround.
+4. **What did not run**: every `SKIP` and its reason, such as "Docker was not running, so the live app and migrations were not checked".
 
 Never write "should work", "looks good", or "probably fine" in place of evidence. If something could not be verified, say exactly that.
 
