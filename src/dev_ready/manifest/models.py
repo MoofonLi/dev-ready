@@ -19,10 +19,19 @@ RETIRED_LOOP_ITEM_IDS = frozenset(
 CATALOG_COMPONENTS: tuple[str, ...] = ("skills", "docs")
 
 # Overlay Infrastructure skills every generated project ships unconditionally:
-# the authored `deploy` (ADR-034), `verify` (ADR-037), and `guide` (ADR-039)
-# skills, and the vendored official Stack Skills (ADR-038). No Catalog Item id
+# the authored `deploy` (ADR-034), `verify` (ADR-037), `guide` (ADR-039),
+# `second-review` (ADR-040), and Owner's Judgement skills (ADR-043), and the
+# vendored official Stack Skills (ADR-038). No Catalog Item id
 # or development-loop step may reuse one of these names.
-BUILTIN_SKILL_NAMES: tuple[str, ...] = ("deploy", "verify", "guide", "second-review")
+BUILTIN_SKILL_NAMES: tuple[str, ...] = (
+    "deploy",
+    "verify",
+    "guide",
+    "second-review",
+    "project-goals",
+    "design-principles",
+    "empirical-research",
+)
 STACK_SKILL_NAMES: tuple[str, ...] = (
     "fastapi",
     "sqlmodel",

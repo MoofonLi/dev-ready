@@ -19,9 +19,9 @@ _ARCHITECTURE_OWNERSHIP = (
     "Keep this architecture document current as module boundaries and "
     "dependency rules change."
 )
-_DOCUMENTATION_GUIDANCE = """## Architecture documentation
+_DOCUMENTATION_GUIDANCE = """## Owner's judgement and architecture
 
-Read `docs/architecture.md` before structural changes; it records the system overview, module boundaries, and dependency rules."""
+`docs/requirements.md` holds the owner's goals, principles, and requirements; only the owner's own words go in, through `project-goals` (what counts as done), `design-principles` (which working option to take), and `empirical-research` (a costly, unproven assumption). Read `docs/architecture.md` before structural changes; it records the system overview, module boundaries, and dependency rules."""
 
 _FLOW_README_PATHS: dict[str, str] = {
     "mattpocock": "flows/mattpocock/readme.md",

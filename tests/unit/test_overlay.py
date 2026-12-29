@@ -491,7 +491,7 @@ def test_flow_without_extras_renders_chain_sentence_only(
     )
     agents_md = content["AGENTS.md"].decode("utf-8")
     guidance = agents_md.split("## Engineering Flow\n", 1)[1].split(
-        "\n\n## Architecture documentation", 1
+        "\n\n## Owner's judgement and architecture", 1
     )[0]
     assert guidance == (
         "\nThe default Flow Chain is `grill-with-docs` → "
@@ -508,7 +508,7 @@ def test_engineering_flow_guidance_states_the_exact_chain_and_skip_rule(
     agents_md = content["AGENTS.md"].decode("utf-8")
 
     guidance = agents_md.split("## Engineering Flow\n", 1)[1].split(
-        "\n\n## Architecture documentation", 1
+        "\n\n## Owner's judgement and architecture", 1
     )[0]
     assert guidance == (
         "\nThe default Flow Chain is `grill-with-docs` → "
@@ -522,7 +522,9 @@ def test_engineering_flow_guidance_states_the_exact_chain_and_skip_rule(
         "`codebase-design`, or `domain-modeling` as a tool; those tools are not "
         "additional chain entries. `implement` and `implement-spec` both end with "
         "`/verify` and its "
-        "Verification Evidence whenever the change is observable.\n\nTracker and domain "
+        "Verification Evidence whenever the change is observable. `grill-with-docs` and "
+        "`to-spec` quote the ids from `docs/requirements.md` that the work touches, and "
+        "carry them into the plan or tickets instead of copying the text.\n\nTracker and domain "
         "conventions are in `docs/agents/issue-tracker.md`, "
         "`docs/agents/triage-labels.md`, and `docs/agents/domain.md`. Follow those "
         "files when a skill asks where to publish specs or tickets; domain "
