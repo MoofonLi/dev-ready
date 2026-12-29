@@ -139,6 +139,23 @@ def test_copy_snapshot_creates_parent_dirs(tmp_path: Path) -> None:
     assert dest_file.read_text(encoding="utf-8") == "nested content"
 
 
+def test_copy_snapshot_drops_files_that_upstream_removed(tmp_path: Path) -> None:
+    clone_dir = tmp_path / "clone"
+    (clone_dir / "skill").mkdir(parents=True)
+    (clone_dir / "skill" / "SKILL.md").write_text("new", encoding="utf-8")
+    (clone_dir / "LICENSE").write_text("MIT", encoding="utf-8")
+    dest = tmp_path / "out" / "skill"
+    dest.mkdir(parents=True)
+    (dest / "old.md").write_text("removed upstream", encoding="utf-8")
+
+    # The licence comes first on purpose: clearing the directory must not lose it.
+    sync_vendored.copy_snapshot(
+        clone_dir, [("LICENSE", dest / "LICENSE"), ("skill", dest)]
+    )
+
+    assert sorted(file.name for file in dest.iterdir()) == ["LICENSE", "SKILL.md"]
+
+
 def test_copy_snapshot_raises_on_missing_src(tmp_path: Path) -> None:
     clone_dir = tmp_path / "clone"
     clone_dir.mkdir()

@@ -59,16 +59,23 @@ def copy_snapshot(
 
     `clone_dir` is the local path of the cloned repo. For each (src, dest) pair,
     copies `clone_dir / src` to `dest`, creating parent directories as needed.
+    A copied directory is replaced as a whole, so files removed upstream go too.
     Raises `RuntimeError` if a source path resolves outside the clone or does
     not exist inside it.
     """
     clone_root = clone_dir.resolve()
-    for src, dest in mappings:
+    for src, _ in mappings:
         src_path = clone_dir / src
         if not src_path.resolve().is_relative_to(clone_root):
             raise RuntimeError(f"source path escapes clone directory: {src_path}")
         if not src_path.exists():
             raise RuntimeError(f"source path does not exist in cloned repo: {src_path}")
+    # Clear every directory first: a licence file is often copied into one of them.
+    for src, dest in mappings:
+        if (clone_dir / src).is_dir() and dest.is_dir():
+            shutil.rmtree(dest)
+    for src, dest in mappings:
+        src_path = clone_dir / src
         dest.parent.mkdir(parents=True, exist_ok=True)
         if src_path.is_dir():
             shutil.copytree(src_path, dest, dirs_exist_ok=True)

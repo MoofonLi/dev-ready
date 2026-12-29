@@ -29,9 +29,12 @@ jobs:
         id: bump
         run: uv run python scripts/bump_vendored.py
 
-      - name: Run vendored sync
+      # The design list comes first: it can add paths for the sync to copy.
+      - name: Copy the new files
         if: steps.bump.outputs.changed == 'true'
-        run: uv run python scripts/sync_vendored.py
+        run: |
+          uv run python scripts/sync_design_references.py
+          uv run python scripts/sync_vendored.py
 
       - name: Open pull request
         if: steps.bump.outputs.changed == 'true'
@@ -43,10 +46,21 @@ jobs:
           branch: chore/vendored-bump
           delete-branch: true
           body: |
-            Bumps vendored repo commit pins in `src/dev_ready/manifest.json` and
-            re-materializes snapshots under `templates/`.
+            Moves these vendored pins to their newest commit and copies the changed files:
 
-            **Bump checklist (complete before merging):**
-            - [ ] Re-check the upstream LICENSE file for each bumped repo at the new commit — confirm the license has not changed from what `manifest.json` records.
-            - [ ] Review the diff in `templates/` for each vendored repo — confirm no unexpected content was added.
-            - [ ] CI `vendored-drift` job passes.
+            ${{ steps.bump.outputs.moved }}
+            Held back, a person must look first (empty when there are none):
+
+            ${{ steps.bump.outputs.held }}
+            **Before merging:**
+            - [ ] Read the diff under `src/dev_ready/templates/`: these are instructions that users' agents follow, so look for anything unexpected.
+            - [ ] CI passes, including `vendored-drift`.
+
+      # Fail so that GitHub sends a message: nobody reads the log of a green run.
+      - name: Report pins that were held back
+        if: steps.bump.outputs.held != ''
+        env:
+          HELD: ${{ steps.bump.outputs.held }}
+        run: |
+          printf 'These pins need a person (docs/pin-maintenance.md):\n%s\n' "$HELD"
+          exit 1

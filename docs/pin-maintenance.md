@@ -5,13 +5,24 @@ All version pins live in `src/dev_ready/manifest.json` only (ADR-002). These kin
 | Pin | Auto-bumped? | How it updates |
 |---|---|---|
 | `base_template` (upstream FastAPI template commit) | Yes — `upstream-bump.yml` opens a weekly PR | CI-gated, no manual action |
+| `vendored` (copied skills and Design References) | Yes, except `graphify` — `vendored-bump.yml` opens a monthly PR | Read the copied text before merging; held-back pins below |
 | Catalog item pins (`components.*.items[].pin`, e.g. `react-doctor`, `knip`) | **No** | Manual review, checklist below |
 | Install requirements (`components.*.items[].install_requirement`, e.g. `graphify` → `graphifyy`, `ast-grep` → `ast-grep-cli`, `prek` → `prek`) | **No** | Manual review, checklist below; `graphify` is bumped together with its vendored commit |
 | Container images (`images`, `gitleaks` and `playwright-mcp`, ADR-039) | **No** | Manual review, [Container images](#container-images-images) below |
 
-Catalog item pins, install requirements, and container images are NOT covered by `upstream-bump.yml`. They rot silently: when the
+Catalog item pins, install requirements, and container images are NOT covered by either workflow. They rot silently: when the
 pinned tool publishes a new release (feature, compatibility, or security fix), dev-ready
 keeps shipping the old pin until a human updates the manifest.
+
+## Vendored pins that are held back
+
+`scripts/bump_vendored.py` moves a pin only when the copied files changed. It keeps the old pin, names the repository, and fails the monthly run when a person must decide:
+
+- **A copied path no longer exists**: find where it went, then change or remove its `paths` entry.
+- **A licence file changed**: read it, then update `license` in `manifest.json` and `THIRD_PARTY_NOTICES.md`, or stay on the old commit.
+- **The executable files or links changed**: read them, then update `executable` (ADR-030).
+
+After the decision, set the new commit in `manifest.json` and `THIRD_PARTY_NOTICES.md` and run `scripts/sync_vendored.py`.
 
 ## Upstream `exclude` and `prune` audit (`77e550a73bb49dd2967622c5ed11bf7a49603c93`)
 
