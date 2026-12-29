@@ -1,0 +1,33 @@
+
+
+# A time at which guests can book, with the number of tables still free
+class TableSlotBase(SQLModel):
+    starts_at: datetime = Field(sa_type=DateTime(timezone=True))
+    tables_left: int = Field(ge=0)
+
+
+class TableSlot(TableSlotBase, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+
+
+class TableSlotPublic(TableSlotBase):
+    id: int
+
+
+class BookingBase(SQLModel):
+    slot_id: int = Field(foreign_key="tableslot.id")
+    name: str = Field(min_length=1, max_length=255)
+    email: EmailStr = Field(max_length=255)
+    phone: str | None = Field(default=None, max_length=50)
+
+
+class BookingCreate(BookingBase):
+    pass
+
+
+class Booking(BookingBase, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+
+
+class BookingPublic(BookingBase):
+    id: int
