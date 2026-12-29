@@ -30,11 +30,11 @@ Docker Compose Traefik
 database
 python3 .agents/start/start_app.py docker compose watch
 python3 .agents/skills/verify/scripts/verify_app.py python3 .agents/skills/verify/scripts/test_site.py
-scripts/prestart.sh scripts/tests-start.sh scripts/lint.sh scripts/format.sh scripts/generate-client.sh
-fastapi dev app/main.py bun install bun run dev pytest with coverage
+scripts/tests-start.sh scripts/lint.sh scripts/format.sh scripts/generate-client.sh
+fastapi dev app/main.py bun install bun run dev bunx vite build pytest with coverage
 biome check ./ biome format --write ./
 pytest coverage ruff check ruff format mypy ty Bun Playwright biome tsc 90%
-live services generated frontend API client client-generation script generated route tree Alembic migration
+live services generated frontend API client generated route tree Alembic migration
 backend tests mirror FastAPI application React application SQLModel models Alembic migrations
 Backend Frontend Infra
 backend/ frontend/ app/main.py http://localhost:8000
@@ -1253,4 +1253,12 @@ def test_a_new_upstream_workflow_and_a_second_open_route_are_reported(tmp_path: 
 
 def test_the_templates_own_rules_need_no_upstream_evidence() -> None:
     template = _SCRIPT_PATH.parents[1] / "src/dev_ready/templates/rules/AGENTS.md.tmpl"
-    assert check_stack_facts._unmapped_fact_bullets(template.read_text(encoding="utf-8")) == []
+    text = template.read_text(encoding="utf-8")
+    assert check_stack_facts._unmapped_fact_bullets(text) == []
+    folded = text.casefold()
+    missing = [
+        claim
+        for claim in check_stack_facts.STACK_FACTS
+        if not check_stack_facts._claim_is_present(claim, folded)
+    ]
+    assert missing == []

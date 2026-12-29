@@ -25,7 +25,7 @@ from pathlib import Path
 GUARD = Path(".agents", "hooks", "guard.py")
 FEATURE_MAP = Path(".agents", "skills", "verify", "scripts", "feature_map.py")
 IMAGE = "postgres:18"
-IMPORT_RULES = ("may not import", "is not the public side", "[max_file_lines]")
+IMPORT_RULES = ("may not import", "is not the public side", "[max_file_lines]", "[hidden_failures]")
 
 DRIVER_MODELS = '''import uuid
 

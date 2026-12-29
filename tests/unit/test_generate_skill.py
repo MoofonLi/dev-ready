@@ -1152,3 +1152,5 @@ def test_update_mode_offers_the_shorter_agents_md_without_losing_the_users_lines
     text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
     assert "Name every line the user added or changed themselves" in text
     assert "Offer the shorter text only when this project has those skills" in text
+    assert "the line on feature folders unless the project has `structure` on" in text
+    assert "whose `code-rules.yml` differs from what it can run" in text

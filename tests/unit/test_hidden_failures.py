@@ -637,7 +637,7 @@ def _skill(tmp_path: Path, name: str) -> str:
     selection = ProjectSelection.from_items(CATALOG, skills=frozenset({"mattpocock"}))
     answers = Answers("app", tmp_path / "app", selection)
     content = build_overlay_content(answers, CATALOG)
-    return content[Path(".agents", "skills", name, "SKILL.md")].decode("utf-8")
+    return content[f".agents/skills/{name}/SKILL.md"].decode("utf-8")
 
 
 def test_verify_sees_the_test_fail_before_the_repair(tmp_path: Path) -> None:

@@ -77,7 +77,6 @@ STACK_FACTS: dict[str, SourceFact] = {
         ".agents/skills/verify/scripts/test_site.py", "cluster_name", "frontend-build"
     ),
     "Mailpit": _file("compose.override.yml", "mailpit:"),
-    "scripts/prestart.sh": _file("backend/scripts/prestart.sh", "alembic upgrade head"),
     "scripts/tests-start.sh": _file("backend/scripts/tests-start.sh", "bash scripts/test.sh"),
     "scripts/generate-client.sh": _file("scripts/generate-client.sh", "generate-client"),
     "scripts/lint.sh": _file(
@@ -100,8 +99,8 @@ STACK_FACTS: dict[str, SourceFact] = {
     "tsc": _file("frontend/package.json", '"build": "tsc -p tsconfig.build.json'),
     "90%": _file(".github/workflows/test-backend.yml", "--fail-under=90"),
     "generated frontend API client": _directory("frontend/src/client"),
-    "client-generation script": _file("frontend/package.json", "generate-client"),
     "generated route tree": _file("frontend/src/routeTree.gen.ts"),
+    "bunx vite build": _file("frontend/package.json", "vite build"),
     "Alembic migration": _directory("backend/app/alembic"),
     "backend tests mirror": _directory("backend/tests"),
     "FastAPI application": _file("backend/app/main.py", "from fastapi import fastapi"),
