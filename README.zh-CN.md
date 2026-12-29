@@ -8,9 +8,9 @@
 
 跟你的 AI 编程工具说你想做什么，dev-ready 就会帮你生成一个马上能跑的 FastAPI + React 应用，而且已经配置好，可以直接和 AI 一起开发。
 
-![同一个 AI 做的两个咖啡店首页，左边没用 dev-ready，右边用了](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-two-agents.png)
+dev-ready 给你的是一个扎实的起点，不是设计工具。它把别人做好的东西整合在一起：[FastAPI 全栈模板](https://github.com/fastapi/full-stack-fastapi-template)、成熟的 AI 工作流程，还有各框架官方的技能；再补上项目长大后需要的东西：拦住危险指令的护栏、AI 说“完成”之前的检查，以及一步步带着你上线。
 
-*一个 AI 扮演咖啡店老板，另一个 AI 帮忙做网站：左边没用 dev-ready，右边用了。两个网站的 12 项功能检查都全部通过。两位不知道哪个是哪个的 AI 评委都更喜欢右边，不过差距很小（满分 40，右边 35、35，左边 33、34）。只有右边附了数据库迁移步骤、通过代码风格与类型检查，还有一道护栏，在模拟测试中拦下了清空数据库的指令。按标价估算，右边建站的 AI 费用约是左边的四倍。两边各只做一次：[完整结果和局限](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/two-agents/results.md)，也看看[其他每一次测试，包括输掉的那次](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（均为英文）。*
+**代价是什么**：用 dev-ready 开发会用掉更多 AI，在我们的小型测试里，按标价算大约是两到四倍，其中不少花在规划、测试和检查上。换来的是底子：一个会继续长大的项目该有的 8 样东西（例如数据库迁移），用了 dev-ready 有 6 样和 7 样，没用的只有 2 样和 4 样。别期待第一版会更好看或更好用：三次新做的网站里，两次两边功能一样好，一次用了 dev-ready 反而比较差；外观则互有输赢。网站做好之后再修改，两边的表现也差不多。如果只是做一个之后不会再改的小网站，你可能不需要它。这些测试每次两边都只做一遍，由 AI 评分：[所有测试和局限](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（英文）。
 
 ## 快速开始
 
@@ -79,7 +79,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 开发流程就是你和 AI 怎么分工，访谈时选一种。
 
 - **`mattpocock`**（默认）— 每一步都由你发起。AI 会一直追问到想法清楚，再动手做、做完检查，可以在一次会话里做完，也可以拆成并行的任务。适合想自己掌控，或想法还很模糊的时候（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-CN.md)）。
-- **`superpowers`** — 你们先把计划定好，AI 就自己做下去，把工作分给全新的助手会话。适合零件很多的大工程（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md)）。
+- **`superpowers`** — 你们先把计划定好，AI 就自己做下去，也可以把工作分给全新的助手会话。适合零件很多的大工程（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-CN.md)）。
 - **`addyosmani`** — AI 先写一份简短规格给你确认，再一小步一小步做，安全、速度和上线检查都顾到。适合真的会有人在用的应用（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-CN.md)）。
 
 ## 让技能保持最新

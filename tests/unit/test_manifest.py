@@ -1661,7 +1661,10 @@ def test_default_manifest_loads_superpowers_executable_paths() -> None:
     assert superpowers.executable == (
         "skills/brainstorming/scripts/start-server.sh",
         "skills/brainstorming/scripts/stop-server.sh",
+        "skills/executing-plans/scripts/task-done",
+        "skills/executing-plans/scripts/task-start",
         "skills/subagent-driven-development/scripts/review-package",
+        "skills/subagent-driven-development/scripts/sdd-repo",
         "skills/subagent-driven-development/scripts/sdd-workspace",
         "skills/subagent-driven-development/scripts/task-brief",
         "skills/systematic-debugging/find-polluter.sh",
@@ -1684,8 +1687,8 @@ def test_default_manifest_loads_superpowers_declarations() -> None:
     )
     assert superpowers.chain == (
         "brainstorming",
-        "using-git-worktrees",
         "writing-plans",
+        "using-git-worktrees",
         ("subagent-driven-development", "executing-plans"),
         "test-driven-development",
         "requesting-code-review",

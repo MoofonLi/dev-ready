@@ -2,6 +2,21 @@
 
 All notable changes to dev-ready are documented here.
 
+## [1.7.5] — 2026-12-29
+
+### Changed
+
+- **Superpowers is now version 7.1.0.** When it shows you the plan, it also asks how to build: "Native", where the AI does every step itself (cheapest and fastest), or "Subagent-driven", where fresh helpers build and check the steps (most thorough). It notes finished steps, so a new conversation can go on from there. The Flow Guide says which one fits.
+- **Newer versions of the other bundled skills**: Matt Pocock's and Addy Osmani's flows, `frontend-design`, `i-have-adhd`, SQLModel, and TanStack Router. Addy Osmani's flow now stops after writing the spec until you confirm it.
+- **The README says what dev-ready is for and what it costs**: a solid base for a project that will grow, not a design tool, for about two to four times as much AI in our small tests.
+- **New projects start from a newer base template**, which fixes a cause of occasional "502" errors on the live site.
+
+### Fixed
+
+- **Superpowers is told to leave files it did not make.** In new projects, a rule tells the AI to keep unknown files in its scratch folder and name them, instead of deleting them with the rest. It is an instruction, not a lock.
+- **`/guide` finds all specs of Addy Osmani's flow**, also the ones in the `spec/` folder.
+- **Addy Osmani's flow no longer sends the AI to a command your project does not have.**
+
 ## [1.7.4] — 2026-12-26
 
 ### Fixed

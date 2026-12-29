@@ -8,9 +8,9 @@
 
 Dites à votre agent de code ce que vous voulez construire. dev-ready vous livre une application FastAPI + React qui tourne, déjà prête pour développer avec l'IA.
 
-![Deux pages d'accueil d'un café créées par la même IA, sans et avec dev-ready](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-two-agents.png)
+dev-ready est une base solide, pas un outil de design. Il réunit le bon travail d'autres personnes, le [modèle full-stack de FastAPI](https://github.com/fastapi/full-stack-fastapi-template), des méthodes de travail avec l'IA déjà établies et les compétences officielles des frameworks, et ajoute ce dont un projet qui grandit a besoin : un garde-fou contre les commandes destructrices, des contrôles avant que l'IA dise « terminé » et une mise en ligne guidée.
 
-*Une IA a joué la propriétaire d'un café, une autre a créé le site, une fois sans dev-ready (à gauche) et une fois avec (à droite). Les deux sites ont réussi les 12 contrôles de fonctionnement. Deux juges IA, qui ne savaient pas lequel était lequel, ont préféré celui de droite, de peu (35 et 35 contre 33 et 34 sur 40). Seul le projet de droite comprenait des migrations de base de données, des contrôles de style et de types réussis et un garde-fou qui a bloqué une commande de suppression de la base lors d'une simulation. Au tarif catalogue, sa création a coûté environ quatre fois autant. Un seul essai de chaque côté : [résultats complets et limites](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/two-agents/results.md), et [tous les autres essais, y compris celui que dev-ready a perdu](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md) (en anglais).*
+**Ce que ça coûte :** créer avec dev-ready consomme plus d'IA : dans nos petits essais, environ deux à quatre fois plus au tarif catalogue. Une bonne part sert à planifier, tester et contrôler. En échange, vous obtenez la base : 6 et 7 des 8 éléments que nous cherchons dans un projet appelé à grandir (comme les migrations de base de données), contre 2 et 4 sans lui. N'attendez pas une première version plus belle ou qui marche mieux : deux nouveaux sites fonctionnaient aussi bien avec que sans lui, un troisième moins bien avec lui, et côté apparence, chacun a gagné à son tour. Les modifications d'un site déjà terminé se sont aussi passées à peu près aussi bien des deux côtés. Pour un petit site que vous ne ferez pas évoluer, vous n'en avez peut-être pas besoin. Ce sont des essais uniques jugés par des IA : [tous les essais et leurs limites](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md) (en anglais).
 
 ## Démarrage rapide
 
@@ -79,7 +79,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 Un flux, c'est la façon dont vous et l'IA vous partagez le travail. Vous en choisissez un pendant l'entretien.
 
 - **`mattpocock`** (par défaut) — Vous lancez chaque étape. L'IA pose des questions jusqu'à ce que l'idée soit claire, puis construit et vérifie, en une session ou en tâches parallèles. Pour garder la main, ou quand l'idée est encore floue ([guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.fr.md)).
-- **`superpowers`** — Vous validez un plan, puis l'IA le déroule seule en confiant des morceaux à de nouvelles sessions d'assistance. Pour les gros chantiers en plusieurs parties ([guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md)).
+- **`superpowers`** — Vous validez un plan, puis l'IA le déroule seule et peut confier des morceaux à de nouvelles sessions d'assistance. Pour les gros chantiers en plusieurs parties ([guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md)).
 - **`addyosmani`** — L'IA écrit une courte spécification à valider, puis construit par petites étapes avec sécurité, rapidité et contrôles de lancement. Pour les applications dont de vrais utilisateurs dépendent ([guide du flux](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.fr.md)).
 
 ## Garder les compétences à jour

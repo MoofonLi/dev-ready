@@ -5,7 +5,7 @@ All version pins live in `src/dev_ready/manifest.json` only (ADR-002). These kin
 | Pin | Auto-bumped? | How it updates |
 |---|---|---|
 | `base_template` (upstream FastAPI template commit) | Yes — `upstream-bump.yml` opens a weekly PR | CI-gated, no manual action |
-| `vendored` (copied skills and Design References) | Yes, except `graphify` — `vendored-bump.yml` opens a monthly PR | Read the copied text before merging; held-back pins below |
+| `vendored` (copied skills and Design References) | Yes, except the pins listed under [Vendored pins moved by hand](#vendored-pins-moved-by-hand) — `vendored-bump.yml` opens a monthly PR | Read the copied text before merging; held-back pins below |
 | Catalog item pins (`components.*.items[].pin`, e.g. `react-doctor`, `knip`) | **No** | Manual review, checklist below |
 | Install requirements (`components.*.items[].install_requirement`, e.g. `graphify` → `graphifyy`, `ast-grep` → `ast-grep-cli`, `prek` → `prek`) | **No** | Manual review, checklist below; `graphify` is bumped together with its vendored commit |
 | Container images (`images`, `gitleaks` and `playwright-mcp`, ADR-039) | **No** | Manual review, [Container images](#container-images-images) below |
@@ -23,6 +23,14 @@ keeps shipping the old pin until a human updates the manifest.
 - **The executable files or links changed**: read them, then update `executable` (ADR-030).
 
 After the decision, set the new commit in `manifest.json` and `THIRD_PARTY_NOTICES.md` and run `scripts/sync_vendored.py`.
+
+## Vendored pins moved by hand
+
+`MANUAL_REPOS` in `scripts/bump_vendored.py` lists the pins the monthly run leaves alone:
+
+- **`Graphify-Labs/graphify`** moves with the `graphifyy` release, see [below](#graphify-install-requirement-plus-vendored-skill).
+- **`fastapi/fastapi`** must not be newer than the FastAPI version in the template's `uv.lock`, or the skill teaches features the project does not have. In December 2026 the skill already described `app.mcp()` (FastAPI 0.169.0) while the template locked 0.165.0. After a `base_template` bump that raises FastAPI, move this pin to the commit of that FastAPI release.
+- **`cloudflare/security-audit-skill`** stays on `8bac42001ddd`. Later versions grew from 11 files (124 KB) to 85 files (2.1 MB) with many Node scripts, which every project that picks the item would carry. Look again when upstream offers a small version, or when the pinned one stops working.
 
 ## Upstream `exclude` and `prune` audit (`77e550a73bb49dd2967622c5ed11bf7a49603c93`)
 

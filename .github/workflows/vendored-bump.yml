@@ -49,9 +49,11 @@ jobs:
             Moves these vendored pins to their newest commit and copies the changed files:
 
             ${{ steps.bump.outputs.moved }}
+
             Held back, a person must look first (empty when there are none):
 
             ${{ steps.bump.outputs.held }}
+
             **Before merging:**
             - [ ] Read the diff under `src/dev_ready/templates/`: these are instructions that users' agents follow, so look for anything unexpected.
             - [ ] CI passes, including `vendored-drift`.

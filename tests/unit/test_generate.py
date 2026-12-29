@@ -287,7 +287,10 @@ def test_superpowers_generation_preserves_declared_executable_modes_only(
     executable_paths = (
         ".agents/skills/brainstorming/scripts/start-server.sh",
         ".agents/skills/brainstorming/scripts/stop-server.sh",
+        ".agents/skills/executing-plans/scripts/task-done",
+        ".agents/skills/executing-plans/scripts/task-start",
         ".agents/skills/subagent-driven-development/scripts/review-package",
+        ".agents/skills/subagent-driven-development/scripts/sdd-repo",
         ".agents/skills/subagent-driven-development/scripts/sdd-workspace",
         ".agents/skills/subagent-driven-development/scripts/task-brief",
         ".agents/skills/systematic-debugging/find-polluter.sh",

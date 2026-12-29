@@ -96,8 +96,8 @@ def test_superpowers_shipped_skills_satisfy_model_invocation_invariant() -> None
         invocation="model",
         chain=(
             "brainstorming",
-            "using-git-worktrees",
             "writing-plans",
+            "using-git-worktrees",
             ("subagent-driven-development", "executing-plans"),
             "test-driven-development",
             "requesting-code-review",

@@ -48,7 +48,7 @@ Describe what you want to build or change in plain words, then type `/grill-with
 
 ### `superpowers`
 
-Describe what you want to build or change in plain words, and the agent starts brainstorming with you on its own. If it does not, type `/brainstorming`. Answer its questions, and approve the design and the written plan when they look right. After that, it works on a separate branch, builds in fresh helper sessions, and checks the result before it reports back. You step in when it asks for a decision.
+Describe what you want to build or change in plain words, and the agent starts brainstorming with you on its own; if it does not, type `/brainstorming`. Answer its questions, and approve the design and the written plan when they look right. With the plan it asks how to build: "Native" (it builds everything itself, cheapest and fastest) or "Subagent-driven" (fresh helper sessions build and check the steps, most thorough, if the coding tool supports them). After that, it works on a separate branch and checks the result before it reports back. You step in when it asks for a decision.
 
 - **First prompt:** the user's own description of what they are building.
 - English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md>
@@ -81,5 +81,5 @@ Give the reason in one everyday sentence, by the flow's title.
 
 
 - `mattpocock` (user-invoked) — A user-driven Engineering Flow that builds in one working session or across parallel worktrees. Chain: `grill-with-docs` → `to-spec` → `to-tickets` → (`implement` or `implement-spec`) → `improve-codebase-architecture`. Also ships `grilling`, `domain-modeling`, `tdd`, `diagnosing-bugs`, `code-review`, `codebase-design`, `setup-matt-pocock-skills`, `wayfinder`, `research`, `prototype`, `wait-what`, `wizard`, and `handoff`.
-- `superpowers` (model-invoked) — A model-driven Engineering Flow whose implementation can fan out across fresh subagents. Chain: `brainstorming` → `using-git-worktrees` → `writing-plans` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`.
+- `superpowers` (model-invoked) — A model-driven Engineering Flow whose implementation can fan out across fresh subagents. Chain: `brainstorming` → `writing-plans` → `using-git-worktrees` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`.
 - `addyosmani` (model-invoked) — A model-driven Engineering Flow spanning specification, implementation, production readiness, and shipping. Chain: `spec-driven-development` → `planning-and-task-breakdown` → `incremental-implementation` → `test-driven-development` → `code-review-and-quality` → `shipping-and-launch`. Also ships `interview-me`, `idea-refine`, and specialist skills for security, performance, and observability.
