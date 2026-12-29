@@ -2,7 +2,7 @@
 
 All notable changes to dev-ready are documented here.
 
-## [1.9.0] — Unreleased
+## [1.9.0] — 2026-12-30
 
 ### Added
 
