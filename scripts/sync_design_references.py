@@ -12,6 +12,11 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT / "scripts"))
+
+from timeout_retry import retry_on_timeout  # noqa: E402
+
 DEFAULT_ITEMS_DOC_PATH = _REPO_ROOT / "skills" / "dev-ready" / "references" / "items.md"
 _REFERENCE_REPO = "VoltAgent/awesome-design-md"
 _REFERENCE_ROOT = Path("design-md")
@@ -186,7 +191,14 @@ def _read_upstream_source(clone_dir: Path) -> tuple[tuple[str, ...], dict[str, s
 
 
 def clone_or_fetch(repo: str, commit: str, target_dir: Path) -> None:
-    """Clone or refresh one GitHub repository and check out its pinned commit."""
+    """Clone or refresh one GitHub repository and check out its pinned commit.
+
+    A download that times out is retried from a fresh clone.
+    """
+    retry_on_timeout(repo, target_dir, lambda: _clone_or_fetch_once(repo, commit, target_dir))
+
+
+def _clone_or_fetch_once(repo: str, commit: str, target_dir: Path) -> None:
     if (target_dir / ".git").is_dir():
         command = ["git", "fetch", "--depth=1", "origin", commit]
         cwd = target_dir
