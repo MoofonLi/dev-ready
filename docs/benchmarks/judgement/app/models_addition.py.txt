@@ -31,3 +31,7 @@ class Booking(BookingBase, table=True):
 
 class BookingPublic(BookingBase):
     id: int
+
+
+class BookingCancel(SQLModel):
+    email: EmailStr = Field(max_length=255)

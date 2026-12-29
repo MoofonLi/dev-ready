@@ -64,3 +64,13 @@ def test_an_unknown_time_or_booking_is_not_found(
     assert client.post(f"{URL}/", json=guest(999999)).status_code == 404
     gone = client.delete(f"{URL}/999999", headers=superuser_token_headers)
     assert gone.status_code == 404
+
+
+def test_a_guest_cancels_only_their_own_booking(
+    client: TestClient, last_table: int
+) -> None:
+    booking = client.post(f"{URL}/", json=guest(last_table)).json()["id"]
+    url = f"{URL}/{booking}/cancel"
+    assert client.post(url, json={"email": "other@example.com"}).status_code == 404
+    assert client.post(url, json={"email": "g1@example.com"}).status_code == 200
+    assert client.get(f"{URL}/slots").json()[0]["tables_left"] == 1

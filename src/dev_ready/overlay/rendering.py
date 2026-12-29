@@ -21,7 +21,7 @@ _ARCHITECTURE_OWNERSHIP = (
 )
 _DOCUMENTATION_GUIDANCE = """## Owner's judgement and architecture
 
-`docs/requirements.md` holds the owner's goals, principles, and requirements; only the owner's own words go in, through `project-goals` (what counts as done), `design-principles` (which working option to take), and `empirical-research` (a costly, unproven assumption). Read `docs/architecture.md` before structural changes; it records the system overview, module boundaries, and dependency rules."""
+`docs/requirements.md` holds the owner's goals, principles, and requirements; only the owner's own words go in, through `project-goals` (what counts as done), `design-principles` (which working option to take; save a lasting rule the owner states, in the same turn), and `empirical-research` (a costly, unproven assumption). Read `docs/architecture.md` before structural changes; it records the system overview, module boundaries, and dependency rules."""
 
 _FLOW_README_PATHS: dict[str, str] = {
     "mattpocock": "flows/mattpocock/readme.md",

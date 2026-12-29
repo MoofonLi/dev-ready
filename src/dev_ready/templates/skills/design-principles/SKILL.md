@@ -20,8 +20,9 @@ A principle covers only the scope written beside it. Never stretch one to a new 
 
 Principles grow out of real decisions. A new project has none, and that is right: never suggest starter principles.
 
-- When the owner decides or corrects something that will clearly come back, propose one exact sentence: "Shall I keep this for all later booking changes: prefer one extra tap over an accidental reservation?"
-- Save it only after a clear yes to that sentence, as `- P1. <sentence> (Owner, YYYY-MM-DD; <what it covers>)`.
+- When the owner states a lasting rule in their own words ("always", "from now on", "on every screen"), that is their yes: save it in those words and tell them in one line.
+- When the owner decides or corrects something that will clearly come back without saying so, propose one exact sentence: "Shall I keep this for all later booking changes: prefer one extra tap over an accidental reservation?"
+- Save your sentence only after a clear yes to it. Either way it is one line: `- P1. <sentence> (Owner, YYYY-MM-DD; <what it covers>)`.
 - Silence, accepting the finished work, choosing the same thing twice, or a one-off ("skip it for now") is not a yes. Follow such a decision this once, and leave the file alone.
 - Never present your own opinion as the owner's. Say "I recommend", not "your principle".
 

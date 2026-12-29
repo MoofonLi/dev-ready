@@ -6,6 +6,7 @@ from sqlmodel import col, select
 from app.api.deps import SessionDep, get_current_active_superuser
 from app.models import (
     Booking,
+    BookingCancel,
     BookingCreate,
     BookingPublic,
     Message,
@@ -44,6 +45,26 @@ def create_booking(session: SessionDep, booking_in: BookingCreate) -> Any:
     session.commit()
     session.refresh(booking)
     return booking
+
+
+@router.post("/{id}/cancel")
+def cancel_own_booking(session: SessionDep, id: int, body: BookingCancel) -> Message:
+    """
+    A guest cancels with the booking number and the email used for it.
+    """
+    booking = session.exec(
+        select(Booking).where(Booking.id == id).with_for_update()
+    ).first()
+    if not booking or booking.email != body.email:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    slot = session.exec(
+        select(TableSlot).where(TableSlot.id == booking.slot_id).with_for_update()
+    ).one()
+    slot.tables_left += 1
+    session.add(slot)
+    session.delete(booking)
+    session.commit()
+    return Message(message="Booking cancelled")
 
 
 @router.delete("/{id}", dependencies=[Depends(get_current_active_superuser)])
