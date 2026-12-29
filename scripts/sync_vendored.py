@@ -18,10 +18,13 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT / "src"))
+if str(_REPO_ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT / "scripts"))
 
 from dev_ready.errors import ManifestError  # noqa: E402
 from dev_ready.manifest.loader import load_manifest  # noqa: E402
 from dev_ready.manifest.models import VendoredPin  # noqa: E402
+from timeout_retry import retry_on_timeout  # noqa: E402
 
 
 def build_path_mappings(
@@ -78,8 +81,13 @@ def clone_or_fetch(repo: str, commit: str, target_dir: Path) -> None:
 
     Uses `git clone --filter=blob:none --no-checkout` + `git checkout <commit>`.
     If `target_dir` already exists and contains a valid git repo, fetch instead
-    of re-cloning. Raises `RuntimeError` on non-zero git exit codes.
+    of re-cloning. A download that times out is retried from a fresh clone.
+    Raises `RuntimeError` on non-zero git exit codes or repeated timeouts.
     """
+    retry_on_timeout(repo, target_dir, lambda: _clone_or_fetch_once(repo, commit, target_dir))
+
+
+def _clone_or_fetch_once(repo: str, commit: str, target_dir: Path) -> None:
     url = f"https://github.com/{repo}.git"
     if (target_dir / ".git").is_dir():
         res = subprocess.run(
