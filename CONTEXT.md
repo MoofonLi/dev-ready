@@ -315,8 +315,25 @@ agent's environment blocks edits to generated client/route files, gates
 destructive database-reset and Git history/worktree-wiping commands, blocks
 high-slop patterns in changed code, runs fast turn-end lint checks locally or
 through a running Docker container, and enforces [[Project Guard Rules]]
-rather than relying on prose reminders alone (ADR-036, amended by ADR-037).
+rather than relying on prose reminders alone (ADR-036, amended by ADR-037 and
+ADR-043). The same rules run in agent hooks, in the [[Verify Skill]], and in
+[[Code Rules on GitHub]].
 _Avoid_: sticky-note rules, pre-commit config, manual lint reminder
+
+**Code Rules on GitHub**:
+The `.github/workflows/code-rules.yml` workflow of a generated project, which
+runs the [[Agent Guard Hooks]]' rules, the linters, and the type checks on every
+pull request and every push to the main branch (ADR-043). It shows a red cross;
+only branch protection, which the owner turns on, stops a merge.
+_Avoid_: merge gate, enforced CI, guard server
+
+**Feature Folder**:
+The place where a new feature of a generated project lives:
+`backend/app/features/<name>/` with `models.py`, `service.py`, and `routes.py`,
+plus `backend/tests/features/<name>/` and `frontend/src/components/<Name>/`. Its
+`service` and `models` are its public side; everything else is internal
+(ADR-043). The template's own users and items stay where they are.
+_Avoid_: module, domain package, app, plugin
 
 **Project Guard Rules**:
 The user-owned, declarative set of project-specific deterministic checks
@@ -343,8 +360,9 @@ Overlay content every generated project receives unconditionally: `AGENTS.md`,
 `.bob/skills -> ../.agents/skills`, the [[Agent Guard Hooks]], [[Project Guard Rules]],
 the [[Deploy Skill]], the [[Verify Skill]], the [[Start Script]], the [[Guide Skill]],
 the [[Browser Tool]] configuration, the [[Stack Skills]], `README.md`, `docs/architecture.md`,
-`docs/requirements.md`, and `.dev-ready.json` (v6) (ADR-032, ADR-034, ADR-036,
-ADR-037, ADR-038, ADR-039).
+`docs/requirements.md`, [[Code Rules on GitHub]], the empty home of every
+[[Feature Folder]], and `.dev-ready.json` (v6) (ADR-032, ADR-034, ADR-036,
+ADR-037, ADR-038, ADR-039, ADR-043).
 _Avoid_: always-on item, implicit default, base overlay, core set
 
 **Canonical Content**:

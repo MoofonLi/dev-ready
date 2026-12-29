@@ -2,6 +2,7 @@
 
 - Status: **Accepted** (2026-12-24, CEO Moofon approved the direction and delegated the details). Targets v1.7.3.
 - Amends: ADR-032 (dev-ready no longer follows upstream's tracked `.env`), ADR-022 (one named exception for application source, below), ADR-034 (`/deploy` never needs a `.env` in Git), and ADR-039 / ADR-041 (one more permitted line in `compose.override.yml`; host ports there stay untouched).
+- Amended by [ADR-043](adr-043-rules-that-hold-as-a-project-grows.md): a third exact edit, one call in `backend/app/alembic/env.py`.
 - Binding: ADR-002, ADR-006, ADR-023 (a line that upstream renames or drops fails loudly), ADR-031, and ADR-037.
 
 ## Context
