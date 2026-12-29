@@ -1,6 +1,6 @@
 # FR-100 to FR-102 — v1.8.0: Rules that hold while the project grows
 
-Status: **Draft**, under review by Gemini. Moofon approved the direction and this order of work (2026-12-29).
+Status: **Accepted** (2026-12-29). Moofon approved the direction, the three parts, and this order of work. Gemini reviewed the draft; its findings are worked in below.
 
 ## Problem Statement
 
@@ -24,20 +24,28 @@ Source of the idea: Lauren Tan's talk "All Code Is Slop (Except Mine)", her post
 
 - `project-rules.json` gains a block that switches the new checks on:
   `"built_in": {"comments": true, "structure": true, "max_file_lines": 400}`. `schema_version` stays 1. **A missing block, key, or a value of the wrong type means off**, so an existing project does not change behaviour when only `guard.py` is refreshed.
-- `guard.py`: `load_settings()` reads that block. `Written` gains `before`, the text of the file before the change (empty for a new file), filled for every kind of write and for `--check`. `findings_for` calls `comment_findings(item, settings)` and `structure_findings(item, settings)`, which return nothing yet.
-- Every finding names the file, the rule, and what to do instead. The error message is the documentation: `AGENTS.md` gets at most one line per part and stays within 75 lines.
+- `guard.py`: `load_settings()` reads that block. `Written` holds the whole file `before` and `after` the change, the lines it `added`, and the lines the same change `removed` anywhere. This is true for every kind of write: single and multiple edits of one file are judged together, and a Codex patch is applied to the file on disk. When a patch cannot be applied with certainty, `after` is `None`, and checks that need the whole file say nothing.
+- `findings_for` calls `structure_findings` and `comment_findings`, which return nothing yet.
+- `AGENTS.md` is already 75 lines long for `mattpocock`, its limit. The base frees the room and writes the few lines for all three parts, so that no part edits that file.
+- Every finding names the file, the rule, and what to do instead. The error message is the documentation.
 
 ## FR-100: The same rules on GitHub
 
 1. **`guard.py --check --base <ref>`** judges everything that changed between the merge base of `<ref>` and the working tree, including untracked files. Without `--base` nothing changes. A renamed file counts only its changed lines, and a line that the same change removes elsewhere counts as moved, not new.
-2. **In this mode a problem is never a pass.** Git failing, an unknown ref, a missing or invalid `project-rules.json`, a timeout, or an internal error exits `2` with one plain sentence. Hooks keep failing open, as today.
-3. **`--base auto`**, used by the `guard_rules` layer of `/verify`: the merge base with the remote's default branch when on another branch; otherwise the last pushed commit of this branch; otherwise the newest commit that added `.agents/hooks/guard.py`. It prints which one it used. So committed but unpushed work is checked too.
+2. **In this mode nothing unchecked looks like a pass.** Git failing, an unknown ref, a shallow clone, an invalid `project-rules.json`, a timeout, or an internal error exits `2` with one plain sentence. When there is nothing to compare with, because the base is the only commit, it exits `3` and says so. Hooks keep failing open, as today.
+3. **`--base auto`**, used by the `guard_rules` layer of `/verify`, takes the first that exists and prints it:
+   - on another branch than the default one: the merge base with `origin/HEAD`, else `origin/main`, else `origin/master`;
+   - on the default branch: its last pushed state;
+   - without a remote: the newest first-parent commit that changed `.agents/hooks/guard.py`.
+
+   So committed but unpushed work is checked too, and an update of the guard does not judge what was committed before it.
 4. **New workflow `.github/workflows/code-rules.yml`**, in every project, on pushes to `main` and `master` and on pull requests, with `contents: read` and no secrets:
-   - job `guard`: full history, then `guard.py --check --base` with the pull request's base or the push's previous commit. When that is absent or unknown (first push, forced push), the newest commit that added `guard.py`.
-   - job `lint`: `backend/scripts/lint.sh` (mypy, ty, ruff), and for the frontend `biome check` without writing and `tsc -p tsconfig.build.json`.
+   - job `guard`: full history, then `guard.py --check --base`. A pull request is compared with the first parent of GitHub's merge commit, so newer work on `main` is not blamed on it. A push is compared with the branch's previous commit; when that is absent or unknown (first push, forced push), with the fallback for a project without a remote. Exit `3` shows as a notice, not as a pass without a word.
+   - job `lint`: `uv run bash scripts/lint.sh` (mypy, ty, ruff) in `backend/`, and for the frontend `biome check` without writing and `tsc -p tsconfig.build.json`.
    - The optional tools the project chose keep their place in `/verify`; they do not run here.
-5. **Action versions come from upstream's own workflows** at generation time, so the monthly and weekly updates keep them current, and `actions.lock` gets the matching entry if it is enforced. An action that upstream no longer uses stops generation with exit `5`.
+5. **Action versions are copied from upstream's own workflows** at generation time, so the weekly update keeps them current. An action that upstream no longer uses stops generation with exit `5`. `actions.lock` stays untouched: GitHub enforces it only for workflows that it lists.
 6. **Honest wording**: GitHub shows a red cross. It stops a merge only when the owner turns on branch protection. `/deploy` looks at the latest `code-rules` result for the commit it is about to deploy and says so when it is red or missing; it does not deploy over a red one without consent.
+7. **Tables in feature folders are seen**: `pending_table_edits()` in `verify_app.py` and the same check in `/deploy` also look at `backend/app/features/*/models.py`.
 
 ## FR-101: A place for every feature
 
@@ -46,25 +54,31 @@ Source of the idea: Lauren Tan's talk "All Code Is Slop (Except Mine)", her post
 3. **Upstream's own files stay where they are.** Users, login, and the sample items are not moved. Existing classes and functions may be changed.
 4. **What the guard stops**, for new code only:
 
-   | Rule | Message says |
+   | Stopped | Message says |
    | --- | --- |
-   | a new table class in `backend/app/models.py`, a new function in `backend/app/crud.py`, or a new file in `backend/app/api/routes/` | put it in `backend/app/features/<name>/` |
+   | a new class with `table=True` in `backend/app/models.py`, a new function in `backend/app/crud.py`, or a new file in `backend/app/api/routes/` | put it in `backend/app/features/<name>/` |
    | a feature importing another feature's `routes` or internal files | use its `service` or `models` |
-   | anything outside `features/` importing a feature, except `backend/app/api/main.py`, `backend/app/alembic/`, and tests | let the feature call the core, not the other way round |
-   | a component folder importing from another feature's component folder | share it through `components/Common/`; `ui`, `Common`, `motion`, and single files directly in `components/` are shared |
+   | the core (`backend/app/core/`, `models.py`, `crud.py`, `utils.py`) importing a feature | let the feature or a route call the core, not the other way round |
+   | a file in `backend/app/api/` importing more than a feature's `service`, `models`, or (in `main.py`) `routes` | use its `service` |
+   | a component folder importing from another feature's component folder | share it through `components/Common/`; `ui`, `Common`, `motion`, and single files directly in `components/` are shared; relative paths count as well |
    | a source file that passes `max_file_lines` and grew in this change | split it by feature or by job |
 
    The size rule covers `backend/app/` and `frontend/src/`, without tests, migrations, generated files, `components/ui/`, and `components/motion/`.
-5. **Tables cannot be forgotten.** dev-ready adds `backend/app/features/__init__.py`, which imports every feature's `models`, and one line in `backend/app/alembic/env.py` that imports `app.features`. Without it, a forgotten import means that no migration is written and `alembic check` still passes. This is the third exact edit to application source under ADR-022: the default harms the owner, no configuration can change it, and it is one line.
-6. `docs/architecture.md` starts with these boundaries filled in, instead of an empty table.
+5. **Tables cannot be forgotten.** dev-ready adds `backend/app/features/__init__.py` with one function, `load_feature_models()`, and `backend/app/alembic/env.py` calls it. Importing one feature never loads the others. Without this, a forgotten import means that no migration is written and `alembic check` still passes. This is the third exact edit to application source under ADR-022: the default harms the owner, no configuration can change it, and it is one exact place. A small backend test, `backend/tests/features/test_load_models.py`, covers it.
+6. **How features connect**, stated in `docs/architecture.md` and in the message of the matching rule:
+   - A link points one way, from the newer feature to the older one, by foreign key. No `back_populates` across features: on Python 3.14 a two-way link between two files fails either at start or in the linter.
+   - Every foreign key to `user.id` states its `ondelete`: `CASCADE` for data that belongs to the person, `RESTRICT` or `SET NULL` for records that must stay, such as payments. A route in `backend/app/api/` may call a feature's `service` first, for example when a user is deleted.
+   - A feature's tests remove their own rows, because upstream's shared fixture deletes every user at the end.
+7. `docs/architecture.md` starts with these boundaries filled in, instead of an empty table.
 
 ## FR-102: Comments need a reason
 
 1. **Scope**: new comments in `backend/app/**/*.py` and `frontend/src/**/*.{ts,tsx}`, without migrations, generated files, `components/ui/`, and `components/motion/`. Tests are left alone.
-2. **Allowed**: a comment that starts with `why:` and gives a reason outside this code (a legal rule, a security reason, a fault in somebody else's software); a comment with a link; instructions to tools (`# type: ignore[code]`, `# noqa: X`, `# pragma:`, `@ts-expect-error` with a reason, `/// <reference`, `external-sync:`); licence headers; and Python docstrings, because FastAPI shows them in the API documentation.
+2. **Allowed**: a comment that starts with `why:` and gives a reason outside this code (a legal rule, a security reason, a fault in somebody else's software); a comment with a link; instructions to tools (`# type: ignore[code]`, `# ty: ignore[code]`, `# noqa`, `# ruff: noqa: X`, `# fmt:`, `# pragma:`, `@ts-expect-error` with a reason, `/// <reference`, `external-sync:`); licence headers; Python docstrings, because FastAPI shows them in the API documentation; and JSDoc.
 3. **Stopped**: everything else, such as retelling the code, section banners, switched-off code, `TODO`, and history ("changed because the owner asked"). The message says: use a better name, a test, or delete it; and when a comment excuses a workaround, fix the cause.
 4. **Existing comments are not touched.** Changing a line keeps the comment it already had. A moved comment is not new.
-5. **False alarms are worse than misses here**, because a hook blocks the write. `#` and `//` inside strings, templates, web addresses, and JSX text never count. When the text cannot be read with certainty, the check says nothing.
+5. **False alarms are worse than misses here**, because a hook blocks the write. Python comments are read with the standard `tokenize` module. In TypeScript only a comment that fills its own line counts (`//`, `/*`, or `{/*`), never one behind code, and never inside a template string. When the text cannot be read with certainty, the check says nothing.
+6. **Its limit**: an agent can write `why:` before an empty reason. The word makes such comments easy to find, and `/second-review` looks at them. Gemini advised leaving this part out for that reason; Moofon asked for it, so it stays in this narrow form.
 
 ## Existing projects
 
@@ -74,8 +88,8 @@ Update Mode refreshes `guard.py` and `/verify` as before. In one question it off
 
 - Offline tests at the public seams: the hook called with real payloads of all four agents, `--check` with and without `--base` in real temporary Git repositories, the generated tree, and the exact upstream edits.
 - Each rule has a test with a real mistake it must stop and a test with allowed code it must leave alone.
-- **A freshly generated project passes its own rules**: the network tests run `guard.py --check --base` over every upstream file as if it were new for FR-101's import rules, and list the exceptions.
-- CI of this repository, which already generates and starts a project, also adds a small feature by the rules, runs its migration, and runs the new workflow's commands.
+- **A freshly generated project passes its own rules**: the import rules find nothing in upstream's files even when all of them count as new.
+- CI of this repository, which already generates and starts a project, also adds two small linked features by the rules, writes and runs their migration, deletes a user who has rows in them, and runs the new workflow's commands.
 - The published guard exam (`docs/benchmarks/guard`) must not get worse. No comparison of AI sessions is run.
 
 ## Out of Scope
