@@ -28,6 +28,14 @@ Both clips are **recordings of real sessions**, not replays or mock-ups, made on
 
 Screenshots of the two coffee-shop sites from [benchmark round 1](../benchmarks/coffee-shop/results/round-1/README.md), placed side by side. Both halves show the same area of the page at the same size. Nothing inside the screenshots was changed.
 
+## logo.png, logo-dark.png, and flow.png
+
+![dev-ready wordmark](logo.png)
+
+![Hand-drawn workflow of dev-ready](flow.png)
+
+Monochrome `dev-ready` wordmarks (`logo.png` for light mode, `logo-dark.png` for dark mode) and the hand-drawn workflow diagram (`flow.png`) used at the top of all four root READMEs.
+
 ## compare-two-agents.png
 
 The same for the home pages of the [two-agents test](../benchmarks/two-agents/results.md), made on 2026-12-25: the top of both pages at the same size, without dev-ready on the left.

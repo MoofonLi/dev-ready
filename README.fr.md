@@ -1,12 +1,12 @@
-# dev-ready
+# <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/logo-dark.png"><img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/logo.png" height="36" alt="dev-ready"></picture>
 
-[![CI](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/dev-ready)](https://pypi.org/project/dev-ready/) [![Downloads](https://img.shields.io/pypi/dm/dev-ready)](https://pypistats.org/packages/dev-ready)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE)
+[![CI](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/dev-ready)](https://pypi.org/project/dev-ready/) [![Downloads](https://img.shields.io/pypi/dm/dev-ready)](https://pypistats.org/packages/dev-ready) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE)
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/README.md) | **Français** | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/README.zh-CN.md) | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/README.zh-TW.md)
 
 Dites à votre agent de code ce que vous voulez construire. dev-ready vous livre une application FastAPI + React qui tourne, déjà prête pour développer avec l'IA.
+
+<p><img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/flow.png" width="760" alt="Fonctionnement de dev-ready : Prompt (flow + tools) vers App (FastAPI + React), puis Build (features + map) et Check (guard + /verify) en boucle pour chaque fonctionnalité, puis Ship (CI + /deploy)"></p>
 
 dev-ready est une base solide, pas un outil de design. Il réunit le bon travail d'autres personnes, le [modèle full-stack de FastAPI](https://github.com/fastapi/full-stack-fastapi-template), des méthodes de travail avec l'IA déjà établies et les compétences officielles des frameworks, et ajoute ce dont un projet qui grandit a besoin : un garde-fou contre les commandes destructrices, des contrôles avant que l'IA dise « terminé » et une mise en ligne guidée.
 
