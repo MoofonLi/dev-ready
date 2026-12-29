@@ -8,9 +8,9 @@
 
 Tell your coding agent what you want to build. dev-ready gives you a running FastAPI + React app, already set up for building with AI.
 
-![Two coffee-shop home pages made by the same AI, without and with dev-ready](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-two-agents.png)
+dev-ready is a solid starting point, not a design tool. It combines good work by others, the [FastAPI full-stack template](https://github.com/fastapi/full-stack-fastapi-template), established AI workflows, and the frameworks' own skills, and adds what a growing project needs: a guard against destructive commands, checks before the AI says "done", and a guided launch.
 
-*One AI played a coffee-shop owner, another built the website, once without dev-ready (left) and once with it (right). Both sites passed all 12 function checks. Two AI judges who did not know which was which preferred the right one, by a small margin (35 and 35 against 33 and 34 of 40). Only the right project included database migrations, passing lint and type checks, and a guard that rejected a simulated database deletion command. Its builder cost about four times as much at list prices. One try each: [full results and limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/two-agents/results.md), and [every other test, also the one dev-ready lost](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md).*
+**What it costs:** building with dev-ready uses more AI, about two to four times as much in our small tests, because the AI asks, plans, tests, and checks more. In return you get the foundation: 6 and 7 of the 8 things we look for in a project that will grow (such as database migrations and tests), against 2 and 4 without it. Don't expect a better-looking or better-working first version: the sites worked equally well in three tests and worse with dev-ready in one, and looks went both ways. For a small site you won't develop further, you may not need it. These were single tries judged by AIs: [every test and its limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md).
 
 ## Quick start
 

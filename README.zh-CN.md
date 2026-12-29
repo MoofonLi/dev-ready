@@ -8,9 +8,9 @@
 
 跟你的 AI 编程工具说你想做什么，dev-ready 就会帮你生成一个马上能跑的 FastAPI + React 应用，而且已经配置好，可以直接和 AI 一起开发。
 
-![同一个 AI 做的两个咖啡店首页，左边没用 dev-ready，右边用了](https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/compare-two-agents.png)
+dev-ready 给你的是一个扎实的起点，不是设计工具。它把别人做好的东西整合在一起：[FastAPI 全栈模板](https://github.com/fastapi/full-stack-fastapi-template)、成熟的 AI 工作流程，还有各框架官方的技能；再补上项目长大后需要的东西：拦住危险指令的护栏、AI 说“完成”之前的检查，以及一步步带着你上线。
 
-*一个 AI 扮演咖啡店老板，另一个 AI 帮忙做网站：左边没用 dev-ready，右边用了。两个网站的 12 项功能检查都全部通过。两位不知道哪个是哪个的 AI 评委都更喜欢右边，不过差距很小（满分 40，右边 35、35，左边 33、34）。只有右边附了数据库迁移步骤、通过代码风格与类型检查，还有一道护栏，在模拟测试中拦下了清空数据库的指令。按标价估算，右边建站的 AI 费用约是左边的四倍。两边各只做一次：[完整结果和局限](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/two-agents/results.md)，也看看[其他每一次测试，包括输掉的那次](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（均为英文）。*
+**代价是什么**：用 dev-ready 开发会用掉更多 AI，在我们的小型测试里大约是两到四倍，因为 AI 会多问、多规划、多测试、多检查。换来的是底子：一个会继续长大的项目该有的 8 样东西（例如数据库迁移和测试），用了 dev-ready 有 6 样和 7 样，没用的只有 2 样和 4 样。别期待第一版会更好看或更好用：三次测试里两边功能一样好，有一次用了 dev-ready 反而比较差；外观则互有输赢。如果只是做一个之后不会再改的小网站，你可能不需要它。这些测试每次两边都只做一遍，由 AI 评分：[所有测试和局限](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（英文）。
 
 ## 快速开始
 
