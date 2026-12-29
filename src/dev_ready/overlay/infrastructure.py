@@ -48,6 +48,17 @@ _BROWSER_TOOL_PATHS = (
     (Path("browser", "bob-mcp.json"), Path(".bob", "mcp.json")),
 )
 
+# A place for every feature (FR-101): the package that new features go into, the function
+# that shows their tables to Alembic, and its test.
+_FEATURE_PACKAGE_PATHS = tuple(
+    (Path("backend", *parts), Path("backend", *parts))
+    for parts in (
+        ("app", "features", "__init__.py"),
+        ("tests", "features", "__init__.py"),
+        ("tests", "features", "test_load_models.py"),
+    )
+)
+
 _DOCUMENTATION_SCAFFOLD_PATHS = (
     (Path("docs", "architecture.md.tmpl"), Path("docs", "architecture.md")),
     (Path("docs", "requirements.md.tmpl"), Path("docs", "requirements.md")),
@@ -72,6 +83,11 @@ def start_script_paths() -> tuple[tuple[Path, Path], ...]:
 def browser_tool_paths() -> tuple[tuple[Path, Path], ...]:
     """Return the Browser Tool launcher and per-agent MCP configs shipped in every project."""
     return _BROWSER_TOOL_PATHS
+
+
+def feature_package_paths() -> tuple[tuple[Path, Path], ...]:
+    """Return the backend files that give every new feature its place."""
+    return _FEATURE_PACKAGE_PATHS
 
 
 def documentation_scaffold_paths() -> tuple[tuple[Path, Path], ...]:

@@ -9,6 +9,7 @@ from dev_ready.inspection import AGENT_SKILL_LINKS, REQUIRED_UPSTREAM_PATHS
 from dev_ready.overlay.infrastructure import (
     agent_guard_hook_paths,
     browser_tool_paths,
+    feature_package_paths,
     start_script_paths,
     infrastructure_skill_paths,
 )
@@ -63,6 +64,7 @@ def materialize_project_structure(
         *agent_guard_hook_paths(),
         *start_script_paths(),
         *browser_tool_paths(),
+        *feature_package_paths(),
     ):
         (root / destination).parent.mkdir(parents=True, exist_ok=True)
         (root / destination).write_text("{}", encoding="utf-8")

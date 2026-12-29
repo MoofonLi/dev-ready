@@ -19,6 +19,7 @@ from dev_ready.overlay.infrastructure import (
     agent_guard_hook_paths,
     browser_tool_paths,
     documentation_scaffold_paths,
+    feature_package_paths,
     infrastructure_skill_paths,
     start_script_paths,
 )
@@ -77,7 +78,11 @@ def build_overlay_content(
         collect(templates_root.joinpath(*source.parts), destination)
     for source, destination in agent_guard_hook_paths():
         add(templates_root.joinpath(*source.parts), destination)
-    for source, destination in (*start_script_paths(), *browser_tool_paths()):
+    for source, destination in (
+        *start_script_paths(),
+        *browser_tool_paths(),
+        *feature_package_paths(),
+    ):
         add(templates_root.joinpath(*source.parts), destination)
 
     selected_vendored_repos: set[str] = set()
