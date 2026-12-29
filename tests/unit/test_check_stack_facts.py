@@ -36,6 +36,8 @@ compose.yml compose.override.yml
 fastapi/full-stack-fastapi-template
 tsconfig.build.json
 deployment.md deployment-docker-compose.md FastAPI Cloud
+models.py service.py routes.py docs/architecture.md
+A comment that must stay starts with `why:`
 """
 
 
@@ -357,6 +359,7 @@ strict = true
     )
     _write_verify_sources(project)
     _write_start_sources(project)
+    _write_growth_rule_sources(project)
     if env_email is not None:
         (project / ".env.example").write_bytes((project / ".env").read_bytes())
     for relative, replacements in UPSTREAM_EDITS.items():
@@ -411,6 +414,18 @@ def _write_start_sources(project: Path) -> None:
     runner = project / ".agents" / "start" / "start_app.py"
     runner.parent.mkdir(parents=True)
     runner.write_text(_START_RUNNER_TEXT, encoding="utf-8")
+
+
+def _write_growth_rule_sources(project: Path) -> None:
+    for relative, text in {
+        "docs/architecture.md": "`backend/app/features/<name>/`: `service.py` (queries and rules), "
+        "`routes.py` (its API)\n",
+        "backend/app/features/__init__.py": 'root.glob("*/models.py")\n',
+        ".agents/hooks/guard.py": '"a comment must give a reason"\n',
+    }.items():
+        target = project / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
 
 
 def _write_verify_sources(project: Path) -> None:

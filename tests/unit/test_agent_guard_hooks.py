@@ -483,7 +483,7 @@ def test_stop_honours_the_continuation_flag(project: Path, tmp_path: Path, agent
 
 @pytest.mark.parametrize("agent", STOP_AGENTS)
 def test_stop_allows_outside_a_git_repository(project: Path, tmp_path: Path, agent: str) -> None:
-    (project / "backend" / "app").mkdir(parents=True)
+    (project / "backend" / "app").mkdir(parents=True, exist_ok=True)
     (project / "backend" / "app" / "bad.py").write_text("BAD\n", encoding="utf-8")
     env = _tool_path_env(tmp_path, ruff=RUFF_STUB)
 

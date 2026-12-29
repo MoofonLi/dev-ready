@@ -130,6 +130,14 @@ STACK_FACTS: dict[str, SourceFact] = {
     "pytest with coverage": _file("backend/scripts/test.sh", "coverage run -m pytest"),
     "biome check ./": _file("frontend/package.json", '"@biomejs/biome"'),
     "biome format --write ./": _file("frontend/package.json", '"@biomejs/biome"'),
+    # A place for every feature (FR-101) and comments with a reason (FR-102).
+    "docs/architecture.md": _file("docs/architecture.md", "backend/app/features/<name>/"),
+    "models.py": _file("backend/app/features/__init__.py", "*/models.py"),
+    "service.py": _file("docs/architecture.md", "`service.py` (queries and rules)"),
+    "routes.py": _file("docs/architecture.md", "`routes.py` (its API)"),
+    "A comment that must stay starts with `why:`": _file(
+        ".agents/hooks/guard.py", "a comment must give a reason"
+    ),
 }
 
 
@@ -681,7 +689,7 @@ _EMAIL_IN_BACKTICKS = re.compile(r"`([^`\s@]+@[^`\s]+)`")
 
 _FACT_SECTIONS = frozenset({"Stack", "Commands", "Repo layout", "Standards Source"})
 _NON_FACTUAL_CAPITALIZED_TERMS = frozenset(
-    {"A", "First", "Never", "Passing", "Site", "Test", "The", "When"}
+    {"A", "First", "Name", "Never", "New", "Passing", "Site", "Test", "The", "When", "Write"}
 )
 _NON_FACTUAL_LOWERCASE_FACTS = frozenset({"hand-edit", "local-dev", "type-check"})
 _NON_FACTUAL_INTRO_FACTS = frozenset(
@@ -820,6 +828,31 @@ _NON_FACTUAL_LOWERCASE_WORDS = frozenset(
         "prove",
         "that",
         "healthy",
+        # The rules for new features and for comments.
+        "features",
+        "get",
+        "their",
+        "own",
+        "folders",
+        "name",
+        "src",
+        "components",
+        "how",
+        "may",
+        "connect",
+        "in",
+        "no",
+        "retells",
+        "code",
+        "excuses",
+        "workaround",
+        "better",
+        "fix",
+        "cause",
+        "gives",
+        "reason",
+        "outside",
+        "this",
     }
 )
 _CAPITALIZED_TERM = re.compile(r"\b[A-Z][A-Za-z0-9]*(?:[/-][A-Za-z0-9]+)*\b")

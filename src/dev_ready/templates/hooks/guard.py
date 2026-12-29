@@ -27,9 +27,11 @@ a broken hook must never lock the user out of their own project.
 from __future__ import annotations
 
 import argparse
+import ast
 import io
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -37,7 +39,9 @@ import subprocess
 import sys
 import time
 import tokenize
+import warnings
 from dataclasses import dataclass, field, replace
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Literal
 
@@ -1611,9 +1615,226 @@ def rule_findings(item: Written, rules: list[Rule]) -> list[str]:
     ]
 
 
+APP = "backend/app/"
+FEATURES = "backend/app/features/"
+API = "backend/app/api/"
+CORE = re.compile(r"backend/app/(?:core/.+|models|crud|utils)\.py")
+NEW_ROUTE = re.compile(r"backend/app/api/routes/(?!__init__\.py$).+\.py")
+COMPONENTS = "frontend/src/components/"
+SHARED_COMPONENTS = frozenset({"ui", "Common", "motion"})
+PUBLIC_SIDE = frozenset({"service", "models"})
+UNSIZED = re.compile(
+    r"backend/app/alembic/.*|frontend/src/components/(?:ui|motion)/.*"
+    r"|(?:.*/)?(?:tests?|__tests__)/.*|(?:.*/)?test_[^/]*\.py|.*\.(?:test|spec|gen)\.tsx?"
+)
+TS_IMPORT = re.compile(
+    r"(?:^|;)[ \t]*(?:import|export)\b(?:[\w$*{}\s,]*?\bfrom)?\s*[\"']([^\"'\n]+)[\"']"
+    r"|\bimport\s*\(\s*[\"'`]([^\"'`\n]+)[\"'`]",
+    re.MULTILINE,
+)
+BARE_EXCEPT = re.compile(r"^([ \t]*except\*?[ \t]+)([^(:\n]+,[^:\n]+):", re.MULTILINE)
+MISPLACED_REASON = (
+    "[structure] new {kind} {names} belongs in backend/app/features/<name>/{file}, not in this "
+    "shared file. Changing or renaming what is already here is fine."
+)
+TABLE_HINT = " A foreign key to user.id states its ondelete (docs/architecture.md)."
+ROUTE_REASON = (
+    "[structure] a new route file belongs in backend/app/features/<name>/routes.py. Include its "
+    "router in backend/app/api/main.py."
+)
+CORE_REASON = (
+    "[structure] shared code may not import the feature {names}. Let the feature, or a route in "
+    "backend/app/api/, call this code instead. A link between tables is a foreign key in the "
+    "feature, without back_populates."
+)
+PUBLIC_REASON = (
+    "[structure] {names} is not the public side of that feature. Import its `service` or `models` "
+    "instead, and add what is missing to its `service`."
+)
+COMPONENT_REASON = (
+    "[structure] a component folder may not import from another feature's folder ({names}). Move "
+    "what both need to frontend/src/components/Common/, or let a page in frontend/src/routes/ "
+    "combine them."
+)
+SIZE_REASON = (
+    "[max_file_lines] {count} lines, and the limit is {limit}. Split the file by feature or by "
+    "job, and do not add to it before that."
+)
+
+
+def parse_python(text: str) -> ast.Module | None:
+    # This script may run on an older Python than the backend's 3.14, whose formatter
+    # writes `except A, B:` without brackets.
+    for source in (text, BARE_EXCEPT.sub(r"\1(\2):", text)):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                return ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            continue
+    return None
+
+
+def _tables(tree: ast.Module) -> dict[str, ast.stmt]:
+    return {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef)
+        and any(
+            keyword.arg == "table"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
+            for keyword in node.keywords
+        )
+    }
+
+
+def _functions(tree: ast.Module) -> dict[str, ast.stmt]:
+    return {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+
+def _is_rename(old: ast.stmt, new: ast.stmt) -> bool:
+    """Whether most of the code under the old name is still there under the new one."""
+    bodies = [ast.unparse(node).splitlines()[1:] for node in (old, new)]
+    return SequenceMatcher(None, *bodies, autojunk=False).ratio() > 0.5
+
+
+def _new_names(before: dict[str, ast.stmt], after: dict[str, ast.stmt]) -> list[str]:
+    """Names the change adds, without those that only rename what it takes away."""
+    gone = [node for name, node in before.items() if name not in after]
+    added: list[str] = []
+    for name in after:
+        if name in before:
+            continue
+        renamed = next((old for old in gone if _is_rename(old, after[name])), None)
+        if renamed is None:
+            added.append(name)
+        else:
+            gone.remove(renamed)
+    return added
+
+
+def feature_imports(tree: ast.Module, path: str) -> set[tuple[str, str]]:
+    """Each feature the file imports, with the part of it; the part is empty for all of it."""
+    package = path.split("/")[1:-1]
+    modules: list[list[str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules += [alias.name.split(".") for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = package[: len(package) - node.level + 1] if node.level else []
+            source = base + (node.module.split(".") if node.module else [])
+            modules += [source + [alias.name] for alias in node.names]
+    return {
+        (module[2], module[3] if len(module) > 3 else "")
+        for module in modules
+        if module[:2] == ["app", "features"]
+        and len(module) > 2
+        and module[2] not in {"load_feature_models", "*"}
+    }
+
+
+def component_imports(text: str, path: str) -> set[str]:
+    """The other component folders that the file imports from."""
+    code = JS_COMMENT_OR_STRING.sub(
+        lambda match: " " if match.group(0).startswith(("//", "/*")) else match.group(0), text
+    )
+    folders: set[str] = set()
+    for match in TS_IMPORT.finditer(code):
+        source = match.group(1) or match.group(2)
+        if source.startswith("@/"):
+            target = "frontend/src/" + source[2:]
+        elif source.startswith("."):
+            target = posixpath.join(posixpath.dirname(path), source)
+        else:
+            continue
+        target = posixpath.normpath(target)
+        if not target.startswith(COMPONENTS):
+            continue
+        folder, _, rest = target[len(COMPONENTS) :].partition("/")
+        if rest or (PROJECT_ROOT / COMPONENTS / folder).is_dir():
+            folders.add(folder)
+    return folders - SHARED_COMPONENTS - {path[len(COMPONENTS) :].split("/")[0]}
+
+
+def _is_moved(item: Written) -> bool:
+    """A new file whose lines mostly come from what the same change removes."""
+    whole = [line for line in item.text.splitlines() if line.strip()]
+    new = [line for line in item.added.splitlines() if line.strip()]
+    return not item.before and len(new) * 2 < len(whole)
+
+
+def _misplaced(path: str, before: ast.Module, after: ast.Module) -> list[str]:
+    """New code in a file that all features share."""
+    if path == "backend/app/models.py":
+        kind, file, named = "table", "models.py", _tables
+    elif path == "backend/app/crud.py":
+        kind, file, named = "function", "service.py", _functions
+    else:
+        return []
+    names = _new_names(named(before), named(after))
+    if not names:
+        return []
+    listed = ", ".join(f"`{name}`" for name in names)
+    reason = MISPLACED_REASON.format(kind=kind, names=listed, file=file)
+    return [reason + TABLE_HINT if kind == "table" else reason]
+
+
+def _backend_structure(path: str, before: ast.Module, after: ast.Module) -> list[str]:
+    findings = _misplaced(path, before, after)
+    new = feature_imports(after, path) - feature_imports(before, path)
+    if CORE.fullmatch(path):
+        allowed, reason = None, CORE_REASON
+    elif path.startswith(API):
+        allowed, reason = PUBLIC_SIDE, PUBLIC_REASON
+        if path == API + "main.py":
+            allowed = PUBLIC_SIDE | {"routes"}
+    elif path.startswith(FEATURES) and path.count("/") > FEATURES.count("/"):
+        own = path[len(FEATURES) :].split("/")[0]
+        new = {(feature, part) for feature, part in new if feature != own}
+        allowed, reason = PUBLIC_SIDE, PUBLIC_REASON
+    else:
+        return findings
+    wrong = sorted(
+        f"app.features.{feature}" + (f".{part}" if part else "")
+        for feature, part in new
+        if allowed is None or part not in allowed
+    )
+    return findings + ([reason.format(names=", ".join(wrong))] if wrong else [])
+
+
 def structure_findings(item: Written, settings: Settings) -> list[str]:
     """Where a new feature goes, who may import whom, and how long a file may get (FR-101)."""
-    return []
+    path, before, after = item.path, item.before, item.after
+    is_python = path.startswith(APP) and path.endswith(".py")
+    is_typescript = path.startswith("frontend/src/") and path.endswith((".ts", ".tsx"))
+    if before is None or after is None or not (is_python or is_typescript):
+        return []
+    reasons: list[str] = []
+    if settings.structure and is_python:
+        if NEW_ROUTE.fullmatch(path) and not before and not _is_moved(item):
+            reasons.append(ROUTE_REASON)
+        trees = parse_python(before), parse_python(after)
+        if trees[0] is not None and trees[1] is not None:
+            reasons += _backend_structure(path, trees[0], trees[1])
+    elif settings.structure and path.startswith(COMPONENTS) and path.count("/") > 3:
+        folders = component_imports(after, path) - component_imports(before, path)
+        if folders:
+            names = ", ".join(f"components/{folder}/" for folder in sorted(folders))
+            reasons.append(COMPONENT_REASON.format(names=names))
+    limit, count = settings.max_file_lines, len(after.splitlines())
+    if (
+        limit is not None
+        and count > max(limit, len(before.splitlines()))
+        and not UNSIZED.fullmatch(path)
+        and not _is_moved(item)
+    ):
+        reasons.append(SIZE_REASON.format(count=count, limit=limit))
+    return [f"{path}: {reason}" for reason in reasons]
 
 
 COMMENT_SCOPE = re.compile(r"backend/app/.+\.py|frontend/src/.+\.tsx?")

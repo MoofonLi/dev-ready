@@ -14,6 +14,7 @@ from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog
 from dev_ready.overlay.infrastructure import (
     CANONICAL_SKILLS_ROOT,
     browser_tool_paths,
+    feature_package_paths,
     infrastructure_skill_paths,
     start_script_paths,
 )
@@ -63,14 +64,18 @@ _CORE_HOOK_FILES = (
 
 _CORE_TOOL_FILES = tuple(
     destination.as_posix()
-    for _source, destination in (*start_script_paths(), *browser_tool_paths())
+    for _source, destination in (
+        *start_script_paths(),
+        *browser_tool_paths(),
+        *feature_package_paths(),
+    )
 )
 
 
 def _core_overlay_files() -> tuple[str, ...]:
     """Every file shipped unconditionally: rules, every packaged file of every
     infrastructure skill (`deploy`, `verify`, `guide`, `second-review`, and the Stack Skills),
-    the Agent Guard Hooks, the start script, and the Browser Tool."""
+    the Agent Guard Hooks, the start script, the Browser Tool, and the feature package."""
     skill_files = tuple(
         (destination / relative).as_posix()
         for source, destination in infrastructure_skill_paths()

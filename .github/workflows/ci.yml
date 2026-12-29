@@ -84,6 +84,14 @@ jobs:
         working-directory: demo-app
         run: python3 .agents/start/start_app.py --no-browser
 
+      # FR-101: two linked features added by the project's own rules, with their migration,
+      # lint, tests, and the deletion of a user who has rows in them.
+      - name: Add two linked features to a second project
+        run: |
+          cd "$RUNNER_TEMP"
+          uv run --project "$GITHUB_WORKSPACE" dev-ready init linked-app
+          uv run --project "$GITHUB_WORKSPACE" python "$GITHUB_WORKSPACE/scripts/add_linked_features.py" linked-app
+
       - name: Show container logs on failure
         # Guarded on the generate step: if setup or generation failed there is
         # no demo-app directory and these steps would fail with a confusing

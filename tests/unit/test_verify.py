@@ -66,7 +66,7 @@ def test_verify_raises_when_one_required_path_is_missing(
     _make_complete_project(tmp_path, ans)
     target = tmp_path / missing_path
     if target.is_dir():
-        target.rmdir()
+        shutil.rmtree(target)
     else:
         target.unlink()
 
