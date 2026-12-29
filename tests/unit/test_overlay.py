@@ -578,12 +578,13 @@ def test_superpowers_flow_overlay_generation(tmp_path: Path) -> None:
 
     agents_md = content["AGENTS.md"].decode("utf-8")
     assert (
-        "The default Flow Chain is `brainstorming` → `using-git-worktrees` → "
-        "`writing-plans` → (`subagent-driven-development` or `executing-plans`) → "
+        "The default Flow Chain is `brainstorming` → `writing-plans` → "
+        "`using-git-worktrees` → (`subagent-driven-development` or `executing-plans`) → "
         "`test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`. "
         "Every step is model-invoked."
     ) in agents_md
     assert "Plans live under `docs/superpowers/plans/` and design documents live under `docs/superpowers/specs/`." in agents_md
+    assert "keep anything else and name it in the final message" in agents_md
     requesting_review = content[
         ".agents/skills/requesting-code-review/SKILL.md"
     ].decode("utf-8")
@@ -2166,8 +2167,8 @@ def test_render_chain_sentence_model_invoked_with_choice() -> None:
         invocation="model",
         chain=(
             "brainstorming",
-            "using-git-worktrees",
             "writing-plans",
+            "using-git-worktrees",
             ("subagent-driven-development", "executing-plans"),
             "test-driven-development",
             "requesting-code-review",
@@ -2176,7 +2177,7 @@ def test_render_chain_sentence_model_invoked_with_choice() -> None:
     )
     sentence = render_chain_sentence(loop)
     assert sentence == (
-        "The default Flow Chain is `brainstorming` → `using-git-worktrees` → `writing-plans` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`. Every step is model-invoked."
+        "The default Flow Chain is `brainstorming` → `writing-plans` → `using-git-worktrees` → (`subagent-driven-development` or `executing-plans`) → `test-driven-development` → `requesting-code-review` → `finishing-a-development-branch`. Every step is model-invoked."
     )
 
 

@@ -10,7 +10,7 @@
 
 dev-ready 給你的是一個扎實的起點，不是設計工具。它把別人做好的東西整合在一起：[FastAPI 全端範本](https://github.com/fastapi/full-stack-fastapi-template)、成熟的 AI 工作流程，還有各框架官方的技能；再補上專案長大後需要的東西：攔住危險指令的護欄、AI 說「完成」之前的檢查，以及一步步帶著你上線。
 
-**代價是什麼**：用 dev-ready 開發會用掉更多 AI，在我們的小型測試裡大約是兩到四倍，因為 AI 會多問、多規劃、多測試、多檢查。換來的是底子：一個會繼續長大的專案該有的 8 樣東西（例如資料庫改版步驟和測試），用了 dev-ready 有 6 樣和 7 樣，沒用的只有 2 樣和 4 樣。別期待第一版會更好看或更好用：三次測試裡兩邊功能一樣好，有一次用了 dev-ready 反而比較差；外觀則互有輸贏。如果只是做一個之後不會再改的小網站，你可能不需要它。這些測試每次兩邊都只做一遍，由 AI 評分：[所有測試與限制](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（英文）。
+**代價是什麼**：用 dev-ready 開發會用掉更多 AI，在我們的小型測試裡，按牌價算大約是兩到四倍，其中不少花在規劃、測試和檢查上。換來的是底子：一個會繼續長大的專案該有的 8 樣東西（例如資料庫改版步驟），用了 dev-ready 有 6 樣和 7 樣，沒用的只有 2 樣和 4 樣。別期待第一版會更好看或更好用：三次新做的網站裡，兩次兩邊功能一樣好，一次用了 dev-ready 反而比較差；外觀則互有輸贏。網站做好之後再修改，兩邊的表現也差不多。如果只是做一個之後不會再改的小網站，你可能不需要它。這些測試每次兩邊都只做一遍，由 AI 評分：[所有測試與限制](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md)（英文）。
 
 ## 快速開始
 
@@ -79,7 +79,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 開發流程就是你跟 AI 怎麼分工，訪談時選一種。
 
 - **`mattpocock`**（預設）— 每一步都由你開頭。AI 會一直追問到想法清楚，再動手做、做完檢查，可以在一次對話裡做完，也可以拆成平行的任務。適合想自己掌控，或想法還很模糊的時候（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-TW.md)）。
-- **`superpowers`** — 你們先把計畫定好，AI 就自己做下去，把工作分給全新的助手工作階段。適合零件很多的大工程（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)）。
+- **`superpowers`** — 你們先把計畫定好，AI 就自己做下去，也可以把工作分給全新的助手工作階段。適合零件很多的大工程（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)）。
 - **`addyosmani`** — AI 先寫一份簡短規格給你確認，再一小步一小步做，安全、速度和上線檢查都顧到。適合真的會有人在用的應用程式（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md)）。
 
 ## 讓技能保持最新

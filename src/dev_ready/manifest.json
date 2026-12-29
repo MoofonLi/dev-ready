@@ -1271,8 +1271,8 @@
           "invocation": "model",
           "chain": [
             "brainstorming",
-            "using-git-worktrees",
             "writing-plans",
+            "using-git-worktrees",
             [
               "subagent-driven-development",
               "executing-plans"

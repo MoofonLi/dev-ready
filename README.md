@@ -10,7 +10,7 @@ Tell your coding agent what you want to build. dev-ready gives you a running Fas
 
 dev-ready is a solid starting point, not a design tool. It combines good work by others, the [FastAPI full-stack template](https://github.com/fastapi/full-stack-fastapi-template), established AI workflows, and the frameworks' own skills, and adds what a growing project needs: a guard against destructive commands, checks before the AI says "done", and a guided launch.
 
-**What it costs:** building with dev-ready uses more AI, about two to four times as much in our small tests, because the AI asks, plans, tests, and checks more. In return you get the foundation: 6 and 7 of the 8 things we look for in a project that will grow (such as database migrations and tests), against 2 and 4 without it. Don't expect a better-looking or better-working first version: the sites worked equally well in three tests and worse with dev-ready in one, and looks went both ways. For a small site you won't develop further, you may not need it. These were single tries judged by AIs: [every test and its limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md).
+**What it costs:** building with dev-ready uses more AI: in our small tests, about two to four times as much at list prices. Much of it goes into planning, testing, and checking. In return you get the foundation: 6 and 7 of the 8 things we look for in a project that will grow (such as database migrations), against 2 and 4 without it. Don't expect a better-looking or better-working first version: two new sites worked equally well with and without it, a third worked worse with it, and looks went both ways. Later changes to a finished site went about equally well too. For a small site you won't develop further, you may not need it. These were single tries judged by AIs: [every test and its limits](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/README.md).
 
 ## Quick start
 
@@ -79,7 +79,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 A flow is how you and the AI split the work. You pick one in the interview.
 
 - **`mattpocock`** (default) — You start each step. The AI asks questions until the idea is clear, then builds and checks it, in one session or as parallel tasks. Good when you want control or the idea is still fuzzy ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md)).
-- **`superpowers`** — You agree on a plan, then the AI runs it on its own, handing pieces to fresh helper sessions. Good for big jobs with many parts ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md)).
+- **`superpowers`** — You agree on a plan, then the AI runs it on its own, and can hand pieces to fresh helper sessions. Good for big jobs with many parts ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md)).
 - **`addyosmani`** — The AI writes a short spec for you to approve, then builds in small steps with security, speed, and launch checks. Good for apps real users depend on ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md)).
 
 ## Keeping skills up to date

@@ -2,13 +2,13 @@
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.fr.md) | **简体中文** | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)
 
-这套流程由 Jesse Vincent（Obra）打造。计划一谈好，AI 就自己一路做下去，只有 `/deploy` 一定会等你。适合零件很多的大工程：AI 会把工作分给一个个全新的助手会话，让自己保持清醒。工作在独立分支（代码的另一份副本）上检查完、收好尾，就算完成。开始时，说出你想做什么就好，AI 会先和你一起头脑风暴。一般顺序是 `/brainstorming → /using-git-worktrees → /writing-plans → (/subagent-driven-development or /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`。
+这套流程由 Jesse Vincent（Obra）打造。计划一谈好，AI 就自己一路做下去，只有 `/deploy` 一定会等你。适合零件很多的大工程：AI 可以把工作分给一个个全新的助手会话，让自己保持清醒。工作在独立分支（Git 里另开的一条工作线）上检查完、收好尾，就算完成。开始时，说出你想做什么就好，AI 会先和你一起头脑风暴。一般顺序是 `/brainstorming → /writing-plans → /using-git-worktrees → (/subagent-driven-development or /executing-plans) → /test-driven-development → /requesting-code-review → /finishing-a-development-branch`。
 
 | 场景 | 建议技能 | 原因 |
 |---|---|---|
 | 小而明确的修改 | `/test-driven-development → /verification-before-completion` | AI 先写一个会失败的测试，用最小的改动让它通过，说“好了”之前会再跑一次检查。 |
-| 一次对话就能完成的功能 | `/brainstorming → /writing-plans → /executing-plans → /requesting-code-review → /finishing-a-development-branch` | 你们先一起定好设计，AI 再写出分步计划。它问你要怎么做的时候，选最省、最快的“Native”：AI 自己边写测试边做完每一步，再由一个全新的助手检查成果，最后收尾。 |
-| 需要好几次对话的功能 | `/brainstorming → /using-git-worktrees → /writing-plans → /subagent-driven-development → /requesting-code-review → /finishing-a-development-branch` | AI 把设计和计划存在 `docs/superpowers/`。选最仔细的“Subagent-driven”：每一步由一个全新的助手来做，再由另一个检查。AI 会在代码的另一份副本里记下做完的每一步，下次开新对话就能从那里接着做。 |
+| 一次对话就能完成的功能 | `/brainstorming → /writing-plans → /executing-plans → /requesting-code-review → /finishing-a-development-branch` | 你们先一起定好设计，AI 再写出分步计划。它问你要怎么做的时候，选最省、最快的“Native”：AI 自己边写测试边做完每一步，最后整体检查一次（你的 AI 工具有助手功能的话，会交给一个全新的助手），然后收尾。 |
+| 需要好几次对话的功能 | `/brainstorming → /writing-plans → /using-git-worktrees → /subagent-driven-development → /requesting-code-review → /finishing-a-development-branch` | AI 把设计和计划存在 `docs/superpowers/`。如果你的 AI 工具能启动助手，就选最仔细的“Subagent-driven”：每一步（或一组小步骤）由全新的助手来做，再由别的助手检查。AI 会记下做完的每一步，你同意的话就放在代码的另一份副本里，下次开新对话就能从那里接着做。 |
 | 很大或还不清楚的目标 | `/brainstorming → /writing-plans` | 这套流程没有专门处理大目标的步骤。先用 `/brainstorming` 把想法缩小成一块清楚的部分，再给那一块做计划。 |
 | 有东西坏了或变慢 | `/systematic-debugging → /test-driven-development → /verification-before-completion` | AI 一步步追出真正的原因才动手修，用一个会失败的测试把 bug 抓住，最后确认所有测试都通过。 |
 | 第一次上线 | `/finishing-a-development-branch → /deploy` （由你输入 `/deploy`） | AI 收好尾之后，由你自己输入 `/deploy`。它会在 GitHub 上填好服务器要的设置、上线前跑一轮检查、确认网站有响应，再用日期标记这个版本。 |

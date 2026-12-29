@@ -160,15 +160,19 @@ def test_a_change_that_needs_a_person_is_held_back_and_the_others_still_move(
     assert len(held) == 1 and "owner/risky" in held[0] and reason in held[0]
 
 
-def test_a_pin_tied_to_a_package_release_is_left_alone(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "repo", ["Graphify-Labs/graphify", "cloudflare/security-audit-skill", "fastapi/fastapi"]
+)
+def test_a_pin_moved_by_hand_is_left_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, repo: str
 ) -> None:
-    project = _Project(tmp_path, monkeypatch, "Graphify-Labs/graphify")
-    upstream = project.upstreams["Graphify-Labs/graphify"]
+    project = _Project(tmp_path, monkeypatch, repo)
+    upstream = project.upstreams[repo]
     upstream.write("skills/one/SKILL.md", "second\n")
     upstream.commit()
 
     assert project.bump() == ([], [])
+    assert project.commits() == {repo: upstream.pinned}
 
 
 def test_main_tells_the_workflow_what_moved_and_what_was_held_back(

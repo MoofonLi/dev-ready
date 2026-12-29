@@ -1687,8 +1687,8 @@ def test_default_manifest_loads_superpowers_declarations() -> None:
     )
     assert superpowers.chain == (
         "brainstorming",
-        "using-git-worktrees",
         "writing-plans",
+        "using-git-worktrees",
         ("subagent-driven-development", "executing-plans"),
         "test-driven-development",
         "requesting-code-review",
