@@ -1,0 +1,77 @@
+name: Code Rules
+
+# The rules your agents follow on your computer, checked again on GitHub.
+# A red cross stops a merge only after you turn on branch protection for these two jobs.
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@UPSTREAM
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@UPSTREAM
+        with:
+          python-version-file: .python-version
+      - name: Check the project's rules
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            # GitHub checks out a merge commit: its first parent is the target branch.
+            base='HEAD^1'
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            base="$BEFORE"
+          else
+            # A first or a forced push: begin after the last update of the rules.
+            base="$(git log -1 --first-parent --format=%H -- .agents/hooks/guard.py)"
+          fi
+          code=0
+          python3 .agents/hooks/guard.py --check --base "$base" || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "::notice title=Code Rules::There was nothing to compare with, so nothing was checked."
+            exit 0
+          fi
+          exit "$code"
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@UPSTREAM
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@UPSTREAM
+        with:
+          python-version-file: .python-version
+      - uses: astral-sh/setup-uv@UPSTREAM
+        with:
+          version: "latest-known"
+      - uses: oven-sh/setup-bun@UPSTREAM
+        with:
+          bun-version: UPSTREAM
+      - name: Install the frontend's packages
+        run: bun ci
+      - name: Backend types and style
+        working-directory: backend
+        run: uv run bash scripts/lint.sh
+      - name: Frontend style
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: bunx biome check ./
+      - name: Frontend types
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: bunx tsc -p tsconfig.build.json

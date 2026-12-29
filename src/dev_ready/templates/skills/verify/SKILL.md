@@ -67,7 +67,7 @@ Repeat `--screenshot` for each capture. Add `--only` as described above, and `--
 
 | Layer | What it proves |
 |---|---|
-| `guard_rules` | No new `useEffect` in routes or components (installed ones in `components/motion/` excepted), no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in changed files |
+| `guard_rules` | No new `useEffect` in routes or components (installed ones in `components/motion/` excepted), no diagnostic-suppression comments, no `.agents/hooks/project-rules.json` violations in what is not committed, and in the commits that are not yet pushed (default branch) or merged (other branch). It prints the commit it compared with. `SKIP` when there is no earlier commit to compare with; `FAIL` also when a part could not be checked, with the reason. GitHub runs the same check on every push to `main` and every pull request |
 | `secret_scan` | The Secret Scan: the pinned gitleaks image finds no credential in tracked or untracked-but-not-ignored files. Values are redacted. `SKIP` when Docker is not running |
 | `live_health` | At the ports this project's own containers publish, `/api/v1/utils/health-check/` answers `true`, `/` loads, and Mailpit answers. `SKIP` when a port is not known, or when the running containers belong to another folder with the same project name. `--base-url` and `--mailpit-url` name other addresses |
 | `alembic_migrations` | Exactly one Alembic head, and `alembic check` finds no difference between the models and the real database |

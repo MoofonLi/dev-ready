@@ -19,8 +19,12 @@ event as JSON on stdin.
 - ``--check``: run the anti-slop and Project Guard Rules checks on every
   modified or untracked file in the working tree (used by ``/verify``); exit 1
   when anything is found, 3 when the repository has no commit to compare with.
+- ``--check --base <ref>``: the same for everything that changed since the last commit
+  shared with ``<ref>``, committed or not (used on GitHub). ``--base auto`` finds that
+  commit itself (used by ``/verify``). Exit 2 when anything could not be checked, 3 when
+  there is nothing to compare with: neither may look like a pass.
 
-Anything unexpected (bad JSON, missing tools, timeouts) lets the agent carry on:
+In a hook, anything unexpected (bad JSON, missing tools, timeouts) lets the agent carry on:
 a broken hook must never lock the user out of their own project.
 """
 
@@ -51,6 +55,7 @@ PROJECT_RULES = PROJECT_ROOT / ".agents" / "hooks" / "project-rules.json"
 TIMEOUT_SECONDS = 10
 # Every hook config allows 15 seconds; finish all checks well inside that.
 DEADLINE = time.monotonic() + 12
+CHECK_SECONDS = 120  # for `--check`, which runs outside the agent hooks
 MAX_REASON_CHARS = 4000
 MAX_SCAN_BYTES = 1_000_000
 
@@ -2308,12 +2313,17 @@ def run(
             cwd=cwd,
             input=stdin,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",  # one file in an old encoding must not hide the others
             timeout=timeout,
             check=False,
         )
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
+
+
+# The Git paths of everything but the generated files.
+HAND_WRITTEN = (".", f":(exclude){GENERATED_DIR}", f":(exclude){GENERATED_FILE}")
 
 
 @dataclass(frozen=True)
@@ -2391,11 +2401,26 @@ def has_commit() -> bool:
     return result is not None and result.returncode == 0
 
 
-def diff_lines(ref: str) -> tuple[dict[str, list[str]], list[str]] | None:
-    """Lines each tracked file adds against `ref`, and every line removed in any file."""
+def diff_path(name: str) -> str:
+    """The path in a `+++` line; Git quotes one that holds a quote or a backslash."""
+    name = name.rstrip("\t")  # Git ends a path that holds a space with a tab
+    if not name.startswith('"'):
+        return name
+    return name[1:-1].encode("latin-1", "backslashreplace").decode("unicode_escape")
+
+
+def diff_lines(
+    ref: str, *, strict: bool = False
+) -> tuple[dict[str, list[str]], list[str]] | None:
+    """Lines each tracked file adds against `ref`, and every line removed in any file.
+
+    `strict` also reads the files that Git or `.gitattributes` calls binary.
+    """
+    options = ["-U0", "-M", "--no-color", "--no-ext-diff", "--no-textconv"]
+    # The user's own `diff.noprefix` or `diff.mnemonicPrefix` would hide every path.
+    options += ["--src-prefix=a/", "--dst-prefix=b/", *(["--text"] if strict else [])]
     result = run(
-        ["git", "-c", "core.quotePath=false", "diff", "-U0", "-M", "--no-color", "--no-ext-diff"]
-        + [ref, "--", ".", f":(exclude){GENERATED_DIR}", f":(exclude){GENERATED_FILE}"],
+        ["git", "-c", "core.quotePath=false", "diff", *options, ref, "--", *HAND_WRITTEN],
         PROJECT_ROOT,
     )
     if result is None or result.returncode != 0:
@@ -2409,7 +2434,7 @@ def diff_lines(ref: str) -> tuple[dict[str, list[str]], list[str]] | None:
             current = None
             in_hunk = False
         elif not in_hunk and line.startswith("+++ "):
-            target = line[4:].rstrip("\t")
+            target = diff_path(line[4:])
             current = added.setdefault(target[2:], []) if target.startswith("b/") else None
         elif line.startswith("@@ "):
             in_hunk = True
@@ -2449,25 +2474,34 @@ def committed_texts(ref: str, paths: list[str]) -> dict[str, str | None]:
             texts[path] = ""
             continue
         size = int(header.rsplit(b" ", 1)[1])
-        try:
-            texts[path] = data[position : position + size].decode("utf-8")
-        except UnicodeDecodeError:
-            texts[path] = None
+        texts[path] = data[position : position + size].decode("utf-8", "surrogateescape")
         position += size + 1
     return texts
 
 
-def changed_writes(entries: dict[str, Change], ref: str = "HEAD") -> list[Written]:
-    """What each changed file adds: its new lines, or all of it when untracked."""
+def changed_writes(
+    entries: dict[str, Change], ref: str = "HEAD", *, strict: bool = False
+) -> list[Written]:
+    """What each changed file adds: its new lines, or all of it when untracked.
+
+    `strict` refuses to go on when a part cannot be read, instead of leaving it out.
+    """
     paths = [path for path in entries if not is_generated(path)]
     tracked = [path for path in paths if entries[path].status != "??"]
     if not paths:
         return []
-    added, removed = diff_lines(ref) or ({}, [])
+    difference = diff_lines(ref, strict=strict)
+    if strict and difference is None:
+        raise Unchecked("Git could not list the changed lines, or did not finish in time")
+    added, removed = difference or ({}, [])
+    if strict and (lost := [path for path in added if not os.path.lexists(PROJECT_ROOT / path)]):
+        raise Unchecked(f"Git names a changed file that is not there: {lost[0]}")
     before = committed_texts(ref, [entries[path].source for path in tracked])
+    if strict and None in before.values():
+        raise Unchecked("Git could not read the earlier files, or did not finish in time")
     writes: list[Written] = []
     for path in paths:
-        text = read_text(path)
+        text = source_text(path) if strict else read_text(path)
         if path in tracked:
             lines = "\n".join(added.get(path, []))
             writes.append(Written(path, lines, text, before.get(entries[path].source)))
@@ -2583,23 +2617,14 @@ def turn_reason() -> str | None:
     return truncate("\n\n".join(sections) + "\n\nFix these before finishing.")
 
 
-def check_working_tree() -> int:
-    """`--check`: scan every modified or untracked file.
+NO_COMMIT = (
+    "Agent Guard Hooks check skipped: the repository has no commit yet, so new "
+    "lines cannot be told apart from upstream ones. Make an initial commit."
+)
 
-    Exit 0 when clean, 1 on any finding, 3 when there is no commit to compare with.
-    """
-    entries = changed_entries()
-    if entries and not has_commit():
-        print(
-            "Agent Guard Hooks check skipped: the repository has no commit yet, so new "
-            "lines cannot be told apart from upstream ones. Make an initial commit."
-        )
-        return 3
-    writes = changed_writes(entries)
-    rules, invalid_rules = load_project_rules()
+
+def report(writes: list[Written], rules: list[Rule]) -> int:
     findings = findings_for(writes, rules)
-    if invalid_rules:
-        print("warning: .agents/hooks/project-rules.json is not valid JSON; its rules were skipped")
     print(
         f"Agent Guard Hooks check: {len(writes)} changed file(s) scanned, "
         f"{len(findings)} finding(s)."
@@ -2607,6 +2632,164 @@ def check_working_tree() -> int:
     for finding in findings:
         print(f"- {finding}")
     return 1 if findings else 0
+
+
+def check_working_tree() -> int:
+    """`--check`: scan every modified or untracked file.
+
+    Exit 0 when clean, 1 on any finding, 3 when there is no commit to compare with.
+    """
+    entries = changed_entries()
+    if entries and not has_commit():
+        print(NO_COMMIT)
+        return 3
+    writes = changed_writes(entries)
+    rules, invalid_rules = load_project_rules()
+    if invalid_rules:
+        print("warning: .agents/hooks/project-rules.json is not valid JSON; its rules were skipped")
+    return report(writes, rules)
+
+
+# --- `--check --base`: everything since a commit, and never a silent pass ------
+
+
+class Unchecked(Exception):
+    """Why a `--base` check could not look at everything, in one plain sentence."""
+
+
+def git(*args: str) -> str | None:
+    """What Git answers, or None when it says there is no such thing (exit 1)."""
+    result = run(["git", *args], PROJECT_ROOT)
+    if result is None:
+        raise Unchecked(f"`git {args[0]}` did not finish")
+    if result.returncode not in {0, 1}:
+        problem = (result.stderr.strip().splitlines() or ["no reason given"])[-1]
+        raise Unchecked(f"`git {args[0]}` failed: {problem}")
+    return result.stdout if result.returncode == 0 else None
+
+
+def git_names(*args: str) -> list[str]:
+    listed = git(*args, "-z", "--", *HAND_WRITTEN)
+    if listed is None:
+        raise Unchecked(f"`git {args[0]}` could not list the changed files")
+    return listed.split("\0")[:-1]
+
+
+@dataclass(frozen=True)
+class Base:
+    commit: str
+    label: str
+    pushed: bool = False
+
+
+def shared_commit(ref: str) -> str | None:
+    return (git("merge-base", ref, "HEAD") or "").strip() or None
+
+
+def automatic_base() -> Base:
+    """The last commit shared with the remote's default branch, else the guard's last update."""
+    default = (git("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD") or "").strip()
+    branch = (git("symbolic-ref", "-q", "--short", "HEAD") or "").strip()
+    own = [f"origin/{branch}"] if branch in {"main", "master"} else []
+    for name in filter(None, [default, *own, "origin/main", "origin/master"]):
+        if git("rev-parse", "--verify", "-q", f"refs/remotes/{name}") is None:
+            continue
+        if commit := shared_commit(f"refs/remotes/{name}"):
+            return Base(commit, name, pushed=True)
+    guard = ".agents/hooks/guard.py"
+    updated = (git("log", "-1", "--first-parent", "--format=%H", "--", guard) or "").strip()
+    if updated:
+        return Base(updated, f"the last commit that changed {guard}")
+    return Base((git("rev-parse", "HEAD") or "").strip(), "the last commit")
+
+
+def named_base(ref: str) -> Base:
+    known = run(["git", "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], PROJECT_ROOT)
+    if not ref or ref.startswith("-") or known is None or known.returncode != 0:
+        raise Unchecked(f"Git does not know `{ref}`, so there is no base to compare with")
+    commit = shared_commit(known.stdout.strip())
+    if commit is None:
+        raise Unchecked(f"this work and `{ref}` have no commit in common")
+    return Base(commit, ref)
+
+
+def entries_since(commit: str) -> dict[str, Change]:
+    """Each file that differs from `commit`, committed or not, and each untracked one."""
+    files: dict[str, Change] = {}
+    names = iter(git_names("diff", "--name-status", "-M", commit))
+    for status in names:
+        source = path = next(names)
+        if status[0] in "RC":
+            path = next(names)
+        files[path] = Change(status, source)
+    for path in git_names("ls-files", "--others", "--exclude-standard"):
+        files[path] = Change("??", path)
+    return {path: change for path, change in files.items() if (PROJECT_ROOT / path).is_file()}
+
+
+def source_text(relative: str) -> str:
+    """The whole text of a file of any size and encoding; empty for a picture and the like."""
+    try:
+        data = (PROJECT_ROOT / relative).read_bytes()
+    except OSError as error:
+        raise Unchecked(f"{relative} could not be read ({error.strerror})") from error
+    if b"\0" not in data:
+        return data.decode("utf-8", "surrogateescape").replace("\r\n", "\n")
+    if relative.startswith(("backend/", "frontend/src/")) and relative.endswith(
+        (".py", ".ts", ".tsx")
+    ):
+        raise Unchecked(f"{relative} is not a UTF-8 text file")
+    return ""
+
+
+def usable_rules() -> list[Rule]:
+    """Every Project Guard Rule. One that a hook would skip checks nothing, so refuse it."""
+    name = ".agents/hooks/project-rules.json"
+    try:
+        data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print(f"{name} is missing: only the built-in rules were checked.")
+        return []
+    except (OSError, ValueError) as error:
+        raise Unchecked(f"{name} is not valid JSON") from error
+    entries = data.get("rules", []) if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        raise Unchecked(f"{name} must be an object with a list of `rules`")
+    rules, _ = load_project_rules()
+    if len(rules) != len(entries):
+        raise Unchecked(
+            f"{len(entries) - len(rules)} rule(s) in {name} cannot be used: each needs a list "
+            "of `paths`, a valid `forbid_regex`, and a known `scope`"
+        )
+    return rules
+
+
+def check_since(ref: str) -> int:
+    """`--check --base`: scan everything that changed since the last commit shared with `ref`."""
+    if shutil.which("git") is None:
+        raise Unchecked("Git is not installed")
+    if not (PROJECT_ROOT / ".git").exists():
+        raise Unchecked("this is not a Git repository; run `git init` and make a first commit")
+    if (git("rev-parse", "--is-shallow-repository") or "").strip() != "false":
+        raise Unchecked("this is a shallow clone without the full history; run `git fetch --unshallow`")
+    head = (git("rev-parse", "--verify", "-q", "HEAD") or "").strip()
+    if not head:
+        print(NO_COMMIT)
+        return 3
+    rules = usable_rules()
+    base = automatic_base() if ref == "auto" else named_base(ref)
+    entries = entries_since(base.commit)
+    print(f"Compared with {base.label} ({base.commit[:7]}).")
+    if not entries and base.commit == head:
+        # On a pushed branch "nothing new" is an answer; otherwise nobody checked this commit.
+        if not base.pushed or git("rev-parse", "--verify", "-q", "HEAD^") is None:
+            print("Agent Guard Hooks check: nothing is newer than that, so nothing was checked.")
+            return 3
+    return report(changed_writes(entries, base.commit, strict=True), rules)
+
+
+def wants_base() -> bool:
+    return any(argument.startswith("--base") for argument in sys.argv[1:])
 
 
 # --- Per-agent responses ------------------------------------------------------
@@ -2696,18 +2879,23 @@ def stop(agent: str, event: dict) -> int:
 
 
 def main() -> int:
-    global DEADLINE
+    global DEADLINE, TIMEOUT_SECONDS
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--agent", choices=("claude", "codex", "antigravity", "bob"))
     parser.add_argument("--event", choices=("PreToolUse", "Stop"))
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--base")
     try:
         options = parser.parse_args()
     except SystemExit:
-        return 0
-    if options.check:
-        DEADLINE = time.monotonic() + 120  # run by /verify, not inside an agent hook
-        return check_working_tree()
+        return 2 if wants_base() else 0
+    if options.check or options.base is not None:
+        DEADLINE = time.monotonic() + CHECK_SECONDS
+        if options.base is None:
+            return check_working_tree()
+        TIMEOUT_SECONDS = CHECK_SECONDS  # a whole branch takes Git longer than one turn
+        sys.stdout.reconfigure(errors="backslashreplace")
+        return check_since(options.base)
     event = read_event()
     if not event or options.agent is None:
         return 0
@@ -2721,5 +2909,9 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except Exception:  # noqa: BLE001 - a hook must fail open, never brick the agent
-        sys.exit(0)
+    except Exception as error:  # noqa: BLE001 - a hook must fail open, never brick the agent
+        if not wants_base():
+            sys.exit(0)
+        reason = error if isinstance(error, Unchecked) else f"internal error {error!r}"
+        print(f"Agent Guard Hooks check NOT done: {reason}.", file=sys.stderr)
+        sys.exit(2)
