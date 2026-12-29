@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from dev_ready.overlay.code_rules import render_code_rules
 from dev_ready.upstream_edits import UPSTREAM_EDITS
+from project_factory import write_upstream_workflows
 
 _SCRIPT_PATH = Path(__file__).resolve().parents[2] / "scripts" / "check_stack_facts.py"
 _spec = importlib.util.spec_from_file_location("check_stack_facts", _SCRIPT_PATH)
@@ -364,6 +366,12 @@ strict = true
         before = path.read_text(encoding="utf-8") if path.exists() else ""
         edits = "".join(f"{new}\n" for _, new in replacements)
         path.write_text(before + edits, encoding="utf-8")
+    (project / ".python-version").write_text("3.14\n", encoding="utf-8")
+    (project / "frontend" / "biome.json").write_text("{}\n", encoding="utf-8")
+    write_upstream_workflows(project)
+    with (project / ".github/workflows/playwright.yml").open("a", encoding="utf-8") as workflow:
+        workflow.write('        version: "latest-known"\n    - run: bun ci\n')
+    (project / ".github/workflows/code-rules.yml").write_bytes(render_code_rules(project))
     return project
 
 
@@ -1143,6 +1151,7 @@ def test_verify_skill_missing_fails_guard(tmp_path: Path) -> None:
         (".github/workflows/playwright.yml", "    - main\n", "", "starts on master but not on main"),
         (".github/workflows/test-backend.yml", "cp .env.example .env", "", "without making a .env"),
         ("backend/Dockerfile", "RUN bun install", "RUN true", "frontend checks in Docker"),
+        (".github/workflows/playwright.yml", "run: bun ci", "run: npm ci", "code-rules workflow"),
     ],
 )
 def test_upstream_changing_a_line_that_a_fix_relies_on_is_reported(
@@ -1186,3 +1195,8 @@ def test_a_new_upstream_workflow_and_a_second_open_route_are_reported(tmp_path: 
         "new.yml: runs Docker Compose without making a .env",
         "new.yml: starts on master but not on main",
     ]
+
+
+def test_the_templates_own_rules_need_no_upstream_evidence() -> None:
+    template = _SCRIPT_PATH.parents[1] / "src/dev_ready/templates/rules/AGENTS.md.tmpl"
+    assert check_stack_facts._unmapped_fact_bullets(template.read_text(encoding="utf-8")) == []

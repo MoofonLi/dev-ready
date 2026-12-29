@@ -4,7 +4,8 @@
 Checks this project layer by layer and prints one PASS, FAIL, or SKIP line per
 layer, so a completion claim rests on what actually ran:
 
-1. guard_rules         Agent Guard Hooks anti-slop and Project Guard Rules checks
+1. guard_rules         Agent Guard Hooks anti-slop and Project Guard Rules checks, on
+                       uncommitted work and on commits not yet pushed or merged
 2. secret_scan         the Secret Scan: gitleaks over tracked and untracked-but-not-
                        ignored files, at the pinned image, honouring .gitleaksignore
 3. live_health         this project's running app and Mailpit, at the ports its containers
@@ -194,12 +195,12 @@ def code_problem() -> str:
 def guard_rules() -> Layer:
     if not GUARD.is_file():
         return Layer("guard_rules", "SKIP", ".agents/hooks/guard.py is missing")
-    outcome = run([sys.executable, str(GUARD), "--check"], timeout=180)
+    outcome = run([sys.executable, str(GUARD), "--check", "--base", "auto"], timeout=180)
     if outcome.returncode == 0 and "Agent Guard Hooks check" not in outcome.output:
         return Layer(
             "guard_rules",
             "SKIP",
-            ".agents/hooks/guard.py predates `--check`; refresh it with dev-ready Update Mode",
+            ".agents/hooks/guard.py predates `--base`; refresh it with dev-ready Update Mode",
         )
     status = {0: "PASS", 3: "SKIP"}.get(outcome.returncode, "FAIL")
     return Layer("guard_rules", status, outcome.output)
@@ -360,14 +361,19 @@ def live_health(base_url: str, mailpit_url: str) -> Layer:
 
 
 def pending_table_edits() -> bool:
-    """True when backend/app/models.py has uncommitted lines declaring a table."""
+    """True when uncommitted lines in the app's or a feature's models.py declare a table."""
     if shutil.which("git") is None or not (PROJECT_ROOT / ".git").exists():
         return False
-    outcome = run(["git", "diff", "HEAD", "--", "backend/app/models.py"], timeout=30)
-    if outcome.returncode != 0:
-        return False
-    return any(
-        line.startswith("+") and "table=True" in line for line in outcome.output.splitlines()
+    models = ("backend/app/models.py", "backend/app/features/*/models.py")
+    changed = run(["git", "diff", "HEAD", "--", *models], timeout=30)
+    if changed.returncode == 0 and re.search(r"(?m)^\+.*table=True", changed.output):
+        return True
+    # A new feature's file is not in `git diff` yet.
+    new = run(["git", "ls-files", "-z", "-o", "--exclude-standard", "--", *models], timeout=30)
+    return new.returncode == 0 and any(
+        b"table=True" in (PROJECT_ROOT / name).read_bytes()
+        for name in new.output.split("\0")
+        if name.startswith("backend/") and (PROJECT_ROOT / name).is_file()  # not Git's warnings
     )
 
 
@@ -375,7 +381,7 @@ def alembic_migrations() -> Layer:
     if problem := container_problem("backend"):
         if pending_table_edits():
             problem += (
-                "; backend/app/models.py has uncommitted `table=True` changes whose "
+                "; a models.py has uncommitted `table=True` changes whose "
                 "migration is NOT verified"
             )
         return Layer("alembic_migrations", "SKIP", problem)

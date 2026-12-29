@@ -6,6 +6,7 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 
 from dev_ready.inspection import AGENT_SKILL_LINKS, REQUIRED_UPSTREAM_PATHS
+from dev_ready.overlay.code_rules import CODE_RULES
 from dev_ready.overlay.infrastructure import (
     agent_guard_hook_paths,
     browser_tool_paths,
@@ -30,6 +31,21 @@ def _materialize_asset(source: Traversable, destination: Path) -> None:
     destination.write_text(content, encoding="utf-8")
 
 
+def write_upstream_workflows(root: Path) -> None:
+    """Give a fake upstream the actions whose versions the generator copies."""
+    path = root / ".github" / "workflows" / "playwright.yml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as workflow:
+        workflow.write(
+            "    - uses: actions/checkout@v7.0.1\n"
+            "    - uses: oven-sh/setup-bun@v2.2.0\n"
+            "      with:\n"
+            "        bun-version: 1.3.12\n"
+            "    - uses: actions/setup-python@v7.1.0\n"
+            "    - uses: astral-sh/setup-uv@v10.4.0\n"
+        )
+
+
 def write_upstream_edit_targets(root: Path) -> None:
     """Give a fake upstream the lines that the generator replaces."""
     for relative, replacements in UPSTREAM_EDITS.items():
@@ -37,6 +53,7 @@ def write_upstream_edit_targets(root: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("".join(f"{old}\n" for old, _ in replacements), encoding="utf-8")
     (root / ".github" / "workflows" / "pre-commit.yml").write_text("name: x\n", encoding="utf-8")
+    write_upstream_workflows(root)
 
 
 def materialize_project_structure(
@@ -66,6 +83,8 @@ def materialize_project_structure(
     ):
         (root / destination).parent.mkdir(parents=True, exist_ok=True)
         (root / destination).write_text("{}", encoding="utf-8")
+    (root / CODE_RULES).parent.mkdir(parents=True, exist_ok=True)
+    (root / CODE_RULES).write_text("name: x\n", encoding="utf-8")
     templates = resources.files("dev_ready").joinpath("templates")
     for source, destination in infrastructure_skill_paths():
         _materialize_asset(templates.joinpath(*source.parts), root / destination)

@@ -15,6 +15,7 @@ from dev_ready.errors import OverlayError
 from dev_ready.intent import Answers
 from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog
 from dev_ready.manifest.models import STACK_SKILL_NAMES
+from dev_ready.overlay.code_rules import CODE_RULES
 
 GUIDE_MAP_VERSION = 1
 
@@ -92,6 +93,12 @@ _INFRASTRUCTURE: tuple[dict[str, str], ...] = (
         "name": "Project Guard Rules",
         "command": "",
         "what": "This project's own forbidden patterns in .agents/hooks/project-rules.json.",
+    },
+    {
+        "name": "Code Rules on GitHub",
+        "command": "",
+        "what": "Checks the same rules, types, and style on every push to main and every pull "
+        f"request ({CODE_RULES}); a red cross stops a merge only with branch protection.",
     },
 )
 

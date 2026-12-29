@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 from dev_ready.catalog_effects import CatalogEffectError
 from dev_ready.intent import ProjectSelection
 from dev_ready.manifest import CATALOG_COMPONENTS, CatalogItem, ComponentCatalog, ItemPath
+from dev_ready.overlay.code_rules import CODE_RULES
 from dev_ready.overlay.infrastructure import (
     CANONICAL_SKILLS_ROOT,
     browser_tool_paths,
@@ -70,7 +71,7 @@ _CORE_TOOL_FILES = tuple(
 def _core_overlay_files() -> tuple[str, ...]:
     """Every file shipped unconditionally: rules, every packaged file of every
     infrastructure skill (`deploy`, `verify`, `guide`, `second-review`, and the Stack Skills),
-    the Agent Guard Hooks, the start script, and the Browser Tool."""
+    the Agent Guard Hooks, the start script, the Browser Tool, and the `code-rules` workflow."""
     skill_files = tuple(
         (destination / relative).as_posix()
         for source, destination in infrastructure_skill_paths()
@@ -78,7 +79,7 @@ def _core_overlay_files() -> tuple[str, ...]:
             resources.files("dev_ready").joinpath("templates", *source.parts)
         )
     )
-    return (*_CORE_RULE_FILES, *skill_files, *_CORE_HOOK_FILES, *_CORE_TOOL_FILES)
+    return (*_CORE_RULE_FILES, *skill_files, *_CORE_HOOK_FILES, *_CORE_TOOL_FILES, CODE_RULES)
 
 
 @dataclass(frozen=True)

@@ -27,6 +27,7 @@ from dev_ready.overlay import (
     render_stamp,
 )
 from dev_ready.intent import Answers, ProjectSelection
+from project_factory import write_upstream_workflows
 
 MANIFEST = load_default_manifest()
 CATALOG = MANIFEST.components
@@ -42,6 +43,7 @@ def apply_overlay(*args: object, **kwargs: object) -> list[Path]:
     """Call the production seam with the test manifest's required metadata."""
     if len(args) < 5:
         kwargs.setdefault("vendored", MANIFEST.vendored)
+    write_upstream_workflows(args[1])  # type: ignore[arg-type]
     return _apply_overlay(*args, **kwargs)  # type: ignore[arg-type]
 
 

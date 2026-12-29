@@ -385,6 +385,26 @@ GENERATED_CONFIG_FACTS = (
         ),
     ),
     ClaimFact(
+        "code-rules workflow commands",
+        ".github/workflows/code-rules.yml",
+        (
+            "python-version-file: .python-version",
+            'version: "latest-known"',
+            "run: bun ci",
+            "run: uv run bash scripts/lint.sh",
+            "run: bunx biome check ./",
+            "run: bunx tsc -p tsconfig.build.json",
+        ),
+        (
+            _file(".python-version"),
+            _file("frontend/biome.json"),
+            _file("frontend/tsconfig.build.json"),
+            _file(
+                ".github/workflows/playwright.yml", 'version: "latest-known"', "run: bun ci"
+            ),
+        ),
+    ),
+    ClaimFact(
         "deploy skill health-check path",
         ".agents/skills/deploy/SKILL.md",
         ("/api/v1/utils/health-check/",),
@@ -680,6 +700,8 @@ _SUPERUSER_EMAIL_KEY = "FIRST_SUPERUSER"
 _EMAIL_IN_BACKTICKS = re.compile(r"`([^`\s@]+@[^`\s]+)`")
 
 _FACT_SECTIONS = frozenset({"Stack", "Commands", "Repo layout", "Standards Source"})
+# dev-ready's own rules: they say how to write new code, not what upstream holds.
+_AUTHORED_RULES = ("- **New features** get their own folders", "- Write no comment that retells")
 _NON_FACTUAL_CAPITALIZED_TERMS = frozenset(
     {"A", "First", "Never", "Passing", "Site", "Test", "The", "When"}
 )
@@ -994,7 +1016,7 @@ def _unmapped_fact_bullets(agents_text: str) -> list[str]:
         if section is None:
             continue
         bullet = line.strip()
-        if not bullet.startswith("- "):
+        if not bullet.startswith("- ") or bullet.startswith(_AUTHORED_RULES):
             continue
         if not any(_claim_is_present(claim, bullet) for claim in STACK_FACTS):
             unmapped.append(f"unmapped AGENTS.md claim: {bullet}")
@@ -1125,7 +1147,7 @@ def check_stack_facts(
 
 # Known to pass on a pull request without extra setup.
 _PULL_REQUEST_WORKFLOWS = frozenset(
-    {"playwright.yml", "pre-commit.yml", "test-backend.yml", "test-docker-compose.yml"}
+    {"code-rules.yml", "playwright.yml", "pre-commit.yml", "test-backend.yml", "test-docker-compose.yml"}
 )
 # A guide's command that runs tests on, or wipes, the owner's own database.
 _UNSAFE_GUIDE_COMMAND = re.compile(
