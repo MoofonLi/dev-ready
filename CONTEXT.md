@@ -335,6 +335,21 @@ plus `backend/tests/features/<name>/` and `frontend/src/components/<Name>/`. Its
 (ADR-043). The template's own users and items stay where they are.
 _Avoid_: module, domain package, app, plugin
 
+**Feature Page**:
+The short page `docs/features/<name>.md` of a generated project that says where
+a feature opens and when it works, for a person and an agent alike. All pages
+together are the map of features: `feature_map.py` lists them and checks that
+they point at real places, and the [[Verify Skill]] walks the ones a change can
+affect (ADR-044).
+_Avoid_: feature spec, user story, documentation page, sitemap
+
+**Hidden Failure**:
+Code that makes an error or a failing test disappear instead of repairing it: a
+broad exception handler that does nothing, an empty `catch`, a test switched off
+without a condition. The [[Agent Guard Hooks]] stop a change that adds one
+(ADR-044).
+_Avoid_: silent error, code smell, tech debt
+
 **Project Guard Rules**:
 The user-owned, declarative set of project-specific deterministic checks
 loaded by the [[Agent Guard Hooks]] on every turn and preserved untouched

@@ -1131,6 +1131,24 @@ def test_scenario_bundle_recommends_the_leftover_code_finder() -> None:
 
 def test_update_mode_switches_on_nothing_that_was_not_asked() -> None:
     text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
-    assert '`"built_in": {"comments": true}`' in text
+    offer = text.split("9. **Offer the rules", 1)[1].split("10. **Update", 1)[0]
+    for switch in ("comments", "hidden_failures", "feature_map"):
+        assert f'`"{switch}": true`' in offer, switch
+    assert "set only the switches the user said yes to" in offer
+    assert "Never switch on `structure` or `max_file_lines` and never move code" in offer
     assert "max_file_lines\": 400" not in text
     assert "starter copy without its `built_in` block" in text
+
+
+def test_update_mode_writes_the_map_from_the_users_own_app() -> None:
+    text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
+    assert "Never copy the fresh project's own pages" in text
+    assert "Never overwrite a page that exists" in text
+    checked = text.index("feature_map.py --check --preview")
+    assert checked < text.index('`"feature_map": true`')
+
+
+def test_update_mode_offers_the_shorter_agents_md_without_losing_the_users_lines() -> None:
+    text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
+    assert "Name every line the user added or changed themselves" in text
+    assert "Offer the shorter text only when this project has those skills" in text

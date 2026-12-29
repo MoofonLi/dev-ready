@@ -701,7 +701,11 @@ _EMAIL_IN_BACKTICKS = re.compile(r"`([^`\s@]+@[^`\s]+)`")
 
 _FACT_SECTIONS = frozenset({"Stack", "Commands", "Repo layout", "Standards Source"})
 # dev-ready's own rules: they say how to write new code, not what upstream holds.
-_AUTHORED_RULES = ("- **New features** get their own folders", "- Write no comment that retells")
+_AUTHORED_RULES = (
+    "- **New features** get their own folders",
+    "- **What the app can do** is in `docs/features/`",
+    "- Write no comment that retells",
+)
 _NON_FACTUAL_CAPITALIZED_TERMS = frozenset(
     {"A", "First", "Never", "Passing", "Site", "Test", "The", "When"}
 )

@@ -2,6 +2,23 @@
 
 All notable changes to dev-ready are documented here.
 
+## [1.9.0] — Unreleased
+
+### Added
+
+- **A page for every feature.** New projects keep one short page per feature in `docs/features/`: where it opens and when it works. An AI that starts a new conversation sees what the app can do without searching the code, and `/verify` checks the features your change can affect, not only the page it worked on. `/guide` shows you the list. `/verify` and GitHub say so when a feature has no page or a page points at something that is gone.
+- **Errors can no longer be hidden quietly.** The guard stops new code that swallows every error without doing anything, and tests that are switched off to make the result green. The AI has to find the cause, or write down a reason from outside the code.
+- **A repair needs proof.** When something is broken, the AI first writes a test that fails because of the fault, then repairs it, and shows you that the same test passes. Without that, it has to say "not proven" or "workaround".
+
+### Changed
+
+- **`AGENTS.md` is about a third shorter.** An AI reads it in every conversation. What a check already explains when it stops the AI is no longer explained there as well. Warnings about losing data or opening access stay.
+- **Updating an existing project** asks about the pages and about hidden errors separately. It writes pages from your own app, never replaces a page you have, and changes no application code.
+
+### Fixed
+
+- **The guard named the wrong command for the list of pages.** When it stopped an AI from editing that generated file, it pointed to the command for the API client, which does not refresh the list.
+
 ## [1.8.0] — 2026-12-29
 
 ### Added
