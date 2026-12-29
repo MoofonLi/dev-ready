@@ -33,9 +33,11 @@ _GIT_TIMEOUT = 60
 _REGULAR_FILE = "100644"
 _LICENSE_PREFIXES = ("license", "licence", "notice", "copying")
 
-# Pins that must move together with something this script does not update.
+# Pins that a person moves (docs/pin-maintenance.md says when).
 MANUAL_REPOS = {
     "Graphify-Labs/graphify": "moves by hand with the graphifyy release (docs/pin-maintenance.md)",
+    "cloudflare/security-audit-skill": "stays on the small version (docs/pin-maintenance.md)",
+    "fastapi/fastapi": "must not be newer than the template's FastAPI (docs/pin-maintenance.md)",
 }
 
 

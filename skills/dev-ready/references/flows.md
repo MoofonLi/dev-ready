@@ -48,7 +48,7 @@ Describe what you want to build or change in plain words, then type `/grill-with
 
 ### `superpowers`
 
-Describe what you want to build or change in plain words, and the agent starts brainstorming with you on its own. If it does not, type `/brainstorming`. Answer its questions, and approve the design and the written plan when they look right. After that, it works on a separate branch, builds in fresh helper sessions, and checks the result before it reports back. You step in when it asks for a decision.
+Describe what you want to build or change in plain words, and the agent starts brainstorming with you on its own; if it does not, type `/brainstorming`. Answer its questions, and approve the design and the written plan when they look right. With the plan it asks how to build: "Native" (it builds everything itself, cheapest and fastest) or "Subagent-driven" (fresh helper sessions build and check each step, most thorough). After that, it works on a separate branch and checks the result before it reports back. You step in when it asks for a decision.
 
 - **First prompt:** the user's own description of what they are building.
 - English: <https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md>

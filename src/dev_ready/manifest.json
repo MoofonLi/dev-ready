@@ -538,12 +538,15 @@
     },
     {
       "repo": "obra/superpowers",
-      "commit": "b36e0829c6d0140e93cfef2ca599b1b07d4a7797",
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
       "license": "MIT",
       "executable": [
         "skills/brainstorming/scripts/start-server.sh",
         "skills/brainstorming/scripts/stop-server.sh",
+        "skills/executing-plans/scripts/task-done",
+        "skills/executing-plans/scripts/task-start",
         "skills/subagent-driven-development/scripts/review-package",
+        "skills/subagent-driven-development/scripts/sdd-repo",
         "skills/subagent-driven-development/scripts/sdd-workspace",
         "skills/subagent-driven-development/scripts/task-brief",
         "skills/systematic-debugging/find-polluter.sh"
@@ -892,7 +895,7 @@
     },
     {
       "repo": "fastapi/fastapi",
-      "commit": "3c09ba28f63082a0ff1ab44ad699596d7f4d3673",
+      "commit": "fa942656050bc6f5db4b0191f8edb54cabc8a7af",
       "license": "MIT",
       "paths": [
         {

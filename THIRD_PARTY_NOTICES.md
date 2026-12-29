@@ -22,7 +22,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## obra/superpowers
 
 - License: MIT
-- Pinned Commit: b36e0829c6d0140e93cfef2ca599b1b07d4a7797
+- Pinned Commit: 522986dabe61efd8bee711a6ffe30df679cf6195
 - Source: https://github.com/obra/superpowers
 - Subset: `skills/brainstorming`, `skills/dispatching-parallel-agents`, `skills/executing-plans`, `skills/finishing-a-development-branch`, `skills/receiving-code-review`, `skills/requesting-code-review`, `skills/subagent-driven-development`, `skills/systematic-debugging`, `skills/test-driven-development`, `skills/using-git-worktrees`, `skills/verification-before-completion`, and `skills/writing-plans` vendored into `src/dev_ready/templates/claude/skills/`.
 - Notice paths: the upstream `LICENSE` is vendored into each of those twelve skill directories and travels with each generated copy.
@@ -86,7 +86,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## fastapi/fastapi
 
 - License: MIT
-- Pinned Commit: 3c09ba28f63082a0ff1ab44ad699596d7f4d3673
+- Pinned Commit: fa942656050bc6f5db4b0191f8edb54cabc8a7af
 - Source: https://github.com/fastapi/fastapi
 - Subset: the official `fastapi/.agents/skills/fastapi` Stack Skill vendored into `src/dev_ready/templates/claude/skills/fastapi` and shipped in every generated project (ADR-038); the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
 

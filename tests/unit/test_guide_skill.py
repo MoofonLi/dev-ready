@@ -172,6 +172,15 @@ def test_progress_signals_follow_the_project(tmp_path: Path, healthy_app: str) -
     assert "- Tickets: 1 (`.scratch/billing/issues/01-invoice.md`)" in out
 
 
+def test_addyosmani_specs_are_found_in_the_root_and_in_the_spec_folder(tmp_path: Path) -> None:
+    root = _project(tmp_path, "addyosmani")
+    (root / "SPEC.md").write_text("# Spec\n", encoding="utf-8")
+    (root / "spec").mkdir()
+    (root / "spec" / "SPEC-billing.md").write_text("# Spec\n", encoding="utf-8")
+
+    assert "- Specs: 2 (`SPEC.md`, `spec/SPEC-billing.md`)" in _guide(root)
+
+
 def test_a_review_request_waits_until_its_own_report_exists(tmp_path: Path) -> None:
     root = _project(tmp_path)
     review = root / ".scratch" / "reviews" / "invoices"

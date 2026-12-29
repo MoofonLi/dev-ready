@@ -29,7 +29,7 @@ _WORK_LOCATIONS: dict[str, dict[str, list[str]]] = {
         "plans": ["docs/superpowers/plans/*.md"],
     },
     "addyosmani": {
-        "specs": ["SPEC*.md"],
+        "specs": ["SPEC*.md", "spec/SPEC*.md"],
         "plans": ["tasks/plan.md"],
         "tickets": ["tasks/todo.md"],
     },

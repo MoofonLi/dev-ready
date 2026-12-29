@@ -7,8 +7,8 @@
 | 场景 | 建议技能 | 原因 |
 |---|---|---|
 | 小而明确的修改 | `/test-driven-development → /verification-before-completion` | AI 先写一个会失败的测试，用最小的改动让它通过，说“好了”之前会再跑一次检查。 |
-| 一次对话就能完成的功能 | `/brainstorming → /writing-plans → /subagent-driven-development → /requesting-code-review → /finishing-a-development-branch` | 你们先一起定好设计。AI 写出分步计划，每一步交给一个全新的助手边写测试边做，最后检查并收尾。 |
-| 需要好几次对话的功能 | `/brainstorming → /using-git-worktrees → /writing-plans → /executing-plans → /requesting-code-review → /finishing-a-development-branch` | AI 把设计和计划存在 `docs/superpowers/`，放在代码的另一份副本上，下次开新对话就能从上次停下的地方接着做。 |
+| 一次对话就能完成的功能 | `/brainstorming → /writing-plans → /executing-plans → /requesting-code-review → /finishing-a-development-branch` | 你们先一起定好设计，AI 再写出分步计划。它问你要怎么做的时候，选最省、最快的“Native”：AI 自己边写测试边做完每一步，再由一个全新的助手检查成果，最后收尾。 |
+| 需要好几次对话的功能 | `/brainstorming → /using-git-worktrees → /writing-plans → /subagent-driven-development → /requesting-code-review → /finishing-a-development-branch` | AI 把设计和计划存在 `docs/superpowers/`。选最仔细的“Subagent-driven”：每一步由一个全新的助手来做，再由另一个检查。AI 会在代码的另一份副本里记下做完的每一步，下次开新对话就能从那里接着做。 |
 | 很大或还不清楚的目标 | `/brainstorming → /writing-plans` | 这套流程没有专门处理大目标的步骤。先用 `/brainstorming` 把想法缩小成一块清楚的部分，再给那一块做计划。 |
 | 有东西坏了或变慢 | `/systematic-debugging → /test-driven-development → /verification-before-completion` | AI 一步步追出真正的原因才动手修，用一个会失败的测试把 bug 抓住，最后确认所有测试都通过。 |
 | 第一次上线 | `/finishing-a-development-branch → /deploy` （由你输入 `/deploy`） | AI 收好尾之后，由你自己输入 `/deploy`。它会在 GitHub 上填好服务器要的设置、上线前跑一轮检查、确认网站有响应，再用日期标记这个版本。 |
