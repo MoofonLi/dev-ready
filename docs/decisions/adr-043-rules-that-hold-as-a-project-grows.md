@@ -23,7 +23,7 @@ The idea comes from Lauren Tan's public talks and posts, whose order is structur
 - **The third exception to ADR-022 is one call**: `backend/app/alembic/env.py` calls `load_feature_models()`. It passes the test ADR-042 set: without it, a forgotten import means that no migration is written while `alembic check` still passes, no configuration can change that, and it is one exact place.
 - **A new comment needs a reason that the code cannot show**: `why:` with an outside reason, or a link. Tool instructions, licence headers, docstrings, and JSDoc are free. When the guard cannot read a file with certainty, it says nothing.
 - **All of it sits behind switches** in the user-owned `project-rules.json` (`built_in`: `comments`, `structure`, `max_file_lines`). A missing or malformed switch means off.
-- **Existing projects are asked.** Update Mode offers the GitHub workflow and the comment rule in one question. It never switches on `structure`, because an existing project has its own layout, and it moves no code.
+- **Existing projects are asked.** Update Mode offers the GitHub workflow and the comment rule in one question. It never switches on `structure` or `max_file_lines`, because an existing project has its own layout, and it moves no code.
 
 ## Considered options
 

@@ -1436,7 +1436,8 @@ class Written:
     `added` holds the new lines. A line that the same change removes somewhere else is
     moved, not new, and is left out; `removed` holds those lines without indentation.
     `before` is empty for a new file. `before` and `after` are None when the whole text
-    is not known for certain: a check that needs it must then say nothing.
+    is not known for certain: a check that needs it must then say nothing. `source` is the
+    path before a rename.
     """
 
     path: str
@@ -1444,6 +1445,7 @@ class Written:
     after: str | None
     before: str | None = ""
     removed: frozenset[str] = frozenset()
+    source: str | None = None
 
     @property
     def text(self) -> str:
@@ -1628,15 +1630,17 @@ NEW_ROUTE = re.compile(r"backend/app/api/routes/(?!__init__\.py$).+\.py")
 COMPONENTS = "frontend/src/components/"
 SHARED_COMPONENTS = frozenset({"ui", "Common", "motion"})
 PUBLIC_SIDE = frozenset({"service", "models"})
-UNSIZED = re.compile(
-    r"backend/app/alembic/.*|frontend/src/components/(?:ui|motion)/.*"
-    r"|(?:.*/)?(?:tests?|__tests__)/.*|(?:.*/)?test_[^/]*\.py|.*\.(?:test|spec|gen)\.tsx?"
+# Migrations, installed components, tests, and generated files: no size or comment rule.
+EXEMPT = re.compile(
+    r"backend/app/alembic/|frontend/src/components/(?:ui|motion)/"
+    r"|/(?:tests?|__tests__)/|/(?:test_|conftest\.)[^/]*$|(?:_test\.py|\.(?:test|spec|gen)\.tsx?)$"
 )
 TS_IMPORT = re.compile(
     r"(?:^|;)[ \t]*(?:import|export)\b(?:[\w$*{}\s,]*?\bfrom)?\s*[\"']([^\"'\n]+)[\"']"
     r"|\bimport\s*\(\s*[\"'`]([^\"'`\n]+)[\"'`]",
     re.MULTILINE,
 )
+BEFORE_MODULE = re.compile(r"\b(?:from|import)\s*\(?\s*$")
 BARE_EXCEPT = re.compile(r"^([ \t]*except\*?[ \t]+)([^(:\n]+,[^:\n]+):", re.MULTILINE)
 MISPLACED_REASON = (
     "[structure] new {kind} {names} belongs in backend/app/features/<name>/{file}, not in this "
@@ -1745,9 +1749,14 @@ def feature_imports(tree: ast.Module, path: str) -> set[tuple[str, str]]:
 
 def component_imports(text: str, path: str) -> set[str]:
     """The other component folders that the file imports from."""
-    code = JS_COMMENT_OR_STRING.sub(
-        lambda match: " " if match.group(0).startswith(("//", "/*")) else match.group(0), text
-    )
+
+    def only_imported(match: re.Match[str]) -> str:
+        if match.group(0).startswith(("//", "/*")):
+            return " "
+        ahead = match.string[max(0, match.start() - 20) : match.start()]
+        return match.group(0) if BEFORE_MODULE.search(ahead) else "''"
+
+    code = JS_COMMENT_OR_STRING.sub(only_imported, text)
     folders: set[str] = set()
     for match in TS_IMPORT.finditer(code):
         source = match.group(1) or match.group(2)
@@ -1773,6 +1782,21 @@ def _is_moved(item: Written) -> bool:
     return not item.before and len(new) * 2 < len(whole)
 
 
+def _place(path: str) -> str:
+    """The part of the project whose import rules hold for the file."""
+    if CORE.fullmatch(path):
+        return "core"
+    if path == API + "main.py":
+        return path
+    if NEW_ROUTE.fullmatch(path):
+        return API + "routes/"
+    for root in (FEATURES, COMPONENTS):
+        folder, slash, _ = path.removeprefix(root).partition("/")
+        if path.startswith(root) and slash:
+            return root + folder
+    return API if path.startswith(API) else ""
+
+
 def _misplaced(path: str, before: ast.Module, after: ast.Module) -> list[str]:
     """New code in a file that all features share."""
     if path == "backend/app/models.py":
@@ -1789,9 +1813,11 @@ def _misplaced(path: str, before: ast.Module, after: ast.Module) -> list[str]:
     return [reason + TABLE_HINT if kind == "table" else reason]
 
 
-def _backend_structure(path: str, before: ast.Module, after: ast.Module) -> list[str]:
+def _backend_structure(
+    path: str, source: str, before: ast.Module, after: ast.Module
+) -> list[str]:
     findings = _misplaced(path, before, after)
-    new = feature_imports(after, path) - feature_imports(before, path)
+    new = feature_imports(after, path) - feature_imports(before, source)
     if CORE.fullmatch(path):
         allowed, reason = None, CORE_REASON
     elif path.startswith(API):
@@ -1820,14 +1846,17 @@ def structure_findings(item: Written, settings: Settings) -> list[str]:
     if before is None or after is None or not (is_python or is_typescript):
         return []
     reasons: list[str] = []
+    source = item.source or path
+    # What was allowed in the old place says nothing about the new one.
+    here = before if _place(source) == _place(path) else ""
     if settings.structure and is_python:
-        if NEW_ROUTE.fullmatch(path) and not before and not _is_moved(item):
+        if NEW_ROUTE.fullmatch(path) and not here and not _is_moved(item):
             reasons.append(ROUTE_REASON)
-        trees = parse_python(before), parse_python(after)
+        trees = parse_python(here), parse_python(after)
         if trees[0] is not None and trees[1] is not None:
-            reasons += _backend_structure(path, trees[0], trees[1])
+            reasons += _backend_structure(path, source, trees[0], trees[1])
     elif settings.structure and path.startswith(COMPONENTS) and path.count("/") > 3:
-        folders = component_imports(after, path) - component_imports(before, path)
+        folders = component_imports(after, path) - component_imports(here, source)
         if folders:
             names = ", ".join(f"components/{folder}/" for folder in sorted(folders))
             reasons.append(COMPONENT_REASON.format(names=names))
@@ -1835,7 +1864,7 @@ def structure_findings(item: Written, settings: Settings) -> list[str]:
     if (
         limit is not None
         and count > max(limit, len(before.splitlines()))
-        and not UNSIZED.fullmatch(path)
+        and not EXEMPT.search(path)
         and not _is_moved(item)
     ):
         reasons.append(SIZE_REASON.format(count=count, limit=limit))
@@ -1843,10 +1872,6 @@ def structure_findings(item: Written, settings: Settings) -> list[str]:
 
 
 COMMENT_SCOPE = re.compile(r"backend/app/.+\.py|frontend/src/.+\.tsx?")
-COMMENT_EXEMPT = re.compile(
-    r"backend/app/alembic/|frontend/src/components/(?:ui|motion)/"
-    r"|/(?:tests?|__tests__)/|/(?:test_|conftest\.)[^/]*$|(?:_test\.py|\.(?:test|spec|gen)\.tsx?)$"
-)
 COMMENT_REASON = re.compile(r"(?:why:|external-sync:|@ts-expect-error\b)\W*\w", re.IGNORECASE)
 COMMENT_LINK = re.compile(r"https?://\w")
 COMMENT_LICENCE = re.compile(r"copyright|\blicen[cs]ed?\b|\bspdx-|©", re.IGNORECASE)
@@ -1872,6 +1897,8 @@ JS_BEFORE_VALUE = frozenset(
     "return typeof case in of delete void throw new else do instanceof yield await default".split()
 )
 JSX_OPEN = re.compile(r"<([A-Za-z_$][\w$.:-]*|(?=>))")
+JS_GENERIC = re.compile(r"<\s*(?:const\s+[A-Za-z_$]|[A-Za-z_$][\w$]*\s*(?:,|=|extends\b))")
+JS_TYPE_PART = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|=>|//|/\*|`|[<>]")
 JSX_CLOSE = re.compile(r"</\s*([\w$.:-]*)\s*>")
 JSX_ATTRIBUTE = re.compile(r"[\w$:-]+|=|\"[^\"]*\"|'[^']*'")
 
@@ -1907,6 +1934,18 @@ def python_comments(text: str) -> list[Comment] | None:
     except (tokenize.TokenError, SyntaxError, ValueError):
         return None
     return comments
+
+
+def type_arguments_end(text: str, at: int) -> int | None:
+    """Where the `<...>` that opens at `at` ends, or None when that is not certain."""
+    depth = 0
+    for part in JS_TYPE_PART.finditer(text, at):
+        if part.group() in {"//", "/*", "`"}:
+            return None
+        depth += {"<": 1, ">": -1}.get(part.group(), 0)
+        if depth == 0:
+            return part.end()
+    return None
 
 
 def script_comments(text: str, jsx: bool) -> list[Comment] | None:
@@ -1982,6 +2021,8 @@ def script_comments(text: str, jsx: bool) -> list[Comment] | None:
             elif char == ">":
                 stack[-1] = ("text", detail)
                 at += 1
+            elif char == "<" and (after := type_arguments_end(text, at)) is not None:
+                at = after
             else:
                 return None
             continue
@@ -2020,16 +2061,18 @@ def script_comments(text: str, jsx: bool) -> list[Comment] | None:
                 end = match.end()
             after_value = not after_value
         elif char == "<" and jsx and not after_value:
-            match = JSX_OPEN.match(text, at)
-            if after_value is None or match is None:
+            if after_value is None:
                 return None
-            name = match.group(1)
-            generic = re.compile(r"\s*(?:,|extends\b)").match(text, match.end()) or (
-                name and text.startswith(">", match.end()) and f"</{name}" not in text
-            )
-            if not generic:
-                stack.append(("tag", name))
-                end = match.end()
+            if not JS_GENERIC.match(text, at):
+                match = JSX_OPEN.match(text, at)
+                if match is None:
+                    return None
+                name = match.group(1)
+                closing = rf"</\s*{re.escape(name)}(?![\w$.:-])"
+                alone = name and text.startswith(">", match.end())
+                if not alone or re.search(closing, text):
+                    stack.append(("tag", name))
+                    end = match.end()
         elif text.startswith(("++", "--"), at):
             end = at + 2
         elif char == "!":
@@ -2088,7 +2131,7 @@ def comment_findings(item: Written, settings: Settings) -> list[str]:
     path, before, after = item.path, item.before, item.after
     if not settings.comments or before is None or after is None or len(after) > MAX_SCAN_BYTES:
         return []
-    if not COMMENT_SCOPE.fullmatch(path) or COMMENT_EXEMPT.search(path):
+    if not COMMENT_SCOPE.fullmatch(path) or EXEMPT.search(path):
         return []
     python = path.endswith(".py")
     comments = python_comments(after) if python else script_comments(after, path.endswith(".tsx"))
@@ -2111,11 +2154,11 @@ def comment_findings(item: Written, settings: Settings) -> list[str]:
         )
 
     found: list[Comment] = []
-    first_code = next(
-        (n for n, line in enumerate(after.split("\n"), 1) if line.strip() and line[0] != "#"), 0
-    )
+    own = {n for c in comments if c.own_line for n in range(c.line, c.last_line + 1)}
+    lines = enumerate(after.split("\n"), 1)
+    first_code = next((n for n, line in lines if line.strip() and n not in own), len(after))
     for block in comment_blocks(comments):
-        opens_file = not first_code or block[0].line <= first_code and block[0].own_line
+        opens_file = block[0].line < first_code
         found += [comment for comment in without_reason(block, opens_file) if is_new(comment)][:1]
     if not found:
         return []
@@ -2178,6 +2221,9 @@ class PatchFile:
     hunks: list[tuple[str, list[str]]] = field(default_factory=list)
 
 
+LINE_NUMBERS = re.compile(r"(?<=^@@) -\d+(?:,\d+)? \+\d+(?:,\d+)? @@.*")
+
+
 def _find_lines(lines: list[str], wanted: list[str], start: int) -> int | None:
     for index in range(start, len(lines) - len(wanted) + 1):
         if lines[index : index + len(wanted)] == wanted:
@@ -2200,6 +2246,8 @@ def _apply_hunks(before: str, hunks: list[tuple[str, list[str]]]) -> str | None:
         old = [line[1:] for line in body if not line.startswith("+")]
         new = [line[1:] for line in body if not line.startswith("-")]
         at = _find_lines(lines, old, cursor) if old else (cursor if anchor else len(lines))
+        if at is None and anchor:  # the hunk may repeat its anchor as the first line
+            at = _find_lines(lines, old, cursor - 1)
         if at is None:
             return None
         lines[at : at + len(old)] = new
@@ -2231,7 +2279,7 @@ def patch_writes(text: str, base: Path) -> list[Written]:
         elif current is None or line.startswith("*** "):
             continue
         elif line.startswith("@@"):
-            current.hunks.append((line[2:].strip(), []))
+            current.hunks.append((LINE_NUMBERS.sub("", line)[2:].strip(), []))
         else:
             if not current.hunks:
                 current.hunks.append(("", []))
@@ -2243,7 +2291,7 @@ def patch_writes(text: str, base: Path) -> list[Written]:
         removed += [line[1:] for line in body if line.startswith("-")]
         before = "" if item.source is None else read_text(item.source)
         after = added + "\n" if item.source is None else _apply_hunks(before, item.hunks)
-        writes.append(Written(item.target, added, after, before))
+        writes.append(Written(item.target, added, after, before, source=item.source))
     return without_moved(writes, removed)
 
 
@@ -2504,7 +2552,8 @@ def changed_writes(
         text = source_text(path) if strict else read_text(path)
         if path in tracked:
             lines = "\n".join(added.get(path, []))
-            writes.append(Written(path, lines, text, before.get(entries[path].source)))
+            source = entries[path].source
+            writes.append(Written(path, lines, text, before.get(source), source=source))
         else:
             writes.append(Written(path, text, text))
     return without_moved(writes, removed)
@@ -2748,7 +2797,10 @@ def usable_rules() -> list[Rule]:
     try:
         data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        print(f"{name} is missing: only the built-in rules were checked.")
+        print(
+            f"{name} is missing: only the fixed checks ran, without this project's own rules "
+            "and without the checks on comments, structure, and file size."
+        )
         return []
     except (OSError, ValueError) as error:
         raise Unchecked(f"{name} is not valid JSON") from error

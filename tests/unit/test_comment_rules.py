@@ -162,6 +162,33 @@ def test_a_typescript_comment_without_a_reason_is_stopped(
     assert relative in reason
 
 
+@pytest.mark.parametrize(
+    "code",
+    [
+        "const Grid = <\n  TData extends Record<string, unknown>,\n  TValue = unknown,\n>({ data }: Props<TData, TValue>) => {\n  MARK\n  return <div>{data.length}</div>\n}\n",
+        'export function Page({ rows }: Props) {\n  MARK\n  return <DataTable<{ id: string; on: () => void }, "a>b"> data={rows} />\n}\n',
+        "export const Page = () => (\n  <div>\n    <Select<string> value={a}>x</Select>\n    {MARK_JSX}\n  </div>\n)\n",
+        "type Formatter = <T = string>(value: T) => string\nMARK\nexport const fmt: Formatter = (v) => String(v)\n",
+        "type Identity = <T>(x: T) => T\nMARK\nexport const View = () => <Table>hi</Table>\n",
+        "const make = <const T,>(x: T) => x\nMARK\nexport const one = make(1)\n",
+        "const make = <const T>(x: T) => x\nMARK\nexport const one = make(1)\n",
+    ],
+)
+def test_generic_types_do_not_hide_the_comments_of_a_file(project: Path, code: str) -> None:
+    code = code.replace("MARK_JSX", "/* Render the rows */").replace("MARK", "// Render the rows")
+    assert "Render the rows" in _write(project, TSX, code)
+
+
+@pytest.mark.parametrize(
+    "first", ['/// <reference types="vite/client" />', "// @ts-check", "/* @jsxRuntime classic */"]
+)
+def test_a_licence_header_may_follow_an_instruction_to_a_tool(project: Path, first: str) -> None:
+    header = f"{first}\n\n// Copyright 2026 Acme Corp\n// Licensed under the MIT License\n"
+    assert _write(project, TS, f"{header}\nexport const price = 1\n") == ""
+    late = f"{first}\nexport const price = 1\n\n// Copyright 2026 Acme Corp\n"
+    assert "Copyright" in _write(project, TS, late)
+
+
 def test_the_message_says_what_to_do_instead(project: Path) -> None:
     reason = _write(project, PY, "x = 1\n# Get the user\ny = 2\n")
 

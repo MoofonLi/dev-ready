@@ -82,7 +82,7 @@ Source of the idea: Lauren Tan's talk "All Code Is Slop (Except Mine)", her post
 
 ## Existing projects
 
-Update Mode refreshes `guard.py` and `/verify` as before. In one question it offers the GitHub workflow and the comment rule, and adds them only after a yes. It never switches on `structure`: an existing project has its own layout. It moves no code.
+Update Mode refreshes `guard.py` and `/verify` as before. In one question it offers the GitHub workflow and the comment rule, and adds them only after a yes. It never switches on `structure` or `max_file_lines`: an existing project has its own layout. It moves no code.
 
 ## Testing Decisions
 

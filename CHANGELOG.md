@@ -12,7 +12,7 @@ All notable changes to dev-ready are documented here.
 
 ### Changed
 
-- **Updating an existing project** offers the GitHub checks and the comment rule in one question. It never switches on the folder rules and never moves your code.
+- **Updating an existing project** offers the GitHub checks and the comment rule in one question. It never switches on the rules for folders and file length, and never moves your code.
 - **You can switch the new rules off** in `.agents/hooks/project-rules.json`, under `built_in`.
 
 ## [1.7.5] — 2026-12-29

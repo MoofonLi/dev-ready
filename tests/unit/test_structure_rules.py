@@ -398,6 +398,17 @@ def test_a_folder_imported_through_its_index_counts(project: Path) -> None:
     assert "components/Admin/" in said
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        'const code = `\nimport EditUser from "@/components/Admin/EditUser"\n`\n',
+        "const hint = 'Use import(\"@/components/Admin/EditUser\")'\n",
+    ],
+)
+def test_an_import_inside_a_string_is_no_import(project: Path, body: str) -> None:
+    assert _write(project, f"{COMPONENTS}/Orders/Snippet.tsx", f"export {body}") == ""
+
+
 def test_pages_may_combine_features(project: Path) -> None:
     text = 'import AddUser from "@/components/Admin/AddUser"\nimport T from "@/components/Trips/T"\n'
     assert _write(project, "frontend/src/routes/_layout/admin.tsx", text) == ""
@@ -410,6 +421,91 @@ def test_only_a_new_component_import_counts(project: Path) -> None:
 
 
 # --- File size ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "text", "words"),
+    [
+        (
+            f"{FEATURES}/drivers/helper.py",
+            f"{FEATURES}/trips/helper.py",
+            "from app.features.drivers import routes\n\nROUTER = routes.router\n",
+            "app.features.drivers.routes",
+        ),
+        (
+            f"{FEATURES}/drivers/helper.py",
+            f"{FEATURES}/trips/helper.py",
+            "from app.features.drivers.pricing import price\n\nPRICE = price\n",
+            "app.features.drivers.pricing",
+        ),
+        (
+            f"{FEATURES}/drivers/routes.py",
+            "backend/app/api/routes/drivers.py",
+            "from fastapi import APIRouter\n\nrouter = APIRouter()\n",
+            "a new route file",
+        ),
+        (
+            f"{FEATURES}/trips/caller.py",
+            "backend/app/core/caller.py",
+            "from app.features.drivers.models import Driver\n\nTABLE = Driver\n",
+            "shared code may not import",
+        ),
+        (
+            f"{COMPONENTS}/Items/Helper.tsx",
+            f"{COMPONENTS}/Trips/Helper.tsx",
+            'import AddItem from "@/components/Items/AddItem"\n\nexport const Add = AddItem\n',
+            "components/Items/",
+        ),
+    ],
+)
+def test_moving_a_file_into_another_place_does_not_carry_its_old_rights(
+    project: Path, source: str, target: str, text: str, words: str
+) -> None:
+    _put(project, source, text)
+    _commit(project)
+    assert words in _patch(
+        project,
+        f"*** Update File: {source}",
+        f"*** Move to: {target}",
+        "@@",
+        f"-{text.splitlines()[-1]}",
+        f"+{text.splitlines()[-1]}  ",
+    )
+    (project / target).parent.mkdir(parents=True, exist_ok=True)
+    _git(project, "mv", source, target)
+    code, output = _check(project)
+    assert code == 1
+    assert words in output
+
+
+def test_renaming_a_file_in_its_own_place_keeps_its_old_imports(project: Path) -> None:
+    old = f"{FEATURES}/trips/helper.py"
+    _put(project, old, "from ..drivers.pricing import price\n\nPRICE = price\n")
+    _put(project, f"{COMPONENTS}/Trips/A.tsx", 'export { default } from "../Items/AddItem"\n')
+    _commit(project)
+    _git(project, "mv", old, f"{FEATURES}/trips/tools.py")
+    _git(project, "mv", f"{COMPONENTS}/Trips/A.tsx", f"{COMPONENTS}/Trips/B.tsx")
+    assert _check(project)[0] == 0
+
+
+@pytest.mark.parametrize(
+    "header",
+    ["@@ -20,1 +20,4 @@", "@@ class Item(SQLModel, table=True):"],
+)
+def test_a_patch_with_line_numbers_or_a_repeated_anchor_is_judged(
+    project: Path, header: str
+) -> None:
+    answer = _patch(
+        project,
+        "*** Update File: backend/app/models.py",
+        header,
+        " class Item(SQLModel, table=True):",
+        "+    pass",
+        "+",
+        "+class Sneaky(SQLModel, table=True):",
+        "     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)",
+    )
+    assert "`Sneaky`" in answer
 
 
 def _lines(count: int) -> str:
