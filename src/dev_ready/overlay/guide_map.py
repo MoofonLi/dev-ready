@@ -97,6 +97,7 @@ _INFRASTRUCTURE: tuple[dict[str, str], ...] = (
     {
         "name": "Code Rules on GitHub",
         "command": "",
+        "path": CODE_RULES,
         "what": "Checks the same rules, types, and style on every push to main and every pull "
         f"request ({CODE_RULES}); a red cross stops a merge only with branch protection.",
     },

@@ -392,6 +392,20 @@ def test_an_import_inside_a_comment_is_no_import(project: Path) -> None:
     assert _write(project, f"{COMPONENTS}/Trips/TripCard.tsx", text) == ""
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        'const E = lazy(() => import(/* @vite-ignore */ "@/components/Admin/EditUser"))',
+        'import E from /* admin */ "@/components/Admin/EditUser"',
+        'import /* side */ "@/components/Admin/setup"',
+        'const E = lazy(() =>\n  import(\n                    "@/components/Admin/EditUser"\n  ),\n)',
+        'import E from // admin\n  "@/components/Admin/EditUser"',
+    ],
+)
+def test_comments_and_spaces_do_not_hide_an_import(project: Path, line: str) -> None:
+    assert "components/Admin/" in _write(project, f"{COMPONENTS}/Trips/TripCard.tsx", line + "\n")
+
+
 def test_a_folder_imported_through_its_index_counts(project: Path) -> None:
     _put(project, f"{COMPONENTS}/Admin/index.ts", "export const a = 1\n")
     said = _write(project, f"{COMPONENTS}/Trips/TripCard.tsx", 'import { a } from "@/components/Admin"\n')

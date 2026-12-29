@@ -1640,7 +1640,7 @@ TS_IMPORT = re.compile(
     r"|\bimport\s*\(\s*[\"'`]([^\"'`\n]+)[\"'`]",
     re.MULTILINE,
 )
-BEFORE_MODULE = re.compile(r"\b(?:from|import)\s*\(?\s*$")
+BEFORE_MODULE = re.compile(r"\b(?:from|import)\s*\(?$")
 BARE_EXCEPT = re.compile(r"^([ \t]*except\*?[ \t]+)([^(:\n]+,[^:\n]+):", re.MULTILINE)
 MISPLACED_REASON = (
     "[structure] new {kind} {names} belongs in backend/app/features/<name>/{file}, not in this "
@@ -1750,13 +1750,18 @@ def feature_imports(tree: ast.Module, path: str) -> set[tuple[str, str]]:
 def component_imports(text: str, path: str) -> set[str]:
     """The other component folders that the file imports from."""
 
+    def without_comment(match: re.Match[str]) -> str:
+        return " " if match.group(0).startswith(("//", "/*")) else match.group(0)
+
     def only_imported(match: re.Match[str]) -> str:
-        if match.group(0).startswith(("//", "/*")):
-            return " "
-        ahead = match.string[max(0, match.start() - 20) : match.start()]
+        end = match.start()
+        while end and match.string[end - 1].isspace():
+            end -= 1
+        ahead = match.string[max(0, end - 20) : end]
         return match.group(0) if BEFORE_MODULE.search(ahead) else "''"
 
-    code = JS_COMMENT_OR_STRING.sub(only_imported, text)
+    code = JS_COMMENT_OR_STRING.sub(without_comment, text)
+    code = JS_COMMENT_OR_STRING.sub(only_imported, code)
     folders: set[str] = set()
     for match in TS_IMPORT.finditer(code):
         source = match.group(1) or match.group(2)
