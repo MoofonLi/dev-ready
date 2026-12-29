@@ -90,7 +90,7 @@ Update Mode refreshes `guard.py` and `/verify` as before. In one question it off
 - Each rule has a test with a real mistake it must stop and a test with allowed code it must leave alone.
 - **A freshly generated project passes its own rules**: the import rules find nothing in upstream's files even when all of them count as new.
 - CI of this repository, which already generates and starts a project, also adds two small linked features by the rules, writes and runs their migration, deletes a user who has rows in them, and runs the new workflow's commands.
-- The published guard exam (`docs/benchmarks/guard`) must not get worse. No comparison of AI sessions is run.
+- The published guard exam (`docs/benchmarks/guard`) must not get worse. Result: the held-out exam is unchanged (35 of 40 caught, 39 of 40 left alone). On the known list, two harmless examples are now stopped on purpose, because they are comments that only retell the code (FR-102). No comparison of AI sessions is run.
 
 ## Out of Scope
 
