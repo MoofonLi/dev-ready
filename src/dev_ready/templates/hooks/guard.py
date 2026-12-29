@@ -1420,16 +1420,33 @@ PY_TAPE = (
 
 @dataclass(frozen=True)
 class Written:
-    """Text written to one project file: new lines and the resulting file text.
+    """One project file as a change leaves it.
 
-    For `apply_patch` payloads only `+` lines are available in `text`, while
-    `marker_context` holds the pre-edit on-disk text.
+    `added` holds the new lines. A line that the same change removes somewhere else is
+    moved, not new, and is left out; `removed` holds those lines without indentation.
+    `before` is empty for a new file. `before` and `after` are None when the whole text
+    is not known for certain: a check that needs it must then say nothing.
     """
 
     path: str
     added: str
-    text: str
-    marker_context: str = ""
+    after: str | None
+    before: str | None = ""
+    removed: frozenset[str] = frozenset()
+
+    @property
+    def text(self) -> str:
+        """The best known text of the changed file."""
+        return self.added if self.after is None else self.after
+
+
+@dataclass(frozen=True)
+class Settings:
+    """The built-in checks `project-rules.json` switches on; anything missing is off."""
+
+    comments: bool = False
+    structure: bool = False
+    max_file_lines: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1472,7 +1489,7 @@ def slop_findings(item: Written) -> list[str]:
             if path.startswith(("frontend/src/routes/", "frontend/src/components/")):
                 findings.append(f"{path}: {USE_EFFECT_REASON}")
             elif path.startswith("frontend/src/hooks/") and not any(
-                EXTERNAL_SYNC_MARKER.search(text) for text in (item.text, item.marker_context)
+                EXTERNAL_SYNC_MARKER.search(text) for text in (item.text, item.before or "")
             ):
                 findings.append(f"{path}: {HOOK_EFFECT_REASON}")
         if AS_ANY.search(code_only):
@@ -1521,18 +1538,38 @@ def string_list(value: object) -> list[str] | None:
     return None
 
 
+def read_rules_file() -> tuple[dict, bool]:
+    """The content of `project-rules.json`, and whether it is there but unreadable."""
+    try:
+        data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}, False
+    except (OSError, ValueError):
+        return {}, True
+    return (data, False) if isinstance(data, dict) else ({}, False)
+
+
+def load_settings() -> Settings:
+    block = read_rules_file()[0].get("built_in")
+    if not isinstance(block, dict):
+        return Settings()
+    limit = block.get("max_file_lines")
+    return Settings(
+        comments=block.get("comments") is True,
+        structure=block.get("structure") is True,
+        max_file_lines=limit if type(limit) is int and limit > 0 else None,
+    )
+
+
 def load_project_rules() -> tuple[list[Rule], bool]:
     """Read the user's Project Guard Rules; skip anything malformed (fail open).
 
     Returns ``(rules, invalid_json)`` so ``--check`` can warn without re-reading.
     """
-    try:
-        data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return [], False
-    except (OSError, ValueError):
+    data, invalid = read_rules_file()
+    if invalid:
         return [], True
-    entries = data.get("rules") if isinstance(data, dict) else None
+    entries = data.get("rules")
     rules: list[Rule] = []
     for entry in entries if isinstance(entries, list) else []:
         if not isinstance(entry, dict):
@@ -1572,12 +1609,25 @@ def rule_findings(item: Written, rules: list[Rule]) -> list[str]:
     ]
 
 
+def structure_findings(item: Written, settings: Settings) -> list[str]:
+    """Where a new feature goes, who may import whom, and how long a file may get (FR-101)."""
+    return []
+
+
+def comment_findings(item: Written, settings: Settings) -> list[str]:
+    """New comments that give no reason (FR-102)."""
+    return []
+
+
 def findings_for(items: list[Written], rules: list[Rule] | None = None) -> list[str]:
     if rules is None:
         rules, _ = load_project_rules()
+    settings = load_settings()
     findings: list[str] = []
     for item in items:
         findings += slop_findings(item) + rule_findings(item, rules)
+        if not is_generated(item.path):
+            findings += structure_findings(item, settings) + comment_findings(item, settings)
     return findings
 
 
@@ -1597,50 +1647,139 @@ def read_text(relative: str) -> str:
         return ""
 
 
-def patch_writes(text: str, base: Path) -> list[Written]:
-    """The `+` lines a Codex-style patch adds, per target file."""
-    added: dict[str, list[str]] = {}
-    current: str | None = None
-    for line in text.splitlines():
-        match = PATCH_HEADER.match(line)
-        if match:
-            current = None
-            if not line.startswith("*** Delete File:"):
-                current = project_relative(match.group(1) or match.group(2), base)
-                if current is not None:
-                    added.setdefault(current, [])
-            continue
-        if current is not None and line.startswith("+"):
-            added[current].append(line[1:])
+def without_moved(items: list[Written], removed: list[str]) -> list[Written]:
+    """Leave out of `added` what the same change removes somewhere else."""
+    gone = frozenset(line.strip() for line in removed if line.strip())
     return [
-        Written(path, "\n".join(lines), "\n".join(lines), read_text(path))
-        for path, lines in added.items()
+        replace(
+            item,
+            added="\n".join(line for line in item.added.splitlines() if line.strip() not in gone),
+            removed=gone,
+        )
+        for item in items
     ]
 
 
+@dataclass
+class PatchFile:
+    """One file section of a Codex-style patch."""
+
+    target: str
+    source: str | None
+    hunks: list[tuple[str, list[str]]] = field(default_factory=list)
+
+
+def _find_lines(lines: list[str], wanted: list[str], start: int) -> int | None:
+    for index in range(start, len(lines) - len(wanted) + 1):
+        if lines[index : index + len(wanted)] == wanted:
+            return index
+    return None
+
+
+def _apply_hunks(before: str, hunks: list[tuple[str, list[str]]]) -> str | None:
+    """The patched text, or None when a hunk has no exact place in the file."""
+    lines = before.splitlines()
+    cursor = 0
+    for anchor, body in hunks:
+        if anchor:
+            found = next(
+                (i for i in range(cursor, len(lines)) if lines[i].strip() == anchor.strip()), None
+            )
+            if found is None:
+                return None
+            cursor = found + 1
+        old = [line[1:] for line in body if not line.startswith("+")]
+        new = [line[1:] for line in body if not line.startswith("-")]
+        at = _find_lines(lines, old, cursor) if old else (cursor if anchor else len(lines))
+        if at is None:
+            return None
+        lines[at : at + len(old)] = new
+        cursor = at + len(new)
+    return "\n".join(lines) + "\n"
+
+
+def patch_writes(text: str, base: Path) -> list[Written]:
+    """Every file a Codex-style patch writes."""
+    files: list[PatchFile] = []
+    removed: list[str] = []
+    current: PatchFile | None = None
+    for line in text.splitlines():
+        match = PATCH_HEADER.match(line)
+        if match:
+            raw = match.group(1) or match.group(2)
+            relative = project_relative(raw, base)
+            if line.startswith("*** Move to:"):
+                if current is not None and relative is not None:
+                    current.target = relative
+                continue
+            current = None
+            if line.startswith("*** Delete File:"):
+                removed += read_text(relative).splitlines() if relative else []
+            elif relative is not None:
+                source = relative if line.startswith("*** Update File:") else None
+                current = PatchFile(relative, source)
+                files.append(current)
+        elif current is None or line.startswith("*** "):
+            continue
+        elif line.startswith("@@"):
+            current.hunks.append((line[2:].strip(), []))
+        else:
+            if not current.hunks:
+                current.hunks.append(("", []))
+            current.hunks[-1][1].append(line or " ")
+    writes: list[Written] = []
+    for item in files:
+        body = [line for _, lines in item.hunks for line in lines]
+        added = "\n".join(line[1:] for line in body if line.startswith("+"))
+        removed += [line[1:] for line in body if line.startswith("-")]
+        before = "" if item.source is None else read_text(item.source)
+        after = added + "\n" if item.source is None else _apply_hunks(before, item.hunks)
+        writes.append(Written(item.target, added, after, before))
+    return without_moved(writes, removed)
+
+
+def replacements(args: dict) -> list[tuple[str, str]]:
+    """Each new text with the text it replaces; an empty new text deletes the old one."""
+    old = "\n".join(strings(args, OLD_TEXT_KEYS))
+    texts = [args[key] for key in NEW_TEXT_KEYS if isinstance(args.get(key), str)]
+    return [(new, old) for new in texts if new or old]
+
+
+def edit_write(relative: str, pairs: list[tuple[str, str]], args: dict, name: str) -> Written:
+    """What one editing tool call makes of one file, all of its edits together."""
+    before = read_text(relative)
+    after: str | None = before
+    added: list[str] = []
+    removed: list[str] = []
+    for new, old in pairs:
+        added.append(new_lines(new, old or before))
+        removed.append(new_lines(old or before, new))
+        if after is None:
+            continue
+        if old:
+            count = -1 if args.get("replace_all") is True else 1
+            after = after.replace(old, new, count) if old in after else None
+        else:  # a whole new text, unless the tool only inserts a part
+            after = None if "insert" in name.lower() or len(pairs) > 1 else new
+    item = Written(relative, "\n".join(added), after, before)
+    return without_moved([item], "\n".join(removed).splitlines())[0]
+
+
 def tool_writes(event: dict, name: str, args: dict) -> list[Written]:
-    """Every file the tool call writes, with the text it adds."""
+    """Every file the tool call writes."""
     cwd = event.get("cwd")
     base = Path(cwd) if isinstance(cwd, str) and cwd else PROJECT_ROOT
     writes: list[Written] = []
     if any(hint in name.lower() for hint in WRITE_TOOL_HINTS):
-        pairs: list[tuple[str, str]] = []
-        for new in strings(args, NEW_TEXT_KEYS):
-            pairs.append((new, "\n".join(strings(args, OLD_TEXT_KEYS))))
+        pairs = replacements(args)
         for key in EDIT_LIST_KEYS:
             edits = args.get(key)
             for edit in edits if isinstance(edits, list) else []:
-                if isinstance(edit, dict):
-                    for new in strings(edit, NEW_TEXT_KEYS):
-                        pairs.append((new, "\n".join(strings(edit, OLD_TEXT_KEYS))))
+                pairs += replacements(edit) if isinstance(edit, dict) else []
         for raw in strings(args, PATH_KEYS):
             relative = project_relative(raw, base)
-            if relative is None or not pairs:
-                continue
-            on_disk = read_text(relative)
-            for new, old in pairs:
-                full_text = on_disk.replace(old, new, 1) if old and old in on_disk else new
-                writes.append(Written(relative, new_lines(new, old or on_disk), full_text, on_disk))
+            if relative is not None and pairs:
+                writes.append(edit_write(relative, pairs, args, name))
     patches = strings(args, ("patch", "input")) + [
         command for command in strings(args, COMMAND_KEYS) if "*** Begin Patch" in command
     ]
@@ -1673,23 +1812,30 @@ def run(
         return None
 
 
-def changed_entries() -> dict[str, str]:
-    """Map each modified or untracked file in the working tree to its git status."""
+@dataclass(frozen=True)
+class Change:
+    """A changed file's git status, and its path before a rename."""
+
+    status: str
+    source: str
+
+
+def changed_entries() -> dict[str, Change]:
+    """Each modified or untracked file in the working tree."""
     if not (PROJECT_ROOT / ".git").exists() or shutil.which("git") is None:
         return {}
     result = run(["git", "status", "--porcelain", "-z", "--untracked-files=all"], PROJECT_ROOT)
     if result is None or result.returncode != 0:
         return {}
-    files: dict[str, str] = {}
+    files: dict[str, Change] = {}
     entries = iter(result.stdout.split("\0"))
     for entry in entries:
         if len(entry) < 4:
             continue
         status, path = entry[:2], entry[3:]
-        if "R" in status or "C" in status:
-            next(entries, None)  # skip the rename/copy source path
+        source = next(entries, path) if "R" in status or "C" in status else path
         if (PROJECT_ROOT / path).is_file():
-            files[path] = status
+            files[path] = Change(status, source)
     return files
 
 
@@ -1741,18 +1887,20 @@ def has_commit() -> bool:
     return result is not None and result.returncode == 0
 
 
-def added_lines_by_file(paths: list[str]) -> dict[str, str]:
-    """Lines each tracked file adds against HEAD (absent: untracked or no HEAD)."""
-    if not paths:
-        return {}
-    git_diff = ["git", "-c", "core.quotePath=false", "diff", "-U0", "--no-color"]
-    result = run([*git_diff, "--no-ext-diff", "HEAD", "--", *paths], PROJECT_ROOT)
+def diff_lines(ref: str) -> tuple[dict[str, list[str]], list[str]] | None:
+    """Lines each tracked file adds against `ref`, and every line removed in any file."""
+    result = run(
+        ["git", "-c", "core.quotePath=false", "diff", "-U0", "-M", "--no-color", "--no-ext-diff"]
+        + [ref, "--", ".", f":(exclude){GENERATED_DIR}", f":(exclude){GENERATED_FILE}"],
+        PROJECT_ROOT,
+    )
     if result is None or result.returncode != 0:
-        return {}
+        return None
     added: dict[str, list[str]] = {}
+    removed: list[str] = []
     current: list[str] | None = None
     in_hunk = False
-    for line in result.stdout.splitlines():
+    for line in result.stdout.split("\n"):
         if line.startswith("diff --git "):
             current = None
             in_hunk = False
@@ -1761,22 +1909,67 @@ def added_lines_by_file(paths: list[str]) -> dict[str, str]:
             current = added.setdefault(target[2:], []) if target.startswith("b/") else None
         elif line.startswith("@@ "):
             in_hunk = True
+        elif in_hunk and line.startswith("-"):
+            removed.append(line[1:])
         elif in_hunk and current is not None and line.startswith("+"):
             current.append(line[1:])
-    return {path: "\n".join(lines) for path, lines in added.items()}
+    return added, removed
 
 
-def changed_writes(entries: dict[str, str]) -> list[Written]:
+def committed_texts(ref: str, paths: list[str]) -> dict[str, str | None]:
+    """The text of each path at `ref`: empty when it did not exist, None when unknown."""
+    unknown: dict[str, str | None] = dict.fromkeys(paths)
+    timeout = min(TIMEOUT_SECONDS, DEADLINE - time.monotonic())
+    if not paths or timeout < 1 or any("\n" in path for path in paths):
+        return unknown
+    try:
+        data = subprocess.run(
+            ["git", "cat-file", "--batch"],
+            cwd=PROJECT_ROOT,
+            input="".join(f"{ref}:{path}\n" for path in paths).encode(),
+            capture_output=True,
+            timeout=timeout,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return unknown
+    texts: dict[str, str | None] = {}
+    position = 0
+    for path in paths:
+        end = data.find(b"\n", position)
+        if end < 0:
+            return unknown
+        header = data[position:end]
+        position = end + 1
+        if header.endswith(b" missing"):
+            texts[path] = ""
+            continue
+        size = int(header.rsplit(b" ", 1)[1])
+        try:
+            texts[path] = data[position : position + size].decode("utf-8")
+        except UnicodeDecodeError:
+            texts[path] = None
+        position += size + 1
+    return texts
+
+
+def changed_writes(entries: dict[str, Change], ref: str = "HEAD") -> list[Written]:
     """What each changed file adds: its new lines, or all of it when untracked."""
     paths = [path for path in entries if not is_generated(path)]
-    tracked = [path for path in paths if entries[path] != "??"]
-    diffs = added_lines_by_file(tracked)
+    tracked = [path for path in paths if entries[path].status != "??"]
+    if not paths:
+        return []
+    added, removed = diff_lines(ref) or ({}, [])
+    before = committed_texts(ref, [entries[path].source for path in tracked])
     writes: list[Written] = []
     for path in paths:
         text = read_text(path)
-        added = diffs.get(path, "") if entries[path] != "??" else text
-        writes.append(Written(path, added, text))
-    return writes
+        if path in tracked:
+            lines = "\n".join(added.get(path, []))
+            writes.append(Written(path, lines, text, before.get(entries[path].source)))
+        else:
+            writes.append(Written(path, text, text))
+    return without_moved(writes, removed)
 
 
 def run_check(command: list[str], cwd: Path, stdin: str | None = None) -> str | None:
@@ -1863,7 +2056,7 @@ def turn_reason() -> str | None:
         return None  # no edit or command ran this turn
     entries = changed_entries()
     turn = {
-        path: status for path, status in entries.items() if fingerprint(path) != baseline.get(path)
+        path: change for path, change in entries.items() if fingerprint(path) != baseline.get(path)
     }
     # Before the first commit every upstream file looks new; PreToolUse still
     # judges each write, so only the lint checks run here.

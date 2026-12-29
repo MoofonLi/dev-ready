@@ -1042,6 +1042,96 @@ def test_file_scoped_project_rule_evaluates_full_file_on_pre_tool_edit(project: 
     assert _is_pass_through(_run(project, "claude", "PreToolUse", fix_todo))
 
 
+def _no_marker_rule(project: Path) -> None:
+    """A rule that looks at the whole file, so a test can see what the guard knows of it."""
+    rule = {"id": "no-marker", "paths": ["backend/**/*.py"], "forbid_regex": "MARKER"}
+    _write_rules(project, {"rules": [{**rule, "scope": "file", "message": "No marker."}]})
+
+
+def _patch_payload(project: Path, patch: str) -> dict[str, object]:
+    return {
+        "hook_event_name": "PreToolUse",
+        "cwd": str(project),
+        "tool_name": "apply_patch",
+        "tool_input": {"command": f"*** Begin Patch\n{patch}*** End Patch\n"},
+    }
+
+
+@pytest.mark.parametrize(
+    ("patch", "blocked"),
+    [
+        ("*** Update File: backend/app/a.py\n@@\n-x = 1\n+x = 2\n", True),
+        ("*** Update File: backend/app/a.py\n@@\n-MARKER = 0\n x = 1\n", False),
+        ("*** Update File: backend/app/a.py\n@@ def f():\n-    return 1\n+    return 2\n", True),
+        (
+            "*** Update File: backend/app/a.py\n*** Move to: backend/app/b.py\n"
+            "@@\n-x = 1\n+x = 2\n",
+            True,
+        ),
+        ("*** Add File: backend/app/b.py\n+x = 1\n", False),
+    ],
+)
+def test_a_codex_patch_is_judged_by_the_file_it_leaves(
+    project: Path, patch: str, blocked: bool
+) -> None:
+    _no_marker_rule(project)
+    target = project / "backend" / "app" / "a.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("MARKER = 0\nx = 1\n\n\ndef f():\n    return 1\n", encoding="utf-8")
+
+    result = _run(project, "codex", "PreToolUse", _patch_payload(project, patch))
+
+    if blocked:
+        assert "[project-rule:no-marker]" in _blocked_reason("codex", result)
+    else:
+        assert _is_pass_through(result)
+
+
+def test_a_patch_that_does_not_fit_the_file_is_judged_by_its_own_lines(project: Path) -> None:
+    _no_marker_rule(project)
+    target = project / "backend" / "app" / "a.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("MARKER = 0\n", encoding="utf-8")
+    patch = "*** Update File: backend/app/a.py\n@@\n-not there\n+y = 1\n"
+
+    assert _is_pass_through(_run(project, "codex", "PreToolUse", _patch_payload(project, patch)))
+
+
+def test_several_edits_of_one_file_are_judged_together(project: Path) -> None:
+    _no_marker_rule(project)
+    target = project / "backend" / "app" / "a.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("MARKER = 0\nx = 1\n", encoding="utf-8")
+    edits = [
+        {"old_string": "x = 1", "new_string": "x = 2"},
+        {"old_string": "MARKER = 0\n", "new_string": ""},
+    ]
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "cwd": str(project),
+        "tool_name": "MultiEdit",
+        "tool_input": {"file_path": str(target), "edits": edits},
+    }
+
+    assert _is_pass_through(_run(project, "claude", "PreToolUse", payload))
+
+
+def test_a_line_moved_by_a_patch_is_not_new(project: Path) -> None:
+    target = project / "frontend" / "src" / "lib" / "a.ts"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text('console.log("x")\nexport const a = 1\n', encoding="utf-8")
+    move = (
+        "*** Update File: frontend/src/lib/a.ts\n@@\n-console.log(\"x\")\n export const a = 1\n"
+        "*** Add File: frontend/src/lib/b.ts\n+  console.log(\"x\")\n"
+    )
+    new = '*** Add File: frontend/src/lib/b.ts\n+console.log("x")\n'
+
+    assert _is_pass_through(_run(project, "codex", "PreToolUse", _patch_payload(project, move)))
+    assert "no-console-log" in _blocked_reason(
+        "codex", _run(project, "codex", "PreToolUse", _patch_payload(project, new))
+    )
+
+
 # --- Stop and --check: anti-slop and Project Guard Rules on changed files ------
 
 
@@ -1189,6 +1279,25 @@ def test_anti_slop_waits_for_the_first_commit(project: Path, tmp_path: Path) -> 
     result = _check(project, env)
     assert result.returncode == 3
     assert "initial commit" in result.stdout
+
+
+def test_check_does_not_call_moved_lines_new(project: Path) -> None:
+    _git_project(project)
+    source = project / "frontend" / "src" / "lib" / "a.ts"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text('console.log("x")\nexport const a = 1\n', encoding="utf-8")
+    whole = source.with_name("whole.ts")
+    whole.write_text('console.log("whole")\n' + "export const line = 1\n" * 20, encoding="utf-8")
+    _commit_all(project)
+
+    source.write_text("export const a = 1\n", encoding="utf-8")
+    source.with_name("b.ts").write_text('console.log("x")\n', encoding="utf-8")
+    subprocess.run(["git", "mv", str(whole), str(whole.with_name("c.ts"))], cwd=project, check=True)
+    moved = _check(project)
+    assert moved.returncode == 0, moved.stdout
+
+    source.with_name("b.ts").write_text('console.log("y")\n', encoding="utf-8")
+    assert _check(project).returncode == 1
 
 
 @POSIX_ONLY
