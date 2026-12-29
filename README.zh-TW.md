@@ -1,12 +1,12 @@
-# dev-ready
+# <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/logo-dark.png"><img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/logo.png" height="36" alt="dev-ready"></picture>
 
-[![CI](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/dev-ready)](https://pypi.org/project/dev-ready/) [![Downloads](https://img.shields.io/pypi/dm/dev-ready)](https://pypistats.org/packages/dev-ready)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE)
+[![CI](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml/badge.svg)](https://github.com/MoofonLi/dev-ready/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/dev-ready)](https://pypi.org/project/dev-ready/) [![Downloads](https://img.shields.io/pypi/dm/dev-ready)](https://pypistats.org/packages/dev-ready) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE)
 
 [English](https://github.com/MoofonLi/dev-ready/blob/main/README.md) | [Français](https://github.com/MoofonLi/dev-ready/blob/main/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/README.zh-CN.md) | **繁體中文**
 
 跟你的 AI 寫程式工具說你想做什麼，dev-ready 就會幫你做出一個馬上能跑的 FastAPI + React 應用程式，而且已經設定好，可以直接跟 AI 一起開發。
+
+<p><img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/flow.png" width="760" alt="dev-ready 流程：Prompt（flow + tools）→ App（FastAPI + React）→ Build（features + map）與 Check（guard + /verify）按功能循環 → Ship（CI + /deploy）"></p>
 
 dev-ready 給你的是一個扎實的起點，不是設計工具。它把別人做好的東西整合在一起：[FastAPI 全端範本](https://github.com/fastapi/full-stack-fastapi-template)、成熟的 AI 工作流程，還有各框架官方的技能；再補上專案長大後需要的東西：攔住危險指令的護欄、AI 說「完成」之前的檢查，以及一步步帶著你上線。
 
