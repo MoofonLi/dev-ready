@@ -31,17 +31,19 @@ _MANIFEST_PATH = Path(__file__).resolve().parent.parent / "src" / "dev_ready" / 
 def resolve_latest_commit(repo: str, ref: str) -> str:
     """Resolve `ref` on `repo` to a full commit sha via the GitHub API.
 
-    Unauthenticated: public repo, weekly cadence is far under rate limits.
+    Sends `GITHUB_TOKEN` when it is set. Without it, GitHub counts the request
+    against the runner's shared address, whose limit others can use up.
     Raises `RuntimeError` if the response is not a valid 40-char hex sha.
     """
     url = f"https://api.github.com/repos/{repo}/commits/{ref}"
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "dev-ready-bump-script",
-            "Accept": "application/vnd.github+json",
-        },
-    )
+    headers = {
+        "User-Agent": "dev-ready-bump-script",
+        "Accept": "application/vnd.github+json",
+    }
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=_REQUEST_TIMEOUT) as response:  # noqa: S310
             payload = json.load(response)

@@ -78,6 +78,26 @@ def test_resolve_latest_commit_rejects_missing_sha_field(monkeypatch: pytest.Mon
         bump_upstream.resolve_latest_commit("owner/repo", "main")
 
 
+@pytest.mark.parametrize(("token", "expected"), [("secret", "Bearer secret"), (None, None)])
+def test_resolve_latest_commit_signs_in_when_a_token_is_set(
+    monkeypatch: pytest.MonkeyPatch, token: str | None, expected: str | None
+) -> None:
+    requests = []
+
+    def urlopen(request, timeout):
+        requests.append(request)
+        return _FakeResponse({"sha": _VALID_SHA})
+
+    monkeypatch.setattr(bump_upstream.urllib.request, "urlopen", urlopen)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    if token:
+        monkeypatch.setenv("GITHUB_TOKEN", token)
+
+    bump_upstream.resolve_latest_commit("owner/repo", "main")
+
+    assert requests[0].get_header("Authorization") == expected
+
+
 # --- update_manifest: structure preservation, no-op detection ---
 
 
