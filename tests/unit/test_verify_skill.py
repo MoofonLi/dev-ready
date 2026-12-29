@@ -309,7 +309,7 @@ def test_uncommitted_table_changes_are_called_out_when_migrations_cannot_run(
     project: Path, tmp_path: Path
 ) -> None:
     models = project / "backend" / "app" / "models.py"
-    models.parent.mkdir(parents=True)
+    models.parent.mkdir(parents=True, exist_ok=True)
     models.write_text("x = 1\n", encoding="utf-8")
     _commit_all(project)
     models.write_text("x = 1\nclass Invoice(SQLModel, table=True):\n    id: int\n", encoding="utf-8")
