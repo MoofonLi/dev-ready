@@ -558,14 +558,14 @@ def _step(workflow: str, name: str) -> str:
 
 
 def _run_guard_step(
-    root: Path, workflow: str, event: str, before: str = ""
+    root: Path, workflow: str, event: str, before: str = "", step: str = "Check the project's rules"
 ) -> subprocess.CompletedProcess[str]:
     tools = root.parent / "tools"
     tools.mkdir(exist_ok=True)
     if not (tools / "python3").exists():
         (tools / "python3").symlink_to(sys.executable)
     return subprocess.run(
-        ["bash", "-e", "-c", _step(workflow, "Check the project's rules")],
+        ["bash", "-e", "-c", _step(workflow, step)],
         cwd=root,
         env={
             **ENV,
@@ -660,6 +660,24 @@ def test_a_check_that_could_not_run_is_red(repo: Path, workflow: str) -> None:
     assert _run_guard_step(repo, workflow, "push", "0" * 40).returncode == 2
 
 
+@POSIX_ONLY
+@pytest.mark.parametrize("code", [0, 1, 2, 3])
+def test_the_map_of_features_is_red_unless_it_passes_or_is_off(
+    repo: Path, workflow: str, code: int
+) -> None:
+    script = ".agents/skills/verify/scripts/feature_map.py"
+    _write(repo, script, f"import sys\nprint(sys.argv[1:])\nsys.exit({code})\n")
+
+    result = _run_guard_step(repo, workflow, "push", step="Check the map of features")
+
+    assert "['--check']" in result.stdout
+    assert result.returncode == {3: 0}.get(code, code), result
+    assert ("::notice" in result.stdout) is (code == 3)
+    # It runs whatever the step before it answered.
+    condition = "- name: Check the map of features\n        if: ${{ !cancelled() }}\n"
+    assert condition in workflow.split("\n  lint:\n")[0]
+
+
 def test_the_workflow_is_safe_and_starts_where_it_should(workflow: str) -> None:
     trigger = workflow.split("\npermissions:", 1)[0]
     assert re.search(r"(?m)^  pull_request:$", trigger)
@@ -724,7 +742,7 @@ def test_this_repositorys_ci_runs_every_command_of_the_workflow(workflow: str) -
     lint = workflow.split("\n  lint:\n", 1)[1]
     commands = re.findall(r"(?m)^        run: (.*)$", lint)
     assert len(commands) == 4
-    for command in (*commands, "guard.py --check --base"):
+    for command in (*commands, "guard.py --check --base", "feature_map.py --check"):
         assert command in ci, command
 
 

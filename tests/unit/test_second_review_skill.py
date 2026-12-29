@@ -93,3 +93,8 @@ def test_reviewer_preserves_round_one_and_limits_rechecks(tmp_path: Path) -> Non
     assert "read-only parts of `/verify`" in reviewer
     for source in ("@motion-primitives", "@cult-ui", "@react-bits"):
         assert source in reviewer
+
+
+def test_reviewer_compares_the_evidence_with_the_map_of_features(tmp_path: Path) -> None:
+    reviewer = _skill(tmp_path).split("## Reviewing (the reviewer)")[1]
+    assert "`docs/features/`" in reviewer and "`Works when`" in reviewer

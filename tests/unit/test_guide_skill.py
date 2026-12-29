@@ -261,3 +261,42 @@ def test_review_notes_and_directories_are_not_requests(tmp_path: Path) -> None:
     (review / "request.md").mkdir(parents=True)
     (review / "request-notes.md").touch()
     assert "Second Review: " not in _guide(root)
+
+
+FEATURE_MAP = Path(".agents", "skills", "verify", "scripts", "feature_map.py")
+
+
+def test_the_guide_says_what_the_app_does_in_one_line(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+
+    out = _guide(root)
+
+    said = out.split("## What the app does\n\n")[1].split("\n\n")[0]
+    assert "\n" not in said
+    assert "2 feature(s): Accounts, Items." in said
+    assert f"`python3 {FEATURE_MAP.as_posix()}`" in said
+    assert "**Map of Features**" in out
+    skill = (root / SKILL).read_text(encoding="utf-8")
+    assert "What the app does" in skill and "whole list" in skill
+
+
+@pytest.mark.parametrize("state", ["no script", "switch off"])
+def test_without_a_map_the_guide_does_not_speak_of_one(tmp_path: Path, state: str) -> None:
+    root = _project(tmp_path)
+    if state == "no script":
+        (root / FEATURE_MAP).unlink()
+    else:
+        rules = root / ".agents" / "hooks" / "project-rules.json"
+        text = rules.read_text(encoding="utf-8")
+        rules.write_text(text.replace('"feature_map": true', '"feature_map": false'), "utf-8")
+
+    out = _guide(root)
+
+    assert "What the app does" not in out and "Map of Features" not in out
+    assert "## Always on" in out and "**Verify**" in out
+
+
+def test_a_map_that_cannot_be_read_is_said_out_loud(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    (root / "docs" / "features" / "items.md").write_bytes(b"# Caf\xe9\n")
+    assert "docs/features/items.md is not a UTF-8 text file" in _guide(root)

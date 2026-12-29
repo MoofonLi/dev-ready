@@ -21,6 +21,7 @@ from dev_ready.overlay.infrastructure import (
     browser_tool_paths,
     documentation_scaffold_paths,
     feature_package_paths,
+    feature_page_paths,
     infrastructure_skill_paths,
     start_script_paths,
 )
@@ -83,6 +84,7 @@ def build_overlay_content(
         *start_script_paths(),
         *browser_tool_paths(),
         *feature_package_paths(),
+        *feature_page_paths(),
     ):
         add(templates_root.joinpath(*source.parts), destination)
 
