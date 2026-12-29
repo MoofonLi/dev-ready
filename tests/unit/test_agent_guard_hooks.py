@@ -857,8 +857,8 @@ def test_a_hook_edit_may_rely_on_the_marker_already_in_the_file(project: Path) -
 @pytest.mark.parametrize("agent", AGENTS)
 def test_use_effect_mentioned_only_in_comments_passes(project: Path, agent: str) -> None:
     content = (
-        "// No useEffect here: data comes from TanStack Query.\n"
-        "/* useEffect would refetch on every render */\n"
+        "// why: no useEffect here, the vendor's script refetches by itself.\n"
+        "/* why: useEffect would refetch on every render of the vendor's script */\n"
         "export const note = 'useEffect is banned'\n"
     )
     payload = _write_payload(agent, project, "frontend/src/components/Note.tsx", content)
@@ -1738,7 +1738,7 @@ def test_bare_ts_expect_error_and_as_any_are_blocked(
 @pytest.mark.parametrize(
     ("relative", "content"),
     [
-        ("frontend/src/components/Card.tsx", "// treat this as any other button\n"),
+        ("frontend/src/components/Card.tsx", "// why: the vendor's kit treats this as any other button\n"),
         ("frontend/src/components/Card.tsx", 'const label = "works as any user"\n'),
         ("frontend/src/components/Card.tsx", 'const msg = "see @ts-expect-error"\n'),
         ("frontend/src/components/Card.tsx", "// @ts-expect-error (upstream bug)\n"),

@@ -27,6 +27,7 @@ a broken hook must never lock the user out of their own project.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
@@ -35,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import time
+import tokenize
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal
@@ -1614,9 +1616,290 @@ def structure_findings(item: Written, settings: Settings) -> list[str]:
     return []
 
 
+COMMENT_SCOPE = re.compile(r"backend/app/.+\.py|frontend/src/.+\.tsx?")
+COMMENT_EXEMPT = re.compile(
+    r"backend/app/alembic/|frontend/src/components/(?:ui|motion)/"
+    r"|/(?:tests?|__tests__)/|/(?:test_|conftest\.)[^/]*$|(?:_test\.py|\.(?:test|spec|gen)\.tsx?)$"
+)
+COMMENT_REASON = re.compile(r"(?:why:|external-sync:|@ts-expect-error\b)\W*\w", re.IGNORECASE)
+COMMENT_LINK = re.compile(r"https?://\w")
+COMMENT_LICENCE = re.compile(r"copyright|\blicen[cs]ed?\b|\bspdx-|©", re.IGNORECASE)
+TOOL_COMMENT = re.compile(
+    r"!/|-\*-|type:\s*ignore\b|(?:noqa|nosec|nosemgrep)\b"
+    r"|(?:ty|mypy|pyright|ruff|isort|fmt|pylint|flake8|pragma):"
+    r"|/\s*<(?:reference|amd)|@ts-|@vite-ignore|@jsx|[@#]__\w+__"
+    r"|(?:biome|eslint|prettier)-|(?:istanbul|v8|c8) ignore\b|(?:webpack|turbopack)\w+:",
+    re.IGNORECASE,
+)
+COMMENT_ADVICE = (
+    "Say it with a better name or a test, or delete it, and when it excuses a workaround, fix "
+    "the cause. Only a reason from outside this code (a law, security, a fault in somebody "
+    "else's software) stays, and it starts with `why:`."
+)
+F_STRING = re.compile(r"\b[rR]?[fFtT][rR]?['\"]")
+JS_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
+JS_STRING = re.compile(r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.DOTALL)
+JS_TEMPLATE_TEXT = re.compile(r"(?:[^\\`$]|\\.|\$(?!\{))*", re.DOTALL)
+JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/\w*")
+JS_WORD = re.compile(r"[\w$]+")
+JS_BEFORE_VALUE = frozenset(
+    "return typeof case in of delete void throw new else do instanceof yield await default".split()
+)
+JSX_OPEN = re.compile(r"<([A-Za-z_$][\w$.:-]*|(?=>))")
+JSX_CLOSE = re.compile(r"</\s*([\w$.:-]*)\s*>")
+JSX_ATTRIBUTE = re.compile(r"[\w$:-]+|=|\"[^\"]*\"|'[^']*'")
+
+
+@dataclass(frozen=True)
+class Comment:
+    line: int
+    column: int
+    text: str
+    own_line: bool
+
+    @property
+    def last_line(self) -> int:
+        return self.line + self.text.count("\n")
+
+
+def python_comments(text: str) -> list[Comment] | None:
+    """Every comment, or None when the text does not tokenize."""
+    lines = text.split("\n")
+    comments: list[Comment] = []
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.ERRORTOKEN:
+                return None
+            if token.type != tokenize.COMMENT:
+                continue
+            (line, column), words = token.start, token.string.strip()
+            code = lines[line - 1][:column]
+            # Python before 3.12 ends an f-string at a quote nested in its braces.
+            if F_STRING.search(code) and ("'" in words or '"' in words):
+                continue
+            comments.append(Comment(line, column, words, not code.strip()))
+    except (tokenize.TokenError, SyntaxError, ValueError):
+        return None
+    return comments
+
+
+def script_comments(text: str, jsx: bool) -> list[Comment] | None:
+    """The comments that fill their own lines, or None when the text cannot be read for certain.
+
+    Follows strings, templates, regular expressions, and JSX just far enough to know what
+    is a comment. Whatever does not add up, down to an element without its closing tag,
+    makes the whole answer None.
+    """
+    comments: list[Comment] = []
+    # Open brackets, each with what `/` means after it closes; "`" is a template, "tag" and
+    # "text" are the inside of a JSX tag and element, with the element's name.
+    stack: list[tuple[str, str | bool | None]] = []
+    at, counted, line = 0, 0, 1
+    after_value: bool | None = False  # then `/` divides, otherwise it opens a regular expression
+    word, last_end = "", 0
+    while at < len(text):
+        mode, detail = stack[-1] if stack else ("", None)
+        char = text[at]
+        if mode == "`":
+            at = JS_TEMPLATE_TEXT.match(text, at).end()
+            if text.startswith("`", at):
+                stack.pop()
+                at, after_value, last_end = at + 1, True, at + 1
+            elif text.startswith("${", at):
+                stack.append(("{", None))
+                at, after_value = at + 2, False
+            else:
+                return None
+            continue
+        if mode == "text":
+            opened, closed = JSX_OPEN.match(text, at), JSX_CLOSE.match(text, at)
+            if closed and closed.group(1) == detail:
+                stack.pop()
+                at, after_value, last_end = closed.end(), True, closed.end()
+            elif opened:
+                stack.append(("tag", opened.group(1)))
+                at = opened.end()
+            elif char == "{":
+                stack.append(("{", None))
+                at, after_value = at + 1, False
+            elif char in "<>}":
+                return None
+            else:
+                at += 1
+            continue
+        if char.isspace():
+            at += 1
+            continue
+        if text.startswith(("//", "/*"), at):
+            match = JS_COMMENT.match(text, at)
+            if match is None:
+                return None
+            start = text.rfind("\n", 0, at) + 1
+            end = text.find("\n", match.end())
+            rest = text[match.end() : end if end >= 0 else len(text)]
+            if text[start:at].strip() in {"", "{"} and rest.strip() in {"", "}"}:
+                line += text.count("\n", counted, at)
+                counted = at
+                comments.append(Comment(line, at - start, match.group().strip(), True))
+            at = match.end()
+            continue
+        if mode == "tag":
+            match = JSX_ATTRIBUTE.match(text, at)
+            if match:
+                at = match.end()
+            elif char == "{":
+                stack.append(("{", None))
+                at, after_value = at + 1, False
+            elif text.startswith("/>", at):
+                stack.pop()
+                at, after_value, last_end = at + 2, True, at + 2
+            elif char == ">":
+                stack[-1] = ("text", detail)
+                at += 1
+            else:
+                return None
+            continue
+
+        previous, word = word, ""
+        end = at + 1
+        if char in "\"'":
+            match = JS_STRING.match(text, at)
+            if match is None:
+                return None
+            end, after_value = match.end(), True
+        elif char == "`":
+            stack.append(("`", None))
+        elif match := JS_WORD.match(text, at):
+            end = match.end()
+            word = "" if text[at - 1 : at] == "." else match.group()
+            after_value = word not in JS_BEFORE_VALUE
+        elif char in "([{":
+            closes_as: bool | None = None if char == "{" or previous == "await" else True
+            if char == "(" and previous in {"if", "while", "for", "with"}:
+                closes_as = False
+            stack.append((char, closes_as))
+            after_value = False
+        elif char in ")]}":
+            if mode + char not in {"()", "[]", "{}"}:
+                return None
+            stack.pop()
+            after_value = detail if isinstance(detail, bool) else None
+        elif char == "/":
+            if after_value is None:
+                return None
+            if not after_value:
+                match = JS_REGEX.match(text, at)
+                if match is None:
+                    return None
+                end = match.end()
+            after_value = not after_value
+        elif char == "<" and jsx and not after_value:
+            match = JSX_OPEN.match(text, at)
+            if after_value is None or match is None:
+                return None
+            name = match.group(1)
+            generic = re.compile(r"\s*(?:,|extends\b)").match(text, match.end()) or (
+                name and text.startswith(">", match.end()) and f"</{name}" not in text
+            )
+            if not generic:
+                stack.append(("tag", name))
+                end = match.end()
+        elif text.startswith(("++", "--"), at):
+            end = at + 2
+        elif char == "!":
+            # Behind a value on the same line it is TypeScript's "not null".
+            if "\n" in text[last_end:at] or text.startswith("!=", at):
+                after_value = False
+        elif char in ".;,<>=+-*%&|^~?:@#":
+            after_value = char == "."
+        else:
+            return None
+        at = last_end = end
+    return None if stack else comments
+
+
+def comment_words(text: str) -> str:
+    """The comment without its markers and line breaks."""
+    lines = [
+        re.sub(r"^(?:/\*|//|#|\*+(?!/))|\*/.*$", "", line.strip()) for line in text.splitlines()
+    ]
+    return " ".join(" ".join(lines).split())
+
+
+def comment_blocks(comments: list[Comment]) -> list[list[Comment]]:
+    """Comments that continue each other on the lines directly below."""
+    blocks: list[list[Comment]] = []
+    for comment in comments:
+        above = blocks[-1][-1] if blocks else None
+        if (
+            above is not None
+            and comment.own_line
+            and (comment.line, comment.column) == (above.last_line + 1, above.column)
+        ):
+            blocks[-1].append(comment)
+        else:
+            blocks.append([comment])
+    return blocks
+
+
+def without_reason(block: list[Comment], opens_file: bool) -> list[Comment]:
+    whole = "\n".join(comment.text for comment in block)
+    if COMMENT_LINK.search(whole) or (opens_file and COMMENT_LICENCE.search(whole)):
+        return []
+    found: list[Comment] = []
+    for index, comment in enumerate(block):
+        words = comment_words(comment.text)
+        if COMMENT_REASON.match(comment_words("\n".join(c.text for c in block[index:]))):
+            break  # the lines below continue the reason
+        is_doc = comment.text.startswith("/**") and comment.text[3:4] not in {"*", "/"}
+        if words and not is_doc and not TOOL_COMMENT.match(words):
+            found.append(comment)
+    return found
+
+
 def comment_findings(item: Written, settings: Settings) -> list[str]:
     """New comments that give no reason (FR-102)."""
-    return []
+    path, before, after = item.path, item.before, item.after
+    if not settings.comments or before is None or after is None or len(after) > MAX_SCAN_BYTES:
+        return []
+    if not COMMENT_SCOPE.fullmatch(path) or COMMENT_EXEMPT.search(path):
+        return []
+    python = path.endswith(".py")
+    comments = python_comments(after) if python else script_comments(after, path.endswith(".tsx"))
+    if not comments:
+        return []
+    marker = re.compile(r"#" if python else r"//|/\*|^\s*\*")
+    known = {
+        comment_words(line[match.start() :])
+        for line in [*before.splitlines(), *item.removed]
+        for match in marker.finditer(line)
+    }
+    before_flat = " ".join(before.split())
+
+    def is_new(comment: Comment) -> bool:
+        lines = [line.strip() for line in comment.text.splitlines() if line.strip()]
+        if len(lines) == 1:
+            return comment_words(comment.text) not in known
+        return " ".join(comment.text.split()) not in before_flat and not all(
+            line in item.removed for line in lines
+        )
+
+    found: list[Comment] = []
+    first_code = next(
+        (n for n, line in enumerate(after.split("\n"), 1) if line.strip() and line[0] != "#"), 0
+    )
+    for block in comment_blocks(comments):
+        opens_file = not first_code or block[0].line <= first_code and block[0].own_line
+        found += [comment for comment in without_reason(block, opens_file) if is_new(comment)][:1]
+    if not found:
+        return []
+    quotes = [
+        f"line {comment.line} `{text[:60] + '...' if len(text) > 60 else text}`"
+        for comment in found[:3]
+        for text in [" ".join(re.sub(r"\n\s*\*(?!/)", "\n", comment.text).split())]
+    ]
+    more = f", and {len(found) - 3} more" if len(found) > 3 else ""
+    return [f"{path}: {', '.join(quotes)}{more}: a comment must give a reason. {COMMENT_ADVICE}"]
 
 
 def findings_for(items: list[Written], rules: list[Rule] | None = None) -> list[str]:
