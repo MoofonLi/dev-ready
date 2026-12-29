@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,8 @@ _spec = importlib.util.spec_from_file_location("check_stack_facts", _SCRIPT_PATH
 assert _spec is not None and _spec.loader is not None
 check_stack_facts = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_stack_facts)
+
+_FEATURE_PAGES = _SCRIPT_PATH.parents[1] / "src" / "dev_ready" / "templates" / "docs" / "features"
 
 _AGENTS = """\
 FastAPI SQLModel PostgreSQL Pydantic Alembic
@@ -359,6 +363,7 @@ strict = true
     )
     _write_verify_sources(project)
     _write_start_sources(project)
+    _write_feature_page_sources(project)
     if env_email is not None:
         (project / ".env.example").write_bytes((project / ".env").read_bytes())
     for relative, replacements in UPSTREAM_EDITS.items():
@@ -456,6 +461,55 @@ def _write_verify_sources(project: Path) -> None:
     (project / "backend" / "tests" / "conftest.py").write_text(
         "statement = delete(Item)\nstatement = delete(User)\n", encoding="utf-8"
     )
+
+
+def _write_feature_page_sources(project: Path) -> None:
+    """The two shipped pages, and an upstream that says what the script expects of it."""
+    shutil.copytree(_FEATURE_PAGES, project / "docs" / "features")
+    for fact in check_stack_facts.FEATURE_PAGE_FACTS:
+        for source in fact.sources:
+            path = project / source.path
+            if source.kind == "directory":
+                path.mkdir(parents=True, exist_ok=True)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as file:
+                file.write("".join(f"{needle}\n" for needle in source.needles))
+
+
+def test_every_claim_of_the_shipped_feature_pages_is_mapped() -> None:
+    for page in sorted(_FEATURE_PAGES.glob("*.md")):
+        text = page.read_text(encoding="utf-8")
+        claims = " ".join(
+            claim
+            for fact in check_stack_facts.FEATURE_PAGE_FACTS
+            if fact.claim_path == f"docs/features/{page.name}"
+            for claim in fact.claim_needles
+        )
+        said = re.findall(r'"[^"]+"|`[^`]+`', text)
+        assert len(said) > 8
+        assert [part for part in said if part not in claims] == []
+
+
+@pytest.mark.parametrize(
+    ("path", "old", "label"),
+    [
+        ("frontend/tests/items.spec.ts", "Item created successfully", "feature page items:"),
+        ("frontend/src/routes/_layout/admin.tsx", "is_superuser", "user administration"),
+        ("frontend/src/components/Sidebar/User.tsx", "User Settings", "feature page settings"),
+        ("docs/features/accounts.md", "Danger zone", "authored claim missing"),
+    ],
+)
+def test_a_feature_page_that_upstream_no_longer_backs_is_reported(
+    tmp_path: Path, path: str, old: str, label: str
+) -> None:
+    project = _write_project(tmp_path)
+    target = project / path
+    target.write_text(target.read_text(encoding="utf-8").replace(old, "gone"), encoding="utf-8")
+
+    failures = check_stack_facts.check_stack_facts(project)
+
+    assert any(label in failure for failure in failures), failures
 
 
 def test_project_with_all_mapped_facts_is_clean(tmp_path: Path) -> None:

@@ -2,8 +2,8 @@
 """Prove "a place for every feature" (FR-101) on a freshly generated project.
 
 Adds two linked features by the project's own rules (trips point to drivers and to users),
-lets Alembic write their migration, and runs the project's guard, lint, and tests with the
-90% coverage floor. It works on a throwaway PostgreSQL container, never on the app's own
+checks their pages in the map of features (FR-103), lets Alembic write their migration, and
+runs the project's guard, lint, and tests with the 90% coverage floor. It works on a throwaway PostgreSQL container, never on the app's own
 database, but it changes the project folder it is given: use a project made for this.
 
     uv run python scripts/add_linked_features.py demo-app
@@ -23,6 +23,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 GUARD = Path(".agents", "hooks", "guard.py")
+FEATURE_MAP = Path(".agents", "skills", "verify", "scripts", "feature_map.py")
 IMAGE = "postgres:18"
 IMPORT_RULES = ("may not import", "is not the public side", "[max_file_lines]")
 
@@ -246,6 +247,28 @@ def test_database_refuses_to_lose_a_payment(
         db.execute(delete(User).where(col(User.id) == rider_id))
 '''
 
+DRIVER_PAGE = """# Drivers
+
+An administrator adds the drivers that riders can book.
+
+- **Opens at**: no page; an administrator calls `/api/v1/drivers/`
+- **Works when**: a trip with the new driver can be booked (`backend/tests/features/trips/test_trips.py`).
+"""
+
+TRIP_PAGE = """# Trips
+
+A rider books a trip with a driver and pays for it.
+
+- **Opens at**: no page; a signed-in rider calls `/api/v1/trips/`
+- **Works when**: `backend/tests/features/trips/test_trips.py` books a trip and gets the driver's name back.
+
+- **Watch out**: when a rider's account is deleted, the trips go and the payments stay.
+"""
+
+PAGES = {
+    "docs/features/drivers.md": DRIVER_PAGE,
+    "docs/features/trips.md": TRIP_PAGE,
+}
 FILES = {
     "backend/app/features/drivers/__init__.py": "",
     "backend/app/features/drivers/models.py": DRIVER_MODELS,
@@ -325,11 +348,15 @@ def check_untouched_project(project: Path) -> None:
     commit(project, "generated project")
 
 
-def add_features(project: Path) -> None:
-    for relative, text in FILES.items():
+def write_files(project: Path, files: dict[str, str]) -> None:
+    for relative, text in files.items():
         target = project / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
+
+
+def add_features(project: Path) -> None:
+    write_files(project, FILES)
     for relative, edits in EDITS.items():
         target = project / relative
         text = target.read_text(encoding="utf-8")
@@ -338,6 +365,27 @@ def add_features(project: Path) -> None:
                 sys.exit(f"{relative} no longer holds this text exactly once:\n{old}")
             text = text.replace(old, new)
         target.write_text(text, encoding="utf-8")
+
+
+def map_must_fail(project: Path, *expected: str) -> None:
+    found = subprocess.run(
+        (sys.executable, str(FEATURE_MAP), "--check"), cwd=project, capture_output=True, text=True
+    )
+    if found.returncode != 1 or not all(text in found.stdout for text in expected):
+        sys.exit(f"the map's check did not name {expected}:\n{found.stdout}{found.stderr}")
+    print(f"the map's check names {', '.join(expected)}", flush=True)
+
+
+def check_feature_map(project: Path) -> None:
+    """The map asks for the two pages, accepts them, and finds an address that is wrong."""
+    map_must_fail(project, *PAGES)
+    write_files(project, PAGES)
+    run((sys.executable, str(FEATURE_MAP), "--check"), project)
+    items = project / "docs" / "features" / "items.md"
+    text = items.read_text(encoding="utf-8")
+    items.write_text(text.replace("`/items`", "`/itemz`"), encoding="utf-8")
+    map_must_fail(project, "`/itemz`", "`/items`")
+    items.write_text(text, encoding="utf-8")
 
 
 def prove(project: Path, database: str) -> None:
@@ -370,6 +418,7 @@ def main() -> int:
         sys.exit(f"{project} is not a generated project")
     check_untouched_project(project)
     add_features(project)
+    check_feature_map(project)
 
     name = f"dev-ready-linked-features-{uuid.uuid4().hex[:8]}"
     password = uuid.uuid4().hex

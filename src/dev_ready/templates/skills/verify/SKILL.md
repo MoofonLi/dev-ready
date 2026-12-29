@@ -44,6 +44,8 @@ When it stops with exit code `3`, it could not keep this project apart from the 
 
 Required whenever routes, components, styling, forms, auth, emails, or any user flow changed.
 
+**First read the map of features**: `docs/features/<name>.md` says where a feature opens and what proves that it works, in pairs of `Opens at` and `Works when`. `python3 .agents/skills/verify/scripts/feature_map.py` lists all pages; when it says that the map is off, pick the screens yourself. Read the page of each feature that the change can affect, also of those that share a changed component or core file, and walk only the affected pairs. The rules for the Test Site and for services outside the project hold here too. When the change alters what a person sees, correct the page in the same change; a new feature gets its page once it works.
+
 1. **Prefer the Browser Tool**: the project's `playwright` MCP server, a pinned Playwright container started by `.agents/browser/playwright_mcp.py`. The browser runs inside Docker, so open `http://host.docker.internal:8000/<path>` (Mailpit: `http://host.docker.internal:8025`), **never** `localhost`. Save **one** screenshot of each changed screen with the file name `<slug>.png`; it lands in `.scratch/evidence/<slug>.png`. When walking the flow creates or changes records, start a Test Site and use the `host.docker.internal` address it prints instead.
    - Each agent reads it from its own project file: Claude from `.mcp.json` (approve the `playwright` server once), Codex from `.codex/config.toml` (trusted projects only), Antigravity from `.agents/mcp_config.json` (after the folder is trusted), and IBM Bob from `.bob/mcp.json`.
    - If the tool is missing or fails, run `python3 .agents/browser/playwright_mcp.py --check`. When it says the image is not downloaded, **ask the user first** (several hundred MB), then run it with `--pull` and reconnect the server (or start a new session).
@@ -76,6 +78,7 @@ Repeat `--screenshot` for each capture. Add `--only` as described above, and `--
 | `knip` | Only when the project chose it: `bun run knip` finds no unused files, exports, or dependencies. `SKIP` without local Bun and installed packages |
 | `ast_grep` | Only when the project chose it: the pinned `ast-grep` finds no `error` match for the rules in `.ast-grep/rules/`. `SKIP` until there is a rule |
 | `screenshots` | Every screenshot exists under `.scratch/evidence/` and is a real PNG, JPEG, or WebP image |
+| `feature_map` | Every folder in `backend/app/features/` has its page in `docs/features/`, each page is complete and names only addresses and code that exist, and `frontend/src/routeTree.gen.ts` matches the page files. Not that the sentences are true: your walk proves that. `SKIP` when `feature_map` is off in `.agents/hooks/project-rules.json` |
 
 - Upstream's test suite deletes every user and item in the database it uses, so **never** run `scripts/tests-start.sh`, `scripts/test.sh`, or `pytest` directly. The runner gives the tests a new database server of their own and removes it afterwards.
 - When a layer says that the container runs other code than this project, restart the app with the start script and check again. Do that before `/deploy` too: an older container never counts as checked.
@@ -101,6 +104,7 @@ Only after the checks, tell the user, in their language:
 1. **What you saw**: a link to each screenshot in `.scratch/evidence/` and one line on what it shows.
 2. **What ran**: the PASS and FAIL counts per layer and the real test numbers (for example "backend: 128 passed"; "Playwright: 14 passed").
 3. **What did not run**: every `SKIP` and its reason, such as "Docker was not running, so the live app and migrations were not checked".
+4. **The map of features**: one line for each affected pair with the page, what it expected, and what you saw, or why you did not check it (for example "`items.md`, `/items`: a new item shows in the list - seen, also after a reload").
 
 Never write "should work", "looks good", or "probably fine" in place of evidence. If something could not be verified, say exactly that.
 

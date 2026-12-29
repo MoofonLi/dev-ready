@@ -32,6 +32,21 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
 CLOSED_URL = "http://127.0.0.1:9"  # discard port: nothing listens
 
 
+ADDRESSES = ("/signup", "/login", "/recover-password", "/reset-password", "/settings", "/admin")
+UPSTREAM = {
+    "frontend/src/routes/__root.tsx": "export const Route = 1\n",
+    "frontend/src/routeTree.gen.ts": (
+        "import { Route as rootRouteImport } from './routes/__root'\n"
+        "export interface FileRoutesByFullPath {\n"
+        + "".join(f"  '{address}': typeof Route\n" for address in (*ADDRESSES, "/items"))
+        + "}\n"
+    ),
+    "frontend/src/hooks/useAuth.ts": "",
+    **{f"frontend/src/components/{n}/x.tsx": "" for n in ("Admin", "Items", "UserSettings")},
+    **{f"backend/app/api/routes/{name}.py": "" for name in ("items", "login", "users")},
+}
+
+
 @pytest.fixture
 def project(tmp_path: Path) -> Path:
     root = tmp_path / "app"
@@ -40,9 +55,16 @@ def project(tmp_path: Path) -> Path:
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    _write_upstream(root)
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
     _commit_all(root)
     return root
+
+
+def _write_upstream(root: Path) -> None:
+    for relative, text in UPSTREAM.items():
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (root / relative).write_text(text, encoding="utf-8")
 
 
 def _commit_all(root: Path) -> None:
@@ -263,7 +285,6 @@ def test_text_report_lists_every_layer_and_the_summary(project: Path, tmp_path: 
 @POSIX_ONLY
 def test_guard_findings_fail_the_run(project: Path, tmp_path: Path) -> None:
     route = project / "frontend" / "src" / "routes" / "items.tsx"
-    route.parent.mkdir(parents=True)
     route.write_text("useEffect(() => {}, [])\n", encoding="utf-8")
 
     result, layers = _verify(project, _env(tmp_path))
@@ -281,8 +302,8 @@ def test_guard_rules_skip_before_the_first_commit(tmp_path: Path) -> None:
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         (root / relative).write_bytes(data)
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    _write_upstream(root)
     upstream = root / "frontend" / "src" / "components" / "theme-provider.tsx"
-    upstream.parent.mkdir(parents=True)
     upstream.write_text("useEffect(() => {}, [])\n", encoding="utf-8")
 
     result, layers = _verify(root, _env(tmp_path))
@@ -1091,3 +1112,44 @@ def test_ast_grep_runs_the_pinned_cli_through_uvx(tmp_path: Path, code: int, sta
     assert layers["ast_grep"]["status"] == status
     expected = f"uvx --from {AST_GREP.package}=={AST_GREP.version} ast-grep scan"
     assert expected in _calls(tmp_path)
+
+
+# --- The map of features ----------------------------------------------------------
+
+
+@POSIX_ONLY
+def test_the_feature_map_layer_passes_fails_and_skips(project: Path, tmp_path: Path) -> None:
+    def layer() -> tuple[int, str, str]:
+        result, layers = _verify(project, _env(tmp_path), "--only", "feature_map")
+        assert list(layers) == ["feature_map"]
+        return result.returncode, layers["feature_map"]["status"], layers["feature_map"]["detail"]
+
+    assert layer()[:2] == (0, "PASS")
+
+    (project / "backend/app/features/billing").mkdir()
+    (project / "backend/app/features/billing/models.py").touch()
+    code, status, detail = layer()
+    assert (code, status) == (1, "FAIL") and "docs/features/billing.md" in detail
+
+    (project / "frontend/src/routeTree.gen.ts").unlink()
+    code, status, detail = layer()
+    assert (code, status) == (1, "FAIL") and "could not be read" in detail
+
+    rules = project / ".agents" / "hooks" / "project-rules.json"
+    rules.write_text("{}", encoding="utf-8")
+    code, status, detail = layer()
+    assert (code, status) == (0, "SKIP") and "is off" in detail
+
+    (project / RUNNER).with_name("feature_map.py").unlink()
+    code, status, detail = layer()
+    assert (code, status) == (0, "SKIP") and "missing" in detail
+
+
+def test_the_skill_walks_by_the_pages_and_reports_each_pair(project: Path) -> None:
+    text = " ".join((project / SKILL).read_text(encoding="utf-8").split())
+    walk = text.split("## 2. ")[1].split("## 3. ")[0]
+    for needle in ("docs/features/<name>.md", "feature_map.py", "only the affected pairs",
+                   "Test Site", "correct the page in the same change"):  # fmt: skip
+        assert needle in walk, needle
+    assert "| `feature_map` |" in text
+    assert "one line for each affected pair" in text.split("## 5. ")[1]

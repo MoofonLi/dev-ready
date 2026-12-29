@@ -17,6 +17,7 @@ layer, so a completion claim rests on what actually ran:
 7. knip                when the project has `frontend/knip.json`: no leftover code
 8. ast_grep            when the project has `sgconfig.yml`: its rules find no error
 9. screenshots         every --screenshot is a real image under .scratch/evidence/
+10. feature_map        every feature has a page in docs/features/ that points at real places
 
 `--only live_health,alembic_migrations` runs just the named layers, and
 `--test tests/api/routes/test_items.py` just those backend tests.
@@ -50,6 +51,7 @@ BACKEND = PROJECT_ROOT / "backend"
 FRONTEND = PROJECT_ROOT / "frontend"
 EVIDENCE_DIR = PROJECT_ROOT / ".scratch" / "evidence"
 GUARD = PROJECT_ROOT / ".agents" / "hooks" / "guard.py"
+FEATURE_MAP = Path(__file__).with_name("feature_map.py")
 HEALTH_PATH = "/api/v1/utils/health-check/"
 TEST_SITE = Path(__file__).with_name("test_site.py")
 START_HINT = (
@@ -620,6 +622,17 @@ def screenshots(paths: list[str]) -> Layer:
     return Layer("screenshots", "PASS", f"{len(paths)} screenshot(s): " + ", ".join(paths))
 
 
+# --- Layer 10: the map of features --------------------------------------------
+
+
+def feature_map() -> Layer:
+    if not FEATURE_MAP.is_file():
+        return Layer("feature_map", "SKIP", "feature_map.py is missing next to this script")
+    outcome = run([sys.executable, str(FEATURE_MAP), "--check"], timeout=60)
+    status = {0: "PASS", 3: "SKIP"}.get(outcome.returncode, "FAIL")
+    return Layer("feature_map", status, outcome.output)
+
+
 # --- Report -------------------------------------------------------------------
 
 
@@ -634,7 +647,7 @@ def layer_names(value: str) -> list[str]:
 
 LAYERS = (
     *("guard_rules", "secret_scan", "live_health", "alembic_migrations", "backend_checks"),
-    *("frontend_checks", "knip", "ast_grep", "screenshots"),
+    *("frontend_checks", "knip", "ast_grep", "screenshots", "feature_map"),
 )
 
 
@@ -673,6 +686,7 @@ def main(argv: list[str] | None = None) -> int:
         "knip": knip if knip_configured() else lambda: not_chosen("knip"),
         "ast_grep": ast_grep if ast_grep_configured() else lambda: not_chosen("ast_grep"),
         "screenshots": lambda: screenshots(options.screenshot),
+        "feature_map": feature_map,
     }
     if options.only:
         chosen = [name for name in LAYERS if name in options.only]
