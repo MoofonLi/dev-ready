@@ -184,9 +184,17 @@ try {
   await db.insert({ key, state: 'in_progress', requestHash });
 } catch (e) {
   if (isUniqueViolation(e)) return replayOrReject(key);
-  throw;
+  throw e;
 }
-const result = await chargeCard(amount);
+let result;
+try {
+  result = await chargeCard(amount);
+} catch (e) {
+  // Declined: a final answer, so record it and let retries replay it.
+  // Anything else (timeout, dropped connection) is unknown: leave it in_progress to be resolved.
+  if (isDeclined(e)) await db.update({ key, state: 'failed', response: declinedResponse(e) });
+  throw e;
+}
 await db.update({ key, state: 'succeeded', response: result });
 ```
 
@@ -196,7 +204,9 @@ The unique constraint *is* the mechanism. A store that cannot enforce uniqueness
 
 ```typescript
 if (existing.requestHash !== hash(req.body)) {
-  return res.status(422).json({ error: 'idempotency key reused with a different payload' });
+  return res.status(422).json({
+    error: { code: 'IDEMPOTENCY_KEY_REUSED', message: 'Idempotency key reused with a different payload' },
+  });
 }
 ```
 
