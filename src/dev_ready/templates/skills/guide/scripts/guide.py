@@ -219,6 +219,8 @@ def render(project_map: dict | None, base_url: str = BASE_URL) -> str:
     if project_map:
         out += ["## Always on", ""]
         for item in project_map.get("infrastructure", []):
+            if item.get("path") and not (PROJECT_ROOT / item["path"]).exists():
+                continue
             command = f" (`{item['command']}`)" if item.get("command") else ""
             out.append(f"- **{item['name']}**{command}: {item['what']}")
         out.append("")

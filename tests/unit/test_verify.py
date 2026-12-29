@@ -18,7 +18,7 @@ from dev_ready.verify import (
 from dev_ready.manifest import load_default_manifest
 from dev_ready.overlay import apply_overlay
 from dev_ready.intent import Answers, ProjectSelection
-from project_factory import materialize_project_structure
+from project_factory import materialize_project_structure, write_upstream_workflows
 
 CATALOG = load_default_manifest().components
 MANIFEST = load_default_manifest()
@@ -66,7 +66,7 @@ def test_verify_raises_when_one_required_path_is_missing(
     _make_complete_project(tmp_path, ans)
     target = tmp_path / missing_path
     if target.is_dir():
-        target.rmdir()
+        shutil.rmtree(target)
     else:
         target.unlink()
 
@@ -368,6 +368,7 @@ def _make_generated_project(root: Path, answers: Answers) -> None:
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("upstream", encoding="utf-8")
+    write_upstream_workflows(root)
     apply_overlay(answers, root, CATALOG, PIN, MANIFEST.vendored)
 
 

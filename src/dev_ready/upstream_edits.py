@@ -142,6 +142,17 @@ UPSTREAM_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             "    api_router.include_router(private.router)",
         ),
     ),
+    # Without this, the tables of a feature that nobody imports get no migration, and
+    # `alembic check` still passes.
+    "backend/app/alembic/env.py": (
+        (
+            "from app.core.config import settings # noqa\n\ntarget_metadata = SQLModel.metadata\n",
+            "from app.core.config import settings # noqa\n"
+            "from app.features import load_feature_models  # noqa\n\n"
+            "load_feature_models()\n"
+            "target_metadata = SQLModel.metadata\n",
+        ),
+    ),
     "compose.override.yml": (
         (
             '      FASTAPI_ENV: "development"\n',

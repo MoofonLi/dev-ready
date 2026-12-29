@@ -219,6 +219,16 @@ def test_user_added_skills_and_a_missing_browser_tool_are_reported(tmp_path: Pat
     assert "Browser Tool: no agent is configured to start it" in out
 
 
+def test_the_github_checks_are_named_only_when_the_project_has_them(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    workflow = root / ".github" / "workflows" / "code-rules.yml"
+    workflow.unlink(missing_ok=True)
+    assert "Code Rules on GitHub" not in _guide(root)
+    workflow.parent.mkdir(parents=True, exist_ok=True)
+    workflow.write_text("name: Code Rules\n", encoding="utf-8")
+    assert "Code Rules on GitHub" in _guide(root)
+
+
 def test_without_its_map_the_guide_still_lists_what_is_there(tmp_path: Path) -> None:
     root = _project(tmp_path)
     (root / MAP).unlink()

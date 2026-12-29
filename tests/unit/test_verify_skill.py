@@ -218,6 +218,9 @@ def test_verify_skill_ships_model_and_user_invocable(project: Path) -> None:
 
 @POSIX_ONLY
 def test_offline_run_skips_honestly_and_ignores_evidence(project: Path, tmp_path: Path) -> None:
+    (project / "notes.md").write_text("allowed\n", encoding="utf-8")
+    _commit_all(project)  # something to compare with the first commit
+
     result, layers = _verify(project, _env(tmp_path))
 
     assert result.returncode == 0, result
@@ -309,7 +312,7 @@ def test_uncommitted_table_changes_are_called_out_when_migrations_cannot_run(
     project: Path, tmp_path: Path
 ) -> None:
     models = project / "backend" / "app" / "models.py"
-    models.parent.mkdir(parents=True)
+    models.parent.mkdir(parents=True, exist_ok=True)
     models.write_text("x = 1\n", encoding="utf-8")
     _commit_all(project)
     models.write_text("x = 1\nclass Invoice(SQLModel, table=True):\n    id: int\n", encoding="utf-8")

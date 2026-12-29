@@ -2,6 +2,19 @@
 
 All notable changes to dev-ready are documented here.
 
+## [1.8.0] — 2026-12-29
+
+### Added
+
+- **A folder for every feature.** In new projects, each new feature gets its own folder for its tables, rules, and pages. The guard stops new code that goes into the shared files instead, that reaches into another feature's inner files, or that makes a file of more than 400 lines longer. The template's own users and items stay where they are.
+- **The same rules on GitHub.** Until now, the guard only looked at work that was not saved in Git yet, and only on your computer. Now `/verify` also checks what you committed but did not push, and GitHub checks every pull request and every push to the main branch: the guard's rules, code style, and types. GitHub shows a red cross; it stops a merge only when you turn on branch protection. `/deploy` tells you when the latest result is red or missing.
+- **Comments need a reason.** The guard stops new comments that only repeat the code, switch code off, or excuse a quick fix, because the next AI copies them. A comment that starts with `why:` and gives a reason from outside the code, or one with a link, is fine.
+
+### Changed
+
+- **Updating an existing project** offers the GitHub checks and the comment rule in one question. It never switches on the rules for folders and file length, and never moves your code.
+- **You can switch the new rules off** in `.agents/hooks/project-rules.json`, under `built_in`.
+
 ## [1.7.5] — 2026-12-29
 
 ### Changed

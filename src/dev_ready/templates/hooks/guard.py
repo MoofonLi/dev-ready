@@ -19,23 +19,33 @@ event as JSON on stdin.
 - ``--check``: run the anti-slop and Project Guard Rules checks on every
   modified or untracked file in the working tree (used by ``/verify``); exit 1
   when anything is found, 3 when the repository has no commit to compare with.
+- ``--check --base <ref>``: the same for everything that changed since the last commit
+  shared with ``<ref>``, committed or not (used on GitHub). ``--base auto`` finds that
+  commit itself (used by ``/verify``). Exit 2 when anything could not be checked, 3 when
+  there is nothing to compare with: neither may look like a pass.
 
-Anything unexpected (bad JSON, missing tools, timeouts) lets the agent carry on:
+In a hook, anything unexpected (bad JSON, missing tools, timeouts) lets the agent carry on:
 a broken hook must never lock the user out of their own project.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
+import io
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
 import subprocess
 import sys
 import time
+import tokenize
+import warnings
 from dataclasses import dataclass, field, replace
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Literal
 
@@ -45,6 +55,7 @@ PROJECT_RULES = PROJECT_ROOT / ".agents" / "hooks" / "project-rules.json"
 TIMEOUT_SECONDS = 10
 # Every hook config allows 15 seconds; finish all checks well inside that.
 DEADLINE = time.monotonic() + 12
+CHECK_SECONDS = 120  # for `--check`, which runs outside the agent hooks
 MAX_REASON_CHARS = 4000
 MAX_SCAN_BYTES = 1_000_000
 
@@ -1420,16 +1431,35 @@ PY_TAPE = (
 
 @dataclass(frozen=True)
 class Written:
-    """Text written to one project file: new lines and the resulting file text.
+    """One project file as a change leaves it.
 
-    For `apply_patch` payloads only `+` lines are available in `text`, while
-    `marker_context` holds the pre-edit on-disk text.
+    `added` holds the new lines. A line that the same change removes somewhere else is
+    moved, not new, and is left out; `removed` holds those lines without indentation.
+    `before` is empty for a new file. `before` and `after` are None when the whole text
+    is not known for certain: a check that needs it must then say nothing. `source` is the
+    path before a rename.
     """
 
     path: str
     added: str
-    text: str
-    marker_context: str = ""
+    after: str | None
+    before: str | None = ""
+    removed: frozenset[str] = frozenset()
+    source: str | None = None
+
+    @property
+    def text(self) -> str:
+        """The best known text of the changed file."""
+        return self.added if self.after is None else self.after
+
+
+@dataclass(frozen=True)
+class Settings:
+    """The built-in checks `project-rules.json` switches on; anything missing is off."""
+
+    comments: bool = False
+    structure: bool = False
+    max_file_lines: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1472,7 +1502,7 @@ def slop_findings(item: Written) -> list[str]:
             if path.startswith(("frontend/src/routes/", "frontend/src/components/")):
                 findings.append(f"{path}: {USE_EFFECT_REASON}")
             elif path.startswith("frontend/src/hooks/") and not any(
-                EXTERNAL_SYNC_MARKER.search(text) for text in (item.text, item.marker_context)
+                EXTERNAL_SYNC_MARKER.search(text) for text in (item.text, item.before or "")
             ):
                 findings.append(f"{path}: {HOOK_EFFECT_REASON}")
         if AS_ANY.search(code_only):
@@ -1521,18 +1551,38 @@ def string_list(value: object) -> list[str] | None:
     return None
 
 
+def read_rules_file() -> tuple[dict, bool]:
+    """The content of `project-rules.json`, and whether it is there but unreadable."""
+    try:
+        data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}, False
+    except (OSError, ValueError):
+        return {}, True
+    return (data, False) if isinstance(data, dict) else ({}, False)
+
+
+def load_settings() -> Settings:
+    block = read_rules_file()[0].get("built_in")
+    if not isinstance(block, dict):
+        return Settings()
+    limit = block.get("max_file_lines")
+    return Settings(
+        comments=block.get("comments") is True,
+        structure=block.get("structure") is True,
+        max_file_lines=limit if type(limit) is int and limit > 0 else None,
+    )
+
+
 def load_project_rules() -> tuple[list[Rule], bool]:
     """Read the user's Project Guard Rules; skip anything malformed (fail open).
 
     Returns ``(rules, invalid_json)`` so ``--check`` can warn without re-reading.
     """
-    try:
-        data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return [], False
-    except (OSError, ValueError):
+    data, invalid = read_rules_file()
+    if invalid:
         return [], True
-    entries = data.get("rules") if isinstance(data, dict) else None
+    entries = data.get("rules")
     rules: list[Rule] = []
     for entry in entries if isinstance(entries, list) else []:
         if not isinstance(entry, dict):
@@ -1572,12 +1622,569 @@ def rule_findings(item: Written, rules: list[Rule]) -> list[str]:
     ]
 
 
+APP = "backend/app/"
+FEATURES = "backend/app/features/"
+API = "backend/app/api/"
+CORE = re.compile(r"backend/app/(?:core/.+|models|crud|utils)\.py")
+NEW_ROUTE = re.compile(r"backend/app/api/routes/(?!__init__\.py$).+\.py")
+COMPONENTS = "frontend/src/components/"
+SHARED_COMPONENTS = frozenset({"ui", "Common", "motion"})
+PUBLIC_SIDE = frozenset({"service", "models"})
+# Migrations, installed components, tests, and generated files: no size or comment rule.
+EXEMPT = re.compile(
+    r"backend/app/alembic/|frontend/src/components/(?:ui|motion)/"
+    r"|/(?:tests?|__tests__)/|/(?:test_|conftest\.)[^/]*$|(?:_test\.py|\.(?:test|spec|gen)\.tsx?)$"
+)
+TS_IMPORT = re.compile(
+    r"(?:^|;)[ \t]*(?:import|export)\b(?:[\w$*{}\s,]*?\bfrom)?\s*[\"']([^\"'\n]+)[\"']"
+    r"|\bimport\s*\(\s*[\"'`]([^\"'`\n]+)[\"'`]",
+    re.MULTILINE,
+)
+BEFORE_MODULE = re.compile(r"\b(?:from|import)\s*\(?$")
+BARE_EXCEPT = re.compile(r"^([ \t]*except\*?[ \t]+)([^(:\n]+,[^:\n]+):", re.MULTILINE)
+MISPLACED_REASON = (
+    "[structure] new {kind} {names} belongs in backend/app/features/<name>/{file}, not in this "
+    "shared file. Changing or renaming what is already here is fine."
+)
+TABLE_HINT = " A foreign key to user.id states its ondelete (docs/architecture.md)."
+ROUTE_REASON = (
+    "[structure] a new route file belongs in backend/app/features/<name>/routes.py. Include its "
+    "router in backend/app/api/main.py."
+)
+CORE_REASON = (
+    "[structure] shared code may not import the feature {names}. Let the feature, or a route in "
+    "backend/app/api/, call this code instead. A link between tables is a foreign key in the "
+    "feature, without back_populates."
+)
+PUBLIC_REASON = (
+    "[structure] {names} is not the public side of that feature. Import its `service` or `models` "
+    "instead, and add what is missing to its `service`."
+)
+COMPONENT_REASON = (
+    "[structure] a component folder may not import from another feature's folder ({names}). Move "
+    "what both need to frontend/src/components/Common/, or let a page in frontend/src/routes/ "
+    "combine them."
+)
+SIZE_REASON = (
+    "[max_file_lines] {count} lines, and the limit is {limit}. Split the file by feature or by "
+    "job, and do not add to it before that."
+)
+
+
+def parse_python(text: str) -> ast.Module | None:
+    # This script may run on an older Python than the backend's 3.14, whose formatter
+    # writes `except A, B:` without brackets.
+    for source in (text, BARE_EXCEPT.sub(r"\1(\2):", text)):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                return ast.parse(source)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            continue
+    return None
+
+
+def _tables(tree: ast.Module) -> dict[str, ast.stmt]:
+    return {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef)
+        and any(
+            keyword.arg == "table"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
+            for keyword in node.keywords
+        )
+    }
+
+
+def _functions(tree: ast.Module) -> dict[str, ast.stmt]:
+    return {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+
+def _is_rename(old: ast.stmt, new: ast.stmt) -> bool:
+    """Whether most of the code under the old name is still there under the new one."""
+    bodies = [ast.unparse(node).splitlines()[1:] for node in (old, new)]
+    return SequenceMatcher(None, *bodies, autojunk=False).ratio() > 0.5
+
+
+def _new_names(before: dict[str, ast.stmt], after: dict[str, ast.stmt]) -> list[str]:
+    """Names the change adds, without those that only rename what it takes away."""
+    gone = [node for name, node in before.items() if name not in after]
+    added: list[str] = []
+    for name in after:
+        if name in before:
+            continue
+        renamed = next((old for old in gone if _is_rename(old, after[name])), None)
+        if renamed is None:
+            added.append(name)
+        else:
+            gone.remove(renamed)
+    return added
+
+
+def feature_imports(tree: ast.Module, path: str) -> set[tuple[str, str]]:
+    """Each feature the file imports, with the part of it; the part is empty for all of it."""
+    package = path.split("/")[1:-1]
+    modules: list[list[str]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules += [alias.name.split(".") for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = package[: len(package) - node.level + 1] if node.level else []
+            source = base + (node.module.split(".") if node.module else [])
+            modules += [source + [alias.name] for alias in node.names]
+    return {
+        (module[2], module[3] if len(module) > 3 else "")
+        for module in modules
+        if module[:2] == ["app", "features"]
+        and len(module) > 2
+        and module[2] not in {"load_feature_models", "*"}
+    }
+
+
+def component_imports(text: str, path: str) -> set[str]:
+    """The other component folders that the file imports from."""
+
+    def without_comment(match: re.Match[str]) -> str:
+        return " " if match.group(0).startswith(("//", "/*")) else match.group(0)
+
+    def only_imported(match: re.Match[str]) -> str:
+        end = match.start()
+        while end and match.string[end - 1].isspace():
+            end -= 1
+        ahead = match.string[max(0, end - 20) : end]
+        return match.group(0) if BEFORE_MODULE.search(ahead) else "''"
+
+    code = JS_COMMENT_OR_STRING.sub(without_comment, text)
+    code = JS_COMMENT_OR_STRING.sub(only_imported, code)
+    folders: set[str] = set()
+    for match in TS_IMPORT.finditer(code):
+        source = match.group(1) or match.group(2)
+        if source.startswith("@/"):
+            target = "frontend/src/" + source[2:]
+        elif source.startswith("."):
+            target = posixpath.join(posixpath.dirname(path), source)
+        else:
+            continue
+        target = posixpath.normpath(target)
+        if not target.startswith(COMPONENTS):
+            continue
+        folder, _, rest = target[len(COMPONENTS) :].partition("/")
+        if rest or (PROJECT_ROOT / COMPONENTS / folder).is_dir():
+            folders.add(folder)
+    return folders - SHARED_COMPONENTS - {path[len(COMPONENTS) :].split("/")[0]}
+
+
+def _is_moved(item: Written) -> bool:
+    """A new file whose lines mostly come from what the same change removes."""
+    whole = [line for line in item.text.splitlines() if line.strip()]
+    new = [line for line in item.added.splitlines() if line.strip()]
+    return not item.before and len(new) * 2 < len(whole)
+
+
+def _place(path: str) -> str:
+    """The part of the project whose import rules hold for the file."""
+    if CORE.fullmatch(path):
+        return "core"
+    if path == API + "main.py":
+        return path
+    if NEW_ROUTE.fullmatch(path):
+        return API + "routes/"
+    for root in (FEATURES, COMPONENTS):
+        folder, slash, _ = path.removeprefix(root).partition("/")
+        if path.startswith(root) and slash:
+            return root + folder
+    return API if path.startswith(API) else ""
+
+
+def _misplaced(path: str, before: ast.Module, after: ast.Module) -> list[str]:
+    """New code in a file that all features share."""
+    if path == "backend/app/models.py":
+        kind, file, named = "table", "models.py", _tables
+    elif path == "backend/app/crud.py":
+        kind, file, named = "function", "service.py", _functions
+    else:
+        return []
+    names = _new_names(named(before), named(after))
+    if not names:
+        return []
+    listed = ", ".join(f"`{name}`" for name in names)
+    reason = MISPLACED_REASON.format(kind=kind, names=listed, file=file)
+    return [reason + TABLE_HINT if kind == "table" else reason]
+
+
+def _backend_structure(
+    path: str, source: str, before: ast.Module, after: ast.Module
+) -> list[str]:
+    findings = _misplaced(path, before, after)
+    new = feature_imports(after, path) - feature_imports(before, source)
+    if CORE.fullmatch(path):
+        allowed, reason = None, CORE_REASON
+    elif path.startswith(API):
+        allowed, reason = PUBLIC_SIDE, PUBLIC_REASON
+        if path == API + "main.py":
+            allowed = PUBLIC_SIDE | {"routes"}
+    elif path.startswith(FEATURES) and path.count("/") > FEATURES.count("/"):
+        own = path[len(FEATURES) :].split("/")[0]
+        new = {(feature, part) for feature, part in new if feature != own}
+        allowed, reason = PUBLIC_SIDE, PUBLIC_REASON
+    else:
+        return findings
+    wrong = sorted(
+        f"app.features.{feature}" + (f".{part}" if part else "")
+        for feature, part in new
+        if allowed is None or part not in allowed
+    )
+    return findings + ([reason.format(names=", ".join(wrong))] if wrong else [])
+
+
+def structure_findings(item: Written, settings: Settings) -> list[str]:
+    """Where a new feature goes, who may import whom, and how long a file may get (FR-101)."""
+    path, before, after = item.path, item.before, item.after
+    is_python = path.startswith(APP) and path.endswith(".py")
+    is_typescript = path.startswith("frontend/src/") and path.endswith((".ts", ".tsx"))
+    if before is None or after is None or not (is_python or is_typescript):
+        return []
+    reasons: list[str] = []
+    source = item.source or path
+    # What was allowed in the old place says nothing about the new one.
+    here = before if _place(source) == _place(path) else ""
+    if settings.structure and is_python:
+        if NEW_ROUTE.fullmatch(path) and not here and not _is_moved(item):
+            reasons.append(ROUTE_REASON)
+        trees = parse_python(here), parse_python(after)
+        if trees[0] is not None and trees[1] is not None:
+            reasons += _backend_structure(path, source, trees[0], trees[1])
+    elif settings.structure and path.startswith(COMPONENTS) and path.count("/") > 3:
+        folders = component_imports(after, path) - component_imports(here, source)
+        if folders:
+            names = ", ".join(f"components/{folder}/" for folder in sorted(folders))
+            reasons.append(COMPONENT_REASON.format(names=names))
+    limit, count = settings.max_file_lines, len(after.splitlines())
+    if (
+        limit is not None
+        and count > max(limit, len(before.splitlines()))
+        and not EXEMPT.search(path)
+        and not _is_moved(item)
+    ):
+        reasons.append(SIZE_REASON.format(count=count, limit=limit))
+    return [f"{path}: {reason}" for reason in reasons]
+
+
+COMMENT_SCOPE = re.compile(r"backend/app/.+\.py|frontend/src/.+\.tsx?")
+COMMENT_REASON = re.compile(r"(?:why:|external-sync:|@ts-expect-error\b)\W*\w", re.IGNORECASE)
+COMMENT_LINK = re.compile(r"https?://\w")
+COMMENT_LICENCE = re.compile(r"copyright|\blicen[cs]ed?\b|\bspdx-|©", re.IGNORECASE)
+TOOL_COMMENT = re.compile(
+    r"!/|-\*-|type:\s*ignore\b|(?:noqa|nosec|nosemgrep)\b"
+    r"|(?:ty|mypy|pyright|ruff|isort|fmt|pylint|flake8|pragma):"
+    r"|/\s*<(?:reference|amd)|@ts-|@vite-ignore|@jsx|[@#]__\w+__"
+    r"|(?:biome|eslint|prettier)-|(?:istanbul|v8|c8) ignore\b|(?:webpack|turbopack)\w+:",
+    re.IGNORECASE,
+)
+COMMENT_ADVICE = (
+    "Say it with a better name or a test, or delete it, and when it excuses a workaround, fix "
+    "the cause. Only a reason from outside this code (a law, security, a fault in somebody "
+    "else's software) stays, and it starts with `why:`."
+)
+F_STRING = re.compile(r"\b[rR]?[fFtT][rR]?['\"]")
+JS_COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
+JS_STRING = re.compile(r"\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'", re.DOTALL)
+JS_TEMPLATE_TEXT = re.compile(r"(?:[^\\`$]|\\.|\$(?!\{))*", re.DOTALL)
+JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/\w*")
+JS_WORD = re.compile(r"[\w$]+")
+JS_BEFORE_VALUE = frozenset(
+    "return typeof case in of delete void throw new else do instanceof yield await default".split()
+)
+JSX_OPEN = re.compile(r"<([A-Za-z_$][\w$.:-]*|(?=>))")
+JS_GENERIC = re.compile(r"<\s*(?:const\s+[A-Za-z_$]|[A-Za-z_$][\w$]*\s*(?:,|=|extends\b))")
+JS_TYPE_PART = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|=>|//|/\*|`|[<>]")
+JSX_CLOSE = re.compile(r"</\s*([\w$.:-]*)\s*>")
+JSX_ATTRIBUTE = re.compile(r"[\w$:-]+|=|\"[^\"]*\"|'[^']*'")
+
+
+@dataclass(frozen=True)
+class Comment:
+    line: int
+    column: int
+    text: str
+    own_line: bool
+
+    @property
+    def last_line(self) -> int:
+        return self.line + self.text.count("\n")
+
+
+def python_comments(text: str) -> list[Comment] | None:
+    """Every comment, or None when the text does not tokenize."""
+    lines = text.split("\n")
+    comments: list[Comment] = []
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.ERRORTOKEN:
+                return None
+            if token.type != tokenize.COMMENT:
+                continue
+            (line, column), words = token.start, token.string.strip()
+            code = lines[line - 1][:column]
+            # Python before 3.12 ends an f-string at a quote nested in its braces.
+            if F_STRING.search(code) and ("'" in words or '"' in words):
+                continue
+            comments.append(Comment(line, column, words, not code.strip()))
+    except (tokenize.TokenError, SyntaxError, ValueError):
+        return None
+    return comments
+
+
+def type_arguments_end(text: str, at: int) -> int | None:
+    """Where the `<...>` that opens at `at` ends, or None when that is not certain."""
+    depth = 0
+    for part in JS_TYPE_PART.finditer(text, at):
+        if part.group() in {"//", "/*", "`"}:
+            return None
+        depth += {"<": 1, ">": -1}.get(part.group(), 0)
+        if depth == 0:
+            return part.end()
+    return None
+
+
+def script_comments(text: str, jsx: bool) -> list[Comment] | None:
+    """The comments that fill their own lines, or None when the text cannot be read for certain.
+
+    Follows strings, templates, regular expressions, and JSX just far enough to know what
+    is a comment. Whatever does not add up, down to an element without its closing tag,
+    makes the whole answer None.
+    """
+    comments: list[Comment] = []
+    # Open brackets, each with what `/` means after it closes; "`" is a template, "tag" and
+    # "text" are the inside of a JSX tag and element, with the element's name.
+    stack: list[tuple[str, str | bool | None]] = []
+    at, counted, line = 0, 0, 1
+    after_value: bool | None = False  # then `/` divides, otherwise it opens a regular expression
+    word, last_end = "", 0
+    while at < len(text):
+        mode, detail = stack[-1] if stack else ("", None)
+        char = text[at]
+        if mode == "`":
+            at = JS_TEMPLATE_TEXT.match(text, at).end()
+            if text.startswith("`", at):
+                stack.pop()
+                at, after_value, last_end = at + 1, True, at + 1
+            elif text.startswith("${", at):
+                stack.append(("{", None))
+                at, after_value = at + 2, False
+            else:
+                return None
+            continue
+        if mode == "text":
+            opened, closed = JSX_OPEN.match(text, at), JSX_CLOSE.match(text, at)
+            if closed and closed.group(1) == detail:
+                stack.pop()
+                at, after_value, last_end = closed.end(), True, closed.end()
+            elif opened:
+                stack.append(("tag", opened.group(1)))
+                at = opened.end()
+            elif char == "{":
+                stack.append(("{", None))
+                at, after_value = at + 1, False
+            elif char in "<>}":
+                return None
+            else:
+                at += 1
+            continue
+        if char.isspace():
+            at += 1
+            continue
+        if text.startswith(("//", "/*"), at):
+            match = JS_COMMENT.match(text, at)
+            if match is None:
+                return None
+            start = text.rfind("\n", 0, at) + 1
+            end = text.find("\n", match.end())
+            rest = text[match.end() : end if end >= 0 else len(text)]
+            if text[start:at].strip() in {"", "{"} and rest.strip() in {"", "}"}:
+                line += text.count("\n", counted, at)
+                counted = at
+                comments.append(Comment(line, at - start, match.group().strip(), True))
+            at = match.end()
+            continue
+        if mode == "tag":
+            match = JSX_ATTRIBUTE.match(text, at)
+            if match:
+                at = match.end()
+            elif char == "{":
+                stack.append(("{", None))
+                at, after_value = at + 1, False
+            elif text.startswith("/>", at):
+                stack.pop()
+                at, after_value, last_end = at + 2, True, at + 2
+            elif char == ">":
+                stack[-1] = ("text", detail)
+                at += 1
+            elif char == "<" and (after := type_arguments_end(text, at)) is not None:
+                at = after
+            else:
+                return None
+            continue
+
+        previous, word = word, ""
+        end = at + 1
+        if char in "\"'":
+            match = JS_STRING.match(text, at)
+            if match is None:
+                return None
+            end, after_value = match.end(), True
+        elif char == "`":
+            stack.append(("`", None))
+        elif match := JS_WORD.match(text, at):
+            end = match.end()
+            word = "" if text[at - 1 : at] == "." else match.group()
+            after_value = word not in JS_BEFORE_VALUE
+        elif char in "([{":
+            closes_as: bool | None = None if char == "{" or previous == "await" else True
+            if char == "(" and previous in {"if", "while", "for", "with"}:
+                closes_as = False
+            stack.append((char, closes_as))
+            after_value = False
+        elif char in ")]}":
+            if mode + char not in {"()", "[]", "{}"}:
+                return None
+            stack.pop()
+            after_value = detail if isinstance(detail, bool) else None
+        elif char == "/":
+            if after_value is None:
+                return None
+            if not after_value:
+                match = JS_REGEX.match(text, at)
+                if match is None:
+                    return None
+                end = match.end()
+            after_value = not after_value
+        elif char == "<" and jsx and not after_value:
+            if after_value is None:
+                return None
+            if not JS_GENERIC.match(text, at):
+                match = JSX_OPEN.match(text, at)
+                if match is None:
+                    return None
+                name = match.group(1)
+                closing = rf"</\s*{re.escape(name)}(?![\w$.:-])"
+                alone = name and text.startswith(">", match.end())
+                if not alone or re.search(closing, text):
+                    stack.append(("tag", name))
+                    end = match.end()
+        elif text.startswith(("++", "--"), at):
+            end = at + 2
+        elif char == "!":
+            # Behind a value on the same line it is TypeScript's "not null".
+            if "\n" in text[last_end:at] or text.startswith("!=", at):
+                after_value = False
+        elif char in ".;,<>=+-*%&|^~?:@#":
+            after_value = char == "."
+        else:
+            return None
+        at = last_end = end
+    return None if stack else comments
+
+
+def comment_words(text: str) -> str:
+    """The comment without its markers and line breaks."""
+    lines = [
+        re.sub(r"^(?:/\*|//|#|\*+(?!/))|\*/.*$", "", line.strip()) for line in text.splitlines()
+    ]
+    return " ".join(" ".join(lines).split())
+
+
+def comment_blocks(comments: list[Comment]) -> list[list[Comment]]:
+    """Comments that continue each other on the lines directly below."""
+    blocks: list[list[Comment]] = []
+    for comment in comments:
+        above = blocks[-1][-1] if blocks else None
+        if (
+            above is not None
+            and comment.own_line
+            and (comment.line, comment.column) == (above.last_line + 1, above.column)
+        ):
+            blocks[-1].append(comment)
+        else:
+            blocks.append([comment])
+    return blocks
+
+
+def without_reason(block: list[Comment], opens_file: bool) -> list[Comment]:
+    whole = "\n".join(comment.text for comment in block)
+    if COMMENT_LINK.search(whole) or (opens_file and COMMENT_LICENCE.search(whole)):
+        return []
+    found: list[Comment] = []
+    for index, comment in enumerate(block):
+        words = comment_words(comment.text)
+        if COMMENT_REASON.match(comment_words("\n".join(c.text for c in block[index:]))):
+            break  # the lines below continue the reason
+        is_doc = comment.text.startswith("/**") and comment.text[3:4] not in {"*", "/"}
+        if words and not is_doc and not TOOL_COMMENT.match(words):
+            found.append(comment)
+    return found
+
+
+def comment_findings(item: Written, settings: Settings) -> list[str]:
+    """New comments that give no reason (FR-102)."""
+    path, before, after = item.path, item.before, item.after
+    if not settings.comments or before is None or after is None or len(after) > MAX_SCAN_BYTES:
+        return []
+    if not COMMENT_SCOPE.fullmatch(path) or EXEMPT.search(path):
+        return []
+    python = path.endswith(".py")
+    comments = python_comments(after) if python else script_comments(after, path.endswith(".tsx"))
+    if not comments:
+        return []
+    marker = re.compile(r"#" if python else r"//|/\*|^\s*\*")
+    known = {
+        comment_words(line[match.start() :])
+        for line in [*before.splitlines(), *item.removed]
+        for match in marker.finditer(line)
+    }
+    before_flat = " ".join(before.split())
+
+    def is_new(comment: Comment) -> bool:
+        lines = [line.strip() for line in comment.text.splitlines() if line.strip()]
+        if len(lines) == 1:
+            return comment_words(comment.text) not in known
+        return " ".join(comment.text.split()) not in before_flat and not all(
+            line in item.removed for line in lines
+        )
+
+    found: list[Comment] = []
+    own = {n for c in comments if c.own_line for n in range(c.line, c.last_line + 1)}
+    lines = enumerate(after.split("\n"), 1)
+    first_code = next((n for n, line in lines if line.strip() and n not in own), len(after))
+    for block in comment_blocks(comments):
+        opens_file = block[0].line < first_code
+        found += [comment for comment in without_reason(block, opens_file) if is_new(comment)][:1]
+    if not found:
+        return []
+    quotes = [
+        f"line {comment.line} `{text[:60] + '...' if len(text) > 60 else text}`"
+        for comment in found[:3]
+        for text in [" ".join(re.sub(r"\n\s*\*(?!/)", "\n", comment.text).split())]
+    ]
+    more = f", and {len(found) - 3} more" if len(found) > 3 else ""
+    return [f"{path}: {', '.join(quotes)}{more}: a comment must give a reason. {COMMENT_ADVICE}"]
+
+
 def findings_for(items: list[Written], rules: list[Rule] | None = None) -> list[str]:
     if rules is None:
         rules, _ = load_project_rules()
+    settings = load_settings()
     findings: list[str] = []
     for item in items:
         findings += slop_findings(item) + rule_findings(item, rules)
+        if not is_generated(item.path):
+            findings += structure_findings(item, settings) + comment_findings(item, settings)
     return findings
 
 
@@ -1597,50 +2204,144 @@ def read_text(relative: str) -> str:
         return ""
 
 
-def patch_writes(text: str, base: Path) -> list[Written]:
-    """The `+` lines a Codex-style patch adds, per target file."""
-    added: dict[str, list[str]] = {}
-    current: str | None = None
-    for line in text.splitlines():
-        match = PATCH_HEADER.match(line)
-        if match:
-            current = None
-            if not line.startswith("*** Delete File:"):
-                current = project_relative(match.group(1) or match.group(2), base)
-                if current is not None:
-                    added.setdefault(current, [])
-            continue
-        if current is not None and line.startswith("+"):
-            added[current].append(line[1:])
+def without_moved(items: list[Written], removed: list[str]) -> list[Written]:
+    """Leave out of `added` what the same change removes somewhere else."""
+    gone = frozenset(line.strip() for line in removed if line.strip())
     return [
-        Written(path, "\n".join(lines), "\n".join(lines), read_text(path))
-        for path, lines in added.items()
+        replace(
+            item,
+            added="\n".join(line for line in item.added.splitlines() if line.strip() not in gone),
+            removed=gone,
+        )
+        for item in items
     ]
 
 
+@dataclass
+class PatchFile:
+    """One file section of a Codex-style patch."""
+
+    target: str
+    source: str | None
+    hunks: list[tuple[str, list[str]]] = field(default_factory=list)
+
+
+LINE_NUMBERS = re.compile(r"(?<=^@@) -\d+(?:,\d+)? \+\d+(?:,\d+)? @@.*")
+
+
+def _find_lines(lines: list[str], wanted: list[str], start: int) -> int | None:
+    for index in range(start, len(lines) - len(wanted) + 1):
+        if lines[index : index + len(wanted)] == wanted:
+            return index
+    return None
+
+
+def _apply_hunks(before: str, hunks: list[tuple[str, list[str]]]) -> str | None:
+    """The patched text, or None when a hunk has no exact place in the file."""
+    lines = before.splitlines()
+    cursor = 0
+    for anchor, body in hunks:
+        if anchor:
+            found = next(
+                (i for i in range(cursor, len(lines)) if lines[i].strip() == anchor.strip()), None
+            )
+            if found is None:
+                return None
+            cursor = found + 1
+        old = [line[1:] for line in body if not line.startswith("+")]
+        new = [line[1:] for line in body if not line.startswith("-")]
+        at = _find_lines(lines, old, cursor) if old else (cursor if anchor else len(lines))
+        if at is None and anchor:  # the hunk may repeat its anchor as the first line
+            at = _find_lines(lines, old, cursor - 1)
+        if at is None:
+            return None
+        lines[at : at + len(old)] = new
+        cursor = at + len(new)
+    return "\n".join(lines) + "\n"
+
+
+def patch_writes(text: str, base: Path) -> list[Written]:
+    """Every file a Codex-style patch writes."""
+    files: list[PatchFile] = []
+    removed: list[str] = []
+    current: PatchFile | None = None
+    for line in text.splitlines():
+        match = PATCH_HEADER.match(line)
+        if match:
+            raw = match.group(1) or match.group(2)
+            relative = project_relative(raw, base)
+            if line.startswith("*** Move to:"):
+                if current is not None and relative is not None:
+                    current.target = relative
+                continue
+            current = None
+            if line.startswith("*** Delete File:"):
+                removed += read_text(relative).splitlines() if relative else []
+            elif relative is not None:
+                source = relative if line.startswith("*** Update File:") else None
+                current = PatchFile(relative, source)
+                files.append(current)
+        elif current is None or line.startswith("*** "):
+            continue
+        elif line.startswith("@@"):
+            current.hunks.append((LINE_NUMBERS.sub("", line)[2:].strip(), []))
+        else:
+            if not current.hunks:
+                current.hunks.append(("", []))
+            current.hunks[-1][1].append(line or " ")
+    writes: list[Written] = []
+    for item in files:
+        body = [line for _, lines in item.hunks for line in lines]
+        added = "\n".join(line[1:] for line in body if line.startswith("+"))
+        removed += [line[1:] for line in body if line.startswith("-")]
+        before = "" if item.source is None else read_text(item.source)
+        after = added + "\n" if item.source is None else _apply_hunks(before, item.hunks)
+        writes.append(Written(item.target, added, after, before, source=item.source))
+    return without_moved(writes, removed)
+
+
+def replacements(args: dict) -> list[tuple[str, str]]:
+    """Each new text with the text it replaces; an empty new text deletes the old one."""
+    old = "\n".join(strings(args, OLD_TEXT_KEYS))
+    texts = [args[key] for key in NEW_TEXT_KEYS if isinstance(args.get(key), str)]
+    return [(new, old) for new in texts if new or old]
+
+
+def edit_write(relative: str, pairs: list[tuple[str, str]], args: dict, name: str) -> Written:
+    """What one editing tool call makes of one file, all of its edits together."""
+    before = read_text(relative)
+    after: str | None = before
+    added: list[str] = []
+    removed: list[str] = []
+    for new, old in pairs:
+        added.append(new_lines(new, old or before))
+        removed.append(new_lines(old or before, new))
+        if after is None:
+            continue
+        if old:
+            count = -1 if args.get("replace_all") is True else 1
+            after = after.replace(old, new, count) if old in after else None
+        else:  # a whole new text, unless the tool only inserts a part
+            after = None if "insert" in name.lower() or len(pairs) > 1 else new
+    item = Written(relative, "\n".join(added), after, before)
+    return without_moved([item], "\n".join(removed).splitlines())[0]
+
+
 def tool_writes(event: dict, name: str, args: dict) -> list[Written]:
-    """Every file the tool call writes, with the text it adds."""
+    """Every file the tool call writes."""
     cwd = event.get("cwd")
     base = Path(cwd) if isinstance(cwd, str) and cwd else PROJECT_ROOT
     writes: list[Written] = []
     if any(hint in name.lower() for hint in WRITE_TOOL_HINTS):
-        pairs: list[tuple[str, str]] = []
-        for new in strings(args, NEW_TEXT_KEYS):
-            pairs.append((new, "\n".join(strings(args, OLD_TEXT_KEYS))))
+        pairs = replacements(args)
         for key in EDIT_LIST_KEYS:
             edits = args.get(key)
             for edit in edits if isinstance(edits, list) else []:
-                if isinstance(edit, dict):
-                    for new in strings(edit, NEW_TEXT_KEYS):
-                        pairs.append((new, "\n".join(strings(edit, OLD_TEXT_KEYS))))
+                pairs += replacements(edit) if isinstance(edit, dict) else []
         for raw in strings(args, PATH_KEYS):
             relative = project_relative(raw, base)
-            if relative is None or not pairs:
-                continue
-            on_disk = read_text(relative)
-            for new, old in pairs:
-                full_text = on_disk.replace(old, new, 1) if old and old in on_disk else new
-                writes.append(Written(relative, new_lines(new, old or on_disk), full_text, on_disk))
+            if relative is not None and pairs:
+                writes.append(edit_write(relative, pairs, args, name))
     patches = strings(args, ("patch", "input")) + [
         command for command in strings(args, COMMAND_KEYS) if "*** Begin Patch" in command
     ]
@@ -1665,7 +2366,8 @@ def run(
             cwd=cwd,
             input=stdin,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",  # one file in an old encoding must not hide the others
             timeout=timeout,
             check=False,
         )
@@ -1673,23 +2375,34 @@ def run(
         return None
 
 
-def changed_entries() -> dict[str, str]:
-    """Map each modified or untracked file in the working tree to its git status."""
+# The Git paths of everything but the generated files.
+HAND_WRITTEN = (".", f":(exclude){GENERATED_DIR}", f":(exclude){GENERATED_FILE}")
+
+
+@dataclass(frozen=True)
+class Change:
+    """A changed file's git status, and its path before a rename."""
+
+    status: str
+    source: str
+
+
+def changed_entries() -> dict[str, Change]:
+    """Each modified or untracked file in the working tree."""
     if not (PROJECT_ROOT / ".git").exists() or shutil.which("git") is None:
         return {}
     result = run(["git", "status", "--porcelain", "-z", "--untracked-files=all"], PROJECT_ROOT)
     if result is None or result.returncode != 0:
         return {}
-    files: dict[str, str] = {}
+    files: dict[str, Change] = {}
     entries = iter(result.stdout.split("\0"))
     for entry in entries:
         if len(entry) < 4:
             continue
         status, path = entry[:2], entry[3:]
-        if "R" in status or "C" in status:
-            next(entries, None)  # skip the rename/copy source path
+        source = next(entries, path) if "R" in status or "C" in status else path
         if (PROJECT_ROOT / path).is_file():
-            files[path] = status
+            files[path] = Change(status, source)
     return files
 
 
@@ -1741,42 +2454,114 @@ def has_commit() -> bool:
     return result is not None and result.returncode == 0
 
 
-def added_lines_by_file(paths: list[str]) -> dict[str, str]:
-    """Lines each tracked file adds against HEAD (absent: untracked or no HEAD)."""
-    if not paths:
-        return {}
-    git_diff = ["git", "-c", "core.quotePath=false", "diff", "-U0", "--no-color"]
-    result = run([*git_diff, "--no-ext-diff", "HEAD", "--", *paths], PROJECT_ROOT)
+def diff_path(name: str) -> str:
+    """The path in a `+++` line; Git quotes one that holds a quote or a backslash."""
+    name = name.rstrip("\t")  # Git ends a path that holds a space with a tab
+    if not name.startswith('"'):
+        return name
+    return name[1:-1].encode("latin-1", "backslashreplace").decode("unicode_escape")
+
+
+def diff_lines(
+    ref: str, *, strict: bool = False
+) -> tuple[dict[str, list[str]], list[str]] | None:
+    """Lines each tracked file adds against `ref`, and every line removed in any file.
+
+    `strict` also reads the files that Git or `.gitattributes` calls binary.
+    """
+    options = ["-U0", "-M", "--no-color", "--no-ext-diff", "--no-textconv"]
+    # The user's own `diff.noprefix` or `diff.mnemonicPrefix` would hide every path.
+    options += ["--src-prefix=a/", "--dst-prefix=b/", *(["--text"] if strict else [])]
+    result = run(
+        ["git", "-c", "core.quotePath=false", "diff", *options, ref, "--", *HAND_WRITTEN],
+        PROJECT_ROOT,
+    )
     if result is None or result.returncode != 0:
-        return {}
+        return None
     added: dict[str, list[str]] = {}
+    removed: list[str] = []
     current: list[str] | None = None
     in_hunk = False
-    for line in result.stdout.splitlines():
+    for line in result.stdout.split("\n"):
         if line.startswith("diff --git "):
             current = None
             in_hunk = False
         elif not in_hunk and line.startswith("+++ "):
-            target = line[4:].rstrip("\t")
+            target = diff_path(line[4:])
             current = added.setdefault(target[2:], []) if target.startswith("b/") else None
         elif line.startswith("@@ "):
             in_hunk = True
+        elif in_hunk and line.startswith("-"):
+            removed.append(line[1:])
         elif in_hunk and current is not None and line.startswith("+"):
             current.append(line[1:])
-    return {path: "\n".join(lines) for path, lines in added.items()}
+    return added, removed
 
 
-def changed_writes(entries: dict[str, str]) -> list[Written]:
-    """What each changed file adds: its new lines, or all of it when untracked."""
+def committed_texts(ref: str, paths: list[str]) -> dict[str, str | None]:
+    """The text of each path at `ref`: empty when it did not exist, None when unknown."""
+    unknown: dict[str, str | None] = dict.fromkeys(paths)
+    timeout = min(TIMEOUT_SECONDS, DEADLINE - time.monotonic())
+    if not paths or timeout < 1 or any("\n" in path for path in paths):
+        return unknown
+    try:
+        data = subprocess.run(
+            ["git", "cat-file", "--batch"],
+            cwd=PROJECT_ROOT,
+            input="".join(f"{ref}:{path}\n" for path in paths).encode(),
+            capture_output=True,
+            timeout=timeout,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return unknown
+    texts: dict[str, str | None] = {}
+    position = 0
+    for path in paths:
+        end = data.find(b"\n", position)
+        if end < 0:
+            return unknown
+        header = data[position:end]
+        position = end + 1
+        if header.endswith(b" missing"):
+            texts[path] = ""
+            continue
+        size = int(header.rsplit(b" ", 1)[1])
+        texts[path] = data[position : position + size].decode("utf-8", "surrogateescape")
+        position += size + 1
+    return texts
+
+
+def changed_writes(
+    entries: dict[str, Change], ref: str = "HEAD", *, strict: bool = False
+) -> list[Written]:
+    """What each changed file adds: its new lines, or all of it when untracked.
+
+    `strict` refuses to go on when a part cannot be read, instead of leaving it out.
+    """
     paths = [path for path in entries if not is_generated(path)]
-    tracked = [path for path in paths if entries[path] != "??"]
-    diffs = added_lines_by_file(tracked)
+    tracked = [path for path in paths if entries[path].status != "??"]
+    if not paths:
+        return []
+    difference = diff_lines(ref, strict=strict)
+    if strict and difference is None:
+        raise Unchecked("Git could not list the changed lines, or did not finish in time")
+    added, removed = difference or ({}, [])
+    if strict and (lost := [path for path in added if not os.path.lexists(PROJECT_ROOT / path)]):
+        raise Unchecked(f"Git names a changed file that is not there: {lost[0]}")
+    before = committed_texts(ref, [entries[path].source for path in tracked])
+    if strict and None in before.values():
+        raise Unchecked("Git could not read the earlier files, or did not finish in time")
     writes: list[Written] = []
     for path in paths:
-        text = read_text(path)
-        added = diffs.get(path, "") if entries[path] != "??" else text
-        writes.append(Written(path, added, text))
-    return writes
+        text = source_text(path) if strict else read_text(path)
+        if path in tracked:
+            lines = "\n".join(added.get(path, []))
+            source = entries[path].source
+            writes.append(Written(path, lines, text, before.get(source), source=source))
+        else:
+            writes.append(Written(path, text, text))
+    return without_moved(writes, removed)
 
 
 def run_check(command: list[str], cwd: Path, stdin: str | None = None) -> str | None:
@@ -1863,7 +2648,7 @@ def turn_reason() -> str | None:
         return None  # no edit or command ran this turn
     entries = changed_entries()
     turn = {
-        path: status for path, status in entries.items() if fingerprint(path) != baseline.get(path)
+        path: change for path, change in entries.items() if fingerprint(path) != baseline.get(path)
     }
     # Before the first commit every upstream file looks new; PreToolUse still
     # judges each write, so only the lint checks run here.
@@ -1886,23 +2671,14 @@ def turn_reason() -> str | None:
     return truncate("\n\n".join(sections) + "\n\nFix these before finishing.")
 
 
-def check_working_tree() -> int:
-    """`--check`: scan every modified or untracked file.
+NO_COMMIT = (
+    "Agent Guard Hooks check skipped: the repository has no commit yet, so new "
+    "lines cannot be told apart from upstream ones. Make an initial commit."
+)
 
-    Exit 0 when clean, 1 on any finding, 3 when there is no commit to compare with.
-    """
-    entries = changed_entries()
-    if entries and not has_commit():
-        print(
-            "Agent Guard Hooks check skipped: the repository has no commit yet, so new "
-            "lines cannot be told apart from upstream ones. Make an initial commit."
-        )
-        return 3
-    writes = changed_writes(entries)
-    rules, invalid_rules = load_project_rules()
+
+def report(writes: list[Written], rules: list[Rule]) -> int:
     findings = findings_for(writes, rules)
-    if invalid_rules:
-        print("warning: .agents/hooks/project-rules.json is not valid JSON; its rules were skipped")
     print(
         f"Agent Guard Hooks check: {len(writes)} changed file(s) scanned, "
         f"{len(findings)} finding(s)."
@@ -1910,6 +2686,167 @@ def check_working_tree() -> int:
     for finding in findings:
         print(f"- {finding}")
     return 1 if findings else 0
+
+
+def check_working_tree() -> int:
+    """`--check`: scan every modified or untracked file.
+
+    Exit 0 when clean, 1 on any finding, 3 when there is no commit to compare with.
+    """
+    entries = changed_entries()
+    if entries and not has_commit():
+        print(NO_COMMIT)
+        return 3
+    writes = changed_writes(entries)
+    rules, invalid_rules = load_project_rules()
+    if invalid_rules:
+        print("warning: .agents/hooks/project-rules.json is not valid JSON; its rules were skipped")
+    return report(writes, rules)
+
+
+# --- `--check --base`: everything since a commit, and never a silent pass ------
+
+
+class Unchecked(Exception):
+    """Why a `--base` check could not look at everything, in one plain sentence."""
+
+
+def git(*args: str) -> str | None:
+    """What Git answers, or None when it says there is no such thing (exit 1)."""
+    result = run(["git", *args], PROJECT_ROOT)
+    if result is None:
+        raise Unchecked(f"`git {args[0]}` did not finish")
+    if result.returncode not in {0, 1}:
+        problem = (result.stderr.strip().splitlines() or ["no reason given"])[-1]
+        raise Unchecked(f"`git {args[0]}` failed: {problem}")
+    return result.stdout if result.returncode == 0 else None
+
+
+def git_names(*args: str) -> list[str]:
+    listed = git(*args, "-z", "--", *HAND_WRITTEN)
+    if listed is None:
+        raise Unchecked(f"`git {args[0]}` could not list the changed files")
+    return listed.split("\0")[:-1]
+
+
+@dataclass(frozen=True)
+class Base:
+    commit: str
+    label: str
+    pushed: bool = False
+
+
+def shared_commit(ref: str) -> str | None:
+    return (git("merge-base", ref, "HEAD") or "").strip() or None
+
+
+def automatic_base() -> Base:
+    """The last commit shared with the remote's default branch, else the guard's last update."""
+    default = (git("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD") or "").strip()
+    branch = (git("symbolic-ref", "-q", "--short", "HEAD") or "").strip()
+    own = [f"origin/{branch}"] if branch in {"main", "master"} else []
+    for name in filter(None, [default, *own, "origin/main", "origin/master"]):
+        if git("rev-parse", "--verify", "-q", f"refs/remotes/{name}") is None:
+            continue
+        if commit := shared_commit(f"refs/remotes/{name}"):
+            return Base(commit, name, pushed=True)
+    guard = ".agents/hooks/guard.py"
+    updated = (git("log", "-1", "--first-parent", "--format=%H", "--", guard) or "").strip()
+    if updated:
+        return Base(updated, f"the last commit that changed {guard}")
+    return Base((git("rev-parse", "HEAD") or "").strip(), "the last commit")
+
+
+def named_base(ref: str) -> Base:
+    known = run(["git", "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], PROJECT_ROOT)
+    if not ref or ref.startswith("-") or known is None or known.returncode != 0:
+        raise Unchecked(f"Git does not know `{ref}`, so there is no base to compare with")
+    commit = shared_commit(known.stdout.strip())
+    if commit is None:
+        raise Unchecked(f"this work and `{ref}` have no commit in common")
+    return Base(commit, ref)
+
+
+def entries_since(commit: str) -> dict[str, Change]:
+    """Each file that differs from `commit`, committed or not, and each untracked one."""
+    files: dict[str, Change] = {}
+    names = iter(git_names("diff", "--name-status", "-M", commit))
+    for status in names:
+        source = path = next(names)
+        if status[0] in "RC":
+            path = next(names)
+        files[path] = Change(status, source)
+    for path in git_names("ls-files", "--others", "--exclude-standard"):
+        files[path] = Change("??", path)
+    return {path: change for path, change in files.items() if (PROJECT_ROOT / path).is_file()}
+
+
+def source_text(relative: str) -> str:
+    """The whole text of a file of any size and encoding; empty for a picture and the like."""
+    try:
+        data = (PROJECT_ROOT / relative).read_bytes()
+    except OSError as error:
+        raise Unchecked(f"{relative} could not be read ({error.strerror})") from error
+    if b"\0" not in data:
+        return data.decode("utf-8", "surrogateescape").replace("\r\n", "\n")
+    if relative.startswith(("backend/", "frontend/src/")) and relative.endswith(
+        (".py", ".ts", ".tsx")
+    ):
+        raise Unchecked(f"{relative} is not a UTF-8 text file")
+    return ""
+
+
+def usable_rules() -> list[Rule]:
+    """Every Project Guard Rule. One that a hook would skip checks nothing, so refuse it."""
+    name = ".agents/hooks/project-rules.json"
+    try:
+        data = json.loads(PROJECT_RULES.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        print(
+            f"{name} is missing: only the fixed checks ran, without this project's own rules "
+            "and without the checks on comments, structure, and file size."
+        )
+        return []
+    except (OSError, ValueError) as error:
+        raise Unchecked(f"{name} is not valid JSON") from error
+    entries = data.get("rules", []) if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        raise Unchecked(f"{name} must be an object with a list of `rules`")
+    rules, _ = load_project_rules()
+    if len(rules) != len(entries):
+        raise Unchecked(
+            f"{len(entries) - len(rules)} rule(s) in {name} cannot be used: each needs a list "
+            "of `paths`, a valid `forbid_regex`, and a known `scope`"
+        )
+    return rules
+
+
+def check_since(ref: str) -> int:
+    """`--check --base`: scan everything that changed since the last commit shared with `ref`."""
+    if shutil.which("git") is None:
+        raise Unchecked("Git is not installed")
+    if not (PROJECT_ROOT / ".git").exists():
+        raise Unchecked("this is not a Git repository; run `git init` and make a first commit")
+    if (git("rev-parse", "--is-shallow-repository") or "").strip() != "false":
+        raise Unchecked("this is a shallow clone without the full history; run `git fetch --unshallow`")
+    head = (git("rev-parse", "--verify", "-q", "HEAD") or "").strip()
+    if not head:
+        print(NO_COMMIT)
+        return 3
+    rules = usable_rules()
+    base = automatic_base() if ref == "auto" else named_base(ref)
+    entries = entries_since(base.commit)
+    print(f"Compared with {base.label} ({base.commit[:7]}).")
+    if not entries and base.commit == head:
+        # On a pushed branch "nothing new" is an answer; otherwise nobody checked this commit.
+        if not base.pushed or git("rev-parse", "--verify", "-q", "HEAD^") is None:
+            print("Agent Guard Hooks check: nothing is newer than that, so nothing was checked.")
+            return 3
+    return report(changed_writes(entries, base.commit, strict=True), rules)
+
+
+def wants_base() -> bool:
+    return any(argument.startswith("--base") for argument in sys.argv[1:])
 
 
 # --- Per-agent responses ------------------------------------------------------
@@ -1999,18 +2936,23 @@ def stop(agent: str, event: dict) -> int:
 
 
 def main() -> int:
-    global DEADLINE
+    global DEADLINE, TIMEOUT_SECONDS
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--agent", choices=("claude", "codex", "antigravity", "bob"))
     parser.add_argument("--event", choices=("PreToolUse", "Stop"))
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--base")
     try:
         options = parser.parse_args()
     except SystemExit:
-        return 0
-    if options.check:
-        DEADLINE = time.monotonic() + 120  # run by /verify, not inside an agent hook
-        return check_working_tree()
+        return 2 if wants_base() else 0
+    if options.check or options.base is not None:
+        DEADLINE = time.monotonic() + CHECK_SECONDS
+        if options.base is None:
+            return check_working_tree()
+        TIMEOUT_SECONDS = CHECK_SECONDS  # a whole branch takes Git longer than one turn
+        sys.stdout.reconfigure(errors="backslashreplace")
+        return check_since(options.base)
     event = read_event()
     if not event or options.agent is None:
         return 0
@@ -2024,5 +2966,9 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except Exception:  # noqa: BLE001 - a hook must fail open, never brick the agent
-        sys.exit(0)
+    except Exception as error:  # noqa: BLE001 - a hook must fail open, never brick the agent
+        if not wants_base():
+            sys.exit(0)
+        reason = error if isinstance(error, Unchecked) else f"internal error {error!r}"
+        print(f"Agent Guard Hooks check NOT done: {reason}.", file=sys.stderr)
+        sys.exit(2)

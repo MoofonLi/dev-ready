@@ -6,7 +6,29 @@ Status: Draft
 
 ## System Overview
 
-Describe the major modules of {{project_name}} and how they interact.
+A React app (`frontend/`) calls a FastAPI backend (`backend/`), which keeps its data in PostgreSQL. The backend serves the built frontend, and the frontend uses an API client generated from the backend. Login, users, and the sample items came with the template. Everything {{project_name}} adds is a feature with folders of its own.
+
+## Module Boundary
+
+| Module | Responsibility | Must not |
+|---|---|---|
+| `backend/app/features/<name>/` | one feature: `models.py` (tables and schemas), `service.py` (queries and rules), `routes.py` (its API) | import more of another feature than its `service` or `models` |
+| `backend/app/api/` | login, users, and sample routes; `backend/app/api/main.py` includes the router of every feature | take new route files; import more of a feature than its `service` or `models` (`main.py` also its `routes`) |
+| `backend/app/core/`, `models.py`, `crud.py`, `utils.py` | the shared core: settings, database, security, users | import a feature; take new tables or, in `crud.py`, new functions |
+| `backend/tests/features/<name>/` | the tests of one feature | leave rows behind |
+| `frontend/src/components/<Name>/` | the components of one feature | import from another feature's folder |
+| `frontend/src/components/Common/`, `ui/`, `motion/` | components that every feature may use | know a feature |
+| `frontend/src/routes/` | thin pages that put components together | hold a feature's logic |
+
+## Dependency Rules
+
+`.agents/hooks/guard.py` stops new imports, tables, functions, and route files in the wrong place, and files that grow past the limit in `.agents/hooks/project-rules.json`. Its message says where the code belongs.
+
+- **Links between tables point one way**, from the newer feature to the older one, by foreign key: `driver_id: uuid.UUID = Field(foreign_key="driver.id", ondelete="RESTRICT")`. Import the older feature's `models`. Never use `back_populates` across features: a two-way link between two files fails at start or in the linter. Ask the newer feature's `service` for the other direction.
+- **Every foreign key to `user.id` states its `ondelete`.** `CASCADE` deletes the rows with the person: use it for data that belongs to them. `RESTRICT` refuses the deletion, and `SET NULL` keeps the row without the person: use one of them for records that must stay, such as payments.
+- **When something must happen first**, a route calls the feature: with `RESTRICT`, both user deletion routes in `backend/app/api/routes/users.py` call the feature's `service` before they delete the user.
+- **Tables are found by themselves.** Alembic calls `load_feature_models()`, which imports every feature's `models`. A new or changed table still needs a migration.
+- **A feature's tests delete their own rows.** The shared `db` fixture deletes every user at the end, and a row left with `RESTRICT` stops it.
 
 ## Architecture Decision Records
 
@@ -19,15 +41,6 @@ Record significant decisions here as they are made, for example:
 - Decision: <what was decided>
 - Consequences: <what this makes easier or harder>
 
-## Module Boundary
-
-| Module | Responsibility | Must not |
-|---|---|---|
-
-## Dependency Rules
-
-Describe allowed import directions between modules.
-
 ## Coding Standards
 
-Describe linting, formatting, and testing conventions.
+The commands and conventions are in `AGENTS.md`. The backend passes `scripts/lint.sh` (mypy strict, ty, ruff) and 90% test coverage; the frontend passes `biome check` and `tsc`.

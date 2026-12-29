@@ -77,12 +77,49 @@ jobs:
       - name: Check generated stack facts
         run: uv run python scripts/check_stack_facts.py demo-app
 
+      - uses: oven-sh/setup-bun@v2
+      # The commands of the project's own code-rules workflow, on a copy with a Git history.
+      - name: Run the project's code rules
+        run: |
+          cp -R demo-app "$RUNNER_TEMP/code-rules"
+          cd "$RUNNER_TEMP/code-rules"
+          git init -q -b main
+          git config user.name ci
+          git config user.email ci@example.com
+          git add -A
+          git commit -qm "First commit"
+          code=0
+          python3 .agents/hooks/guard.py --check --base HEAD || code=$?
+          test "$code" -eq 3
+          echo "export const answer = 42" > frontend/src/answer.ts
+          git add -A
+          git commit -qm "Allowed code"
+          python3 .agents/hooks/guard.py --check --base HEAD^1
+          echo "export const wrong = answer as any" >> frontend/src/answer.ts
+          code=0
+          python3 .agents/hooks/guard.py --check --base auto || code=$?
+          test "$code" -eq 1
+          git checkout -q .
+          bun ci
+          (cd backend && uv run bash scripts/lint.sh)
+          cd frontend
+          bunx biome check ./
+          bunx tsc -p tsconfig.build.json
+
       # Dogfood the start script (ADR-039): users start their app with the same
       # script, so CI proves it resolves the ports, runs prestart, brings the
       # stack up, and gets `true` from the health check on port 8000.
       - name: Start the app with the start script
         working-directory: demo-app
         run: python3 .agents/start/start_app.py --no-browser
+
+      # FR-101: two linked features added by the project's own rules, with their migration,
+      # lint, tests, and the deletion of a user who has rows in them.
+      - name: Add two linked features to a second project
+        run: |
+          cd "$RUNNER_TEMP"
+          uv run --project "$GITHUB_WORKSPACE" dev-ready init linked-app
+          uv run --project "$GITHUB_WORKSPACE" python "$GITHUB_WORKSPACE/scripts/add_linked_features.py" linked-app
 
       - name: Show container logs on failure
         # Guarded on the generate step: if setup or generation failed there is

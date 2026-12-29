@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "description": "Project Guard Rules: project-specific red lines that .agents/hooks/guard.py enforces on every agent edit, at the end of every turn, and in /verify. Grow this list with the Guardrail Ratchet: when the user corrects a recurring mistake, add a rule here or a test. dev-ready Update Mode never overwrites this file.",
+  "built_in": { "comments": true, "structure": true, "max_file_lines": 400 },
   "rules": [
     {
       "id": "no-console-log",

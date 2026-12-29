@@ -1127,3 +1127,10 @@ def test_scenario_bundle_recommends_the_leftover_code_finder() -> None:
     bundle = _must_ask("Scenario Bundle", "Deployment Route")
     recommend = bundle.split("Recommend by default:", 1)[1].split(" - ", 1)[0]
     assert "leftover code" in recommend
+
+
+def test_update_mode_switches_on_nothing_that_was_not_asked() -> None:
+    text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
+    assert '`"built_in": {"comments": true}`' in text
+    assert "max_file_lines\": 400" not in text
+    assert "starter copy without its `built_in` block" in text
