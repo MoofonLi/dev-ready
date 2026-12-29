@@ -11,7 +11,7 @@ Run update mode when the user asks to update or refresh an existing project's de
    - Read the recorded `"project_name"`, `"flow"`, and `"with"` list.
 3. **Regenerate into a temporary directory at this skill's pinned CLI version.**
    - Create an empty temporary directory outside the project tree (e.g. `mktemp -d`).
-   - Run `uvx dev-ready==1.7.5 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
+   - Run `uvx dev-ready==1.8.0 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
    - Leave out any recorded `with` id that dev-ready no longer offers (such as `webapp-testing`, removed in v1.6): tell the user, and treat its skill directory like any skill missing from the fresh copy.
 4. **Compare and update `.agents/skills/` directory by directory.**
    - For each skill directory in `<temp_dir>/fresh/.agents/skills/<skill>/` and `<project>/.agents/skills/<skill>/`:
@@ -36,4 +36,4 @@ Run update mode when the user asks to update or refresh an existing project's de
    - **Comments need a reason**: add `"built_in": {"comments": true}` to `.agents/hooks/project-rules.json` and change nothing else in that file. When it already has a `built_in` block, only set `comments` in it. Existing comments stay as they are.
 
    Never switch on `structure` or `max_file_lines` and never move code: this project has its own layout and may have long files already. In the `AGENTS.md` diff of step 6, leave out the fresh lines on feature folders, and leave out the lines on comments and GitHub unless the user took that part.
-10. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "1.7.5"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.
+10. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "1.8.0"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.

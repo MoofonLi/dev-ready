@@ -2,7 +2,7 @@
 
 All notable changes to dev-ready are documented here.
 
-## [1.8.0] — UNRELEASED
+## [1.8.0] — 2026-12-29
 
 ### Added
 
