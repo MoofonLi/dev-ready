@@ -694,6 +694,20 @@ def test_trading_same_short_name_test_across_classes_or_describes_is_stopped(pro
     _put(project, ts_test, ts_before)
     assert "[hidden_failures]" in _write(project, ts_test, ts_after)
 
+    # Expression-bodied test.describe suites also qualify their inner tests.
+    ts_expr_before = (
+        'import { test } from "@playwright/test"\n'
+        'test.describe("Admin", () => test.skip("delete", async () => {}))\n'
+        'test.describe("User", () => test("delete", async () => {}))\n'
+    )
+    ts_expr_after = (
+        'import { test } from "@playwright/test"\n'
+        'test.describe("Admin", () => test("delete", async () => {}))\n'
+        'test.describe("User", () => test.skip("delete", async () => {}))\n'
+    )
+    _put(project, ts_test, ts_expr_before)
+    assert "[hidden_failures]" in _write(project, ts_test, ts_expr_after)
+
 
 def test_playwright_arrow_expression_body_skips_are_stopped(project: Path) -> None:
     ts_test = "frontend/tests/expr.spec.ts"
@@ -702,7 +716,15 @@ def test_playwright_arrow_expression_body_skips_are_stopped(project: Path) -> No
     assert "[hidden_failures]" in _write(project, ts_test, header + 'test("A", async () => test.fixme())\n')
     assert "[hidden_failures]" in _write(project, ts_test, header + 'test("A", async () => (test.skip()))\n')
     assert "[hidden_failures]" in _write(project, ts_test, header + 'test("A", () => void test.skip())\n')
+    assert "[hidden_failures]" in _write(
+        project, ts_test, header + 'test("A", async () => await (test.skip()))\n'
+    )
+    assert "[hidden_failures]" in _write(
+        project, ts_test, header + 'test("A", async () => void (test.skip()))\n'
+    )
     assert _write(project, ts_test, header + 'test("A", () => cond && test.skip())\n') == ""
+    assert _write(project, ts_test, header + 'test("A", async () => await (cond && test.skip()))\n') == ""
+    assert _write(project, ts_test, header + 'test("A", () => helper(test.skip()))\n') == ""
     assert _write(project, ts_test, header + 'test("A", () => test.skip(cond, "reason"))\n') == ""
 
 
@@ -741,6 +763,14 @@ def test_function_local_python_imports_do_not_leak_across_functions(project: Pat
         "    raise Exception(status_code=400)\n"
     )
     assert "[hidden_failures]" in _write(project, PY, swallow_with_local_shadow)
+
+    default_arg_suppress = (
+        "import contextlib\n\n"
+        "def save(cm=contextlib.suppress(Exception)):\n"
+        "    with cm:\n"
+        "        session.commit()\n"
+    )
+    assert "[hidden_failures]" in _write(project, PY, default_arg_suppress)
 
 
 # --- What the skills say ---------------------------------------------------------------

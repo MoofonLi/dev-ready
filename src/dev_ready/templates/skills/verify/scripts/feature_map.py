@@ -53,13 +53,20 @@ LISTED_PAGE = re.compile(r"\b(?:from|import\()\s*(['\"])\./routes/([^'\"\n]+)\1"
 SOURCE_SUFFIX = re.compile(r"\.(?:tsx?|jsx?|vue)$")
 # The router leaves a file without this export out of its list.
 ROUTE_EXPORT = re.compile(
-    r"(?:^|[;{}\n])\s*export\s+(?:(?:const|let|var)\s+Route\b|\{[^}]*\bRoute\b[^}]*\})"
+    r"(?:^|[;{}\n])\s*export\s+"
+    r"(?:(?:const|let|var)\s+Route\b"
+    r"|\{(?:[^}]*,)?\s*(?:[\w$]+\s+as\s+)?Route\s*(?:,[^}]*)?\})"
 )
 JS_REGEX = re.compile(r"/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\[\n])+/\w*")
 JS_WORD = re.compile(r"[\w$]+")
 JS_BEFORE_REGEX = frozenset(
     "return typeof case in of delete void throw new else do instanceof yield await default".split()
 )
+JSX_OPEN = re.compile(r"<([A-Za-z_$][\w$.:-]*|(?=>))")
+JSX_CLOSE = re.compile(r"</\s*([\w$.:-]*)\s*>")
+JSX_ATTRIBUTE = re.compile(r"[\w$:-]+|=|\"[^\"]*\"|'[^']*'")
+JS_GENERIC = re.compile(r"<\s*(?:const\s+[A-Za-z_$]|[A-Za-z_$][\w$]*\s*(?:,|=|extends\b))")
+JS_TYPE_PART = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'|=>|//|/\*|`|[<>]")
 
 SHAPE = (
     "a title (`# Trips`), one sentence on what it does, and for each place that matters the pair "
@@ -305,14 +312,95 @@ def read_route_list() -> tuple[list[str], set[str]]:
     return [address for address in addresses if address.startswith("/")], pages
 
 
-def strip_js_comments_and_strings(text: str) -> str:
-    """Replace comments, strings, templates, and regexes with spaces so only code tokens stay."""
+def _type_args_end(text: str, at: int) -> int | None:
+    depth = 0
+    for part in JS_TYPE_PART.finditer(text, at):
+        if part.group() in {"//", "/*", "`"}:
+            return None
+        depth += {"<": 1, ">": -1}.get(part.group(), 0)
+        if depth == 0:
+            return part.end()
+    return None
+
+
+def strip_js_comments_and_strings(text: str, jsx: bool = False) -> str:
+    """Replace comments, strings, templates, regexes, and JSX text with spaces."""
     out: list[str] = []
     at, length = 0, len(text)
     after_value = False
-    template_braces: list[int] = []
+    # Stack items: ("`", None) template, ("{", None) brace, ("tag", name), ("text", name)
+    stack: list[tuple[str, str | None]] = []
+
+    def scan_template(pos: int) -> int:
+        while pos < length:
+            if text[pos] == "\\":
+                pos += 2
+            elif text[pos] == "`":
+                return pos + 1
+            elif text.startswith("${", pos):
+                stack.append(("`", None))
+                stack.append(("{", None))
+                out.append("{")
+                return pos + 2
+            else:
+                if text[pos] == "\n":
+                    out.append("\n")
+                pos += 1
+        return pos
+
     while at < length:
+        mode, detail = stack[-1] if stack else ("", None)
         char = text[at]
+        if mode == "text":
+            opened, closed = JSX_OPEN.match(text, at), JSX_CLOSE.match(text, at)
+            if closed and closed.group(1) == detail:
+                stack.pop()
+                out.append(" ")
+                at, after_value = closed.end(), True
+            elif opened:
+                stack.append(("tag", opened.group(1)))
+                out.append(" ")
+                at = opened.end()
+            elif char == "{":
+                stack.append(("{", None))
+                out.append("{")
+                at, after_value = at + 1, False
+            else:
+                if char == "\n":
+                    out.append("\n")
+                at += 1
+            continue
+        if mode == "tag":
+            if char.isspace():
+                if char == "\n":
+                    out.append("\n")
+                at += 1
+            elif text.startswith("//", at):
+                end = text.find("\n", at + 2)
+                at = length if end < 0 else end
+            elif text.startswith("/*", at):
+                end = text.find("*/", at + 2)
+                at = length if end < 0 else end + 2
+            elif match := JSX_ATTRIBUTE.match(text, at):
+                at = match.end()
+            elif char == "{":
+                stack.append(("{", None))
+                out.append("{")
+                at, after_value = at + 1, False
+            elif text.startswith("/>", at):
+                stack.pop()
+                out.append(" ")
+                at, after_value = at + 2, True
+            elif char == ">":
+                stack[-1] = ("text", detail)
+                out.append(" ")
+                at += 1
+            elif char == "<" and (after := _type_args_end(text, at)) is not None:
+                at = after
+            else:
+                stack.pop()
+                at += 1
+            continue
         if text.startswith("//", at):
             end = text.find("\n", at + 2)
             out.append(" ")
@@ -331,46 +419,39 @@ def strip_js_comments_and_strings(text: str) -> str:
             out.append('""')
             after_value = True
         elif char == "`":
-            at += 1
             out.append(" ")
-            while at < length:
-                if text[at] == "\\":
-                    at += 2
-                elif text[at] == "`":
-                    at += 1
-                    after_value = True
-                    break
-                elif text.startswith("${", at):
-                    template_braces.append(0)
-                    out.append("{")
-                    at += 2
-                    after_value = False
-                    break
-                else:
-                    if text[at] == "\n":
-                        out.append("\n")
-                    at += 1
-        elif char == "}" and template_braces and template_braces[-1] == 0:
-            template_braces.pop()
+            before_depth = len(stack)
+            at = scan_template(at + 1)
+            after_value = len(stack) == before_depth
+        elif char == "{" and stack:
+            stack.append(("{", None))
+            out.append("{")
+            after_value = False
+            at += 1
+        elif char == "}" and mode == "{":
+            stack.pop()
             out.append("}")
             at += 1
-            while at < length:
-                if text[at] == "\\":
-                    at += 2
-                elif text[at] == "`":
-                    at += 1
-                    after_value = True
-                    break
-                elif text.startswith("${", at):
-                    template_braces.append(0)
-                    out.append("{")
-                    at += 2
-                    after_value = False
-                    break
-                else:
-                    if text[at] == "\n":
-                        out.append("\n")
-                    at += 1
+            if stack and stack[-1][0] == "`":
+                stack.pop()
+                before_depth = len(stack)
+                at = scan_template(at)
+                after_value = len(stack) == before_depth
+            else:
+                after_value = False
+        elif char == "<" and jsx and not after_value and not JS_GENERIC.match(text, at):
+            if opened := JSX_OPEN.match(text, at):
+                name = opened.group(1)
+                closing = rf"</\s*{re.escape(name)}(?![\w$.:-])"
+                alone = bool(name) and text.startswith(">", opened.end())
+                if not alone or re.search(closing, text[opened.end() :]):
+                    stack.append(("tag", name))
+                    out.append(" ")
+                    at = opened.end()
+                    continue
+            out.append(char)
+            after_value = False
+            at += 1
         elif char == "/" and not after_value and (match := JS_REGEX.match(text, at)):
             out.append('""')
             at = match.end()
@@ -381,11 +462,6 @@ def strip_js_comments_and_strings(text: str) -> str:
             after_value = word not in JS_BEFORE_REGEX
             at = match.end()
         else:
-            if template_braces:
-                if char == "{":
-                    template_braces[-1] += 1
-                elif char == "}":
-                    template_braces[-1] -= 1
             out.append(char)
             if not char.isspace():
                 after_value = char in ")]"
@@ -393,8 +469,8 @@ def strip_js_comments_and_strings(text: str) -> str:
     return "".join(out)
 
 
-def has_route_export(text: str) -> bool:
-    return ROUTE_EXPORT.search(strip_js_comments_and_strings(text)) is not None
+def has_route_export(text: str, jsx: bool = False) -> bool:
+    return ROUTE_EXPORT.search(strip_js_comments_and_strings(text, jsx=jsx)) is not None
 
 
 def route_list_problems(listed: set[str]) -> list[str]:
@@ -410,7 +486,8 @@ def route_list_problems(listed: set[str]) -> list[str]:
     new = [
         f"{ROUTE_LIST} does not name the page file {ROUTES}/{path}. {REFRESH}"
         for page, path in sorted(files.items())
-        if page not in listed and has_route_export(read(f"{ROUTES}/{path}"))
+        if page not in listed
+        and has_route_export(read(f"{ROUTES}/{path}"), jsx=path.endswith((".tsx", ".jsx")))
     ]
     return gone + new
 

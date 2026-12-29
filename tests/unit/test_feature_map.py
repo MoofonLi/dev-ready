@@ -321,6 +321,12 @@ def test_files_that_are_no_pages_are_left_alone(project: Path) -> None:
         "/*\nexport const Route = x\n*/\nexport const help = 1\n",
     )
     _write(project, f"{ROUTES}/quoted.ts", 'export const msg = "export const Route = 1"\n')
+    _write(project, f"{ROUTES}/aliased.ts", "const Route = 1;\nexport { Route as helper }\n")
+    _write(
+        project,
+        f"{ROUTES}/jsx_text.tsx",
+        "export function Note() {\n  return (\n    <div>\nexport const Route = example\n    </div>\n  )\n}\n",
+    )
     _passes(project)
 
 
@@ -332,6 +338,9 @@ def test_single_line_route_export_is_detected_as_unlisted_page(project: Path) ->
         'export const Route = createFileRoute("/login")({})\n',
     )
     _finds(project, "frontend/src/routes/extra.tsx")
+    (project / ROUTES / "extra.tsx").unlink()
+    _write(project, f"{ROUTES}/reexport.ts", "const x = 1; export { x as Route }\n")
+    _finds(project, "frontend/src/routes/reexport.ts")
 
 
 def test_dangling_and_cyclic_symlinks_in_code_are_handled_safely(project: Path) -> None:

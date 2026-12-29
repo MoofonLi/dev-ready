@@ -217,12 +217,121 @@ def skill_line(name: str, info: dict[str, str], extra: str = "") -> str:
     return f"- `{name}` ({info['runs']}{extra}){description}"
 
 
+ACTIVE_IF = frozenset(
+    {
+        "true",
+        "always()",
+        "success()",
+        "!cancelled()",
+        "${{ true }}",
+        "${{ always() }}",
+        "${{ success() }}",
+        "${{ !cancelled() }}",
+    }
+)
+MAP_RUN_RE = re.compile(
+    r"(?:^|[;&|]\s*)(?:python3?|uv\s+run\s+python3?)\s+"
+    r"['\"]?\.agents/skills/verify/scripts/feature_map\.py['\"]?\s+--check(?:\s|$)"
+)
+
+
+def _is_active_if(value: str) -> bool:
+    cleaned = re.sub(r"\s+", " ", value.strip().strip("\"'"))
+    return not cleaned or cleaned in ACTIVE_IF
+
+
 def github_checks_feature_map() -> bool:
+    """True only when code-rules.yml has a recognized active run step for feature_map.py --check."""
     workflow = PROJECT_ROOT / CODE_RULES
     try:
-        return workflow.is_file() and FEATURE_MAP in workflow.read_text(encoding="utf-8")
+        lines = workflow.read_text(encoding="utf-8").splitlines()
     except OSError:
         return False
+
+    def indent_of(raw: str) -> int:
+        return len(raw) - len(raw.lstrip(" "))
+
+    def strip_yaml_comment(raw: str) -> str:
+        return re.sub(r"\s+#.*$", "", raw).strip()
+
+    in_jobs = False
+    jobs_indent = -1
+    job_indent = -1
+    job_active = True
+    steps_indent = -1
+    step_indent = -1
+    step_active = True
+    step_has_run = False
+    run_block_indent: int | None = None
+
+    def finish_step() -> bool:
+        return job_active and step_active and step_has_run
+
+    for raw in lines:
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        indent = indent_of(raw)
+        if run_block_indent is not None:
+            if indent > run_block_indent:
+                if not stripped.startswith("#") and MAP_RUN_RE.search(stripped):
+                    step_has_run = True
+                continue
+            run_block_indent = None
+        if stripped.startswith("#"):
+            continue
+        if not in_jobs:
+            if re.match(r"^jobs\s*:", stripped):
+                in_jobs, jobs_indent = True, indent
+            continue
+        if indent <= jobs_indent:
+            if finish_step():
+                return True
+            in_jobs = False
+            continue
+        if job_indent < 0 or indent <= job_indent:
+            if finish_step():
+                return True
+            job_indent, job_active = indent, True
+            steps_indent, step_indent, step_active, step_has_run = -1, -1, True, False
+            continue
+        if steps_indent < 0:
+            if re.match(r"^if\s*:", stripped):
+                job_active = _is_active_if(strip_yaml_comment(stripped.split(":", 1)[1]))
+            elif re.match(r"^steps\s*:", stripped):
+                steps_indent = indent
+            continue
+        if indent <= steps_indent:
+            if finish_step():
+                return True
+            steps_indent, step_indent, step_active, step_has_run = -1, -1, True, False
+            if re.match(r"^if\s*:", stripped):
+                job_active = _is_active_if(strip_yaml_comment(stripped.split(":", 1)[1]))
+            continue
+        if stripped.startswith("- ") and (step_indent < 0 or indent == step_indent):
+            if finish_step():
+                return True
+            step_indent, step_active, step_has_run = indent, True, False
+            rest = stripped[2:].strip()
+            if re.match(r"^if\s*:", rest):
+                step_active = _is_active_if(strip_yaml_comment(rest.split(":", 1)[1]))
+            elif re.match(r"^run\s*:", rest):
+                val = rest.split(":", 1)[1].strip()
+                if val.startswith(("|", ">")):
+                    run_block_indent = indent
+                elif MAP_RUN_RE.search(strip_yaml_comment(val)):
+                    step_has_run = True
+            continue
+        if step_indent >= 0 and indent > step_indent:
+            if re.match(r"^if\s*:", stripped):
+                step_active = _is_active_if(strip_yaml_comment(stripped.split(":", 1)[1]))
+            elif re.match(r"^run\s*:", stripped):
+                val = stripped.split(":", 1)[1].strip()
+                if val.startswith(("|", ">")):
+                    run_block_indent = indent
+                elif MAP_RUN_RE.search(strip_yaml_comment(val)):
+                    step_has_run = True
+    return finish_step()
 
 
 def render(project_map: dict | None, base_url: str = BASE_URL) -> str:

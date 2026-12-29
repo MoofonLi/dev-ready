@@ -280,7 +280,9 @@ def test_the_guide_says_what_the_app_does_in_one_line(tmp_path: Path) -> None:
     assert "What the app does" in skill and "whole list" in skill
 
 
-@pytest.mark.parametrize("workflow", ["missing", "without_map_step", "with_map_step"])
+@pytest.mark.parametrize(
+    "workflow", ["missing", "without_map_step", "commented_out", "disabled_if", "with_map_step"]
+)
 def test_guide_only_mentions_github_for_feature_map_when_workflow_runs_it(
     tmp_path: Path, workflow: str
 ) -> None:
@@ -290,12 +292,23 @@ def test_guide_only_mentions_github_for_feature_map_when_workflow_runs_it(
         code_rules.unlink(missing_ok=True)
     else:
         code_rules.parent.mkdir(parents=True, exist_ok=True)
-        body = (
-            f"name: Code rules\njobs:\n  guard:\n    steps:\n      - run: python3 {FEATURE_MAP.as_posix()} --check\n"
-            if workflow == "with_map_step"
-            else "name: Code rules\njobs:\n  guard:\n    steps: []\n"
-        )
-        code_rules.write_text(body, encoding="utf-8")
+        bodies = {
+            "without_map_step": "name: Code rules\njobs:\n  guard:\n    steps: []\n",
+            "commented_out": (
+                "name: Code rules\njobs:\n  guard:\n    steps:\n      - name: Map\n"
+                f"        run: |\n          # python3 {FEATURE_MAP.as_posix()} --check\n"
+            ),
+            "disabled_if": (
+                "name: Code rules\njobs:\n  guard:\n    steps:\n      - name: Map\n"
+                f"        if: false\n        run: python3 {FEATURE_MAP.as_posix()} --check\n"
+            ),
+            "with_map_step": (
+                "name: Code rules\njobs:\n  guard:\n    steps:\n      - name: Map\n"
+                "        if: ${{ !cancelled() }}\n        run: |\n          code=0\n"
+                f"          python3 {FEATURE_MAP.as_posix()} --check || code=$?\n"
+            ),
+        }
+        code_rules.write_text(bodies[workflow], encoding="utf-8")
 
     out = _guide(root)
 

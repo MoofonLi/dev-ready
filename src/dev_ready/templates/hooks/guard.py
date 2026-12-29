@@ -2422,6 +2422,8 @@ def python_failures(text: str) -> list[HiddenFailure] | None:
             test_name = _qualified(scope, node.name)
             for mark in node.decorator_list:
                 record_mark(mark, node, test_name, decorator_names, True)
+            for child in (*node.bases, *node.keywords, *node.decorator_list):
+                visit(child, node, decorator_names, decorator_names, scope)
             class_names = _scope_names(node.body, names)
             for mark, owner, test in _pytestmark_assigns(node, scope):
                 record_mark(mark, owner, test, class_names, False)
@@ -2436,6 +2438,8 @@ def python_failures(text: str) -> list[HiddenFailure] | None:
             test_name = _qualified(scope, node.name)
             for mark in node.decorator_list:
                 record_mark(mark, node, test_name, decorator_names, True)
+            for child in (*node.decorator_list, node.args, *( [node.returns] if node.returns else [] )):
+                visit(child, node, decorator_names, decorator_names, scope)
             fn_names = _scope_names(node.body, names)
             skip = _skips_at_once(node, fn_names)
             if skip is not None:
@@ -2598,6 +2602,8 @@ class ScriptCode:
             index -= 2
         if self.word(index - 1) == ".":
             return [], opening
+        if index == opening - 1 and self.words[index] in JS_BEFORE_VALUE:
+            return [], opening
         return self.words[index:opening:2], index
 
     def chain_start(self, dot: int) -> int:
@@ -2642,14 +2648,22 @@ def _enclosing_suites(code: ScriptCode, index: int, tests: set[str]) -> list[str
     suites: list[str] = []
     parent = code.parents[index]
     while parent is not None:
-        call = code.parents[parent]
-        if code.words[parent] == "{" and call is not None:
+        if code.words[parent] == "{" and (call := code.parents[parent]) is not None:
             names, _ = code.called(call)
             if len(names) >= 2 and names[0] in tests and names[1] == "describe":
                 arguments = code.arguments(call)
                 if any(code.body(part) == parent for part in arguments) and not code.is_function(
                     arguments[0]
                 ):
+                    suites.append(code.source(arguments[0]))
+        elif code.words[parent] == "(":
+            names, _ = code.called(parent)
+            if len(names) >= 2 and names[0] in tests and names[1] == "describe":
+                arguments = code.arguments(parent)
+                if any(
+                    (expr := code.arrow_expr(part)) is not None and index in expr
+                    for part in arguments
+                ) and not code.is_function(arguments[0]):
                     suites.append(code.source(arguments[0]))
         parent = code.parents[parent]
     return list(reversed(suites))

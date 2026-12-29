@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 import uuid
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -372,27 +373,37 @@ def check_untouched_project(project: Path) -> None:
     summary = lines[0] if lines else ""
     finding_lines = [line for line in lines if line.startswith("- ")]
     wrong = [line for line in finding_lines if any(x in line for x in IMPORT_RULES)]
-    unexpected = [
-        line
-        for line in finding_lines
-        if not any(
-            line.startswith(f"- {path}: ") and tag in line
-            for path, tag in INHERITED_UPSTREAM_FINDINGS
-        )
-    ]
+    matched: list[tuple[str, str]] = []
+    unexpected: list[str] = []
+    for line in finding_lines:
+        hits = [
+            pair
+            for pair in INHERITED_UPSTREAM_FINDINGS
+            if line.startswith(f"- {pair[0]}: ") and pair[1] in line
+        ]
+        if len(hits) == 1:
+            matched.append(hits[0])
+        else:
+            unexpected.append(line)
+    expected_counts = Counter(INHERITED_UPSTREAM_FINDINGS)
+    observed_counts = Counter(matched)
     if (
         found.returncode not in (0, 1)
         or "changed file(s) scanned" not in summary
         or wrong
         or unexpected
-        or len(finding_lines) != len(INHERITED_UPSTREAM_FINDINGS)
+        or observed_counts != expected_counts
     ):
+        missing = sorted(expected_counts - observed_counts)
+        duplicated = sorted(observed_counts - expected_counts)
         sys.exit(
             "\n".join(
                 [
-                    "upstream's own files broke an unexpected rule:",
+                    "upstream's own files did not match the exact inherited baseline:",
                     *wrong,
                     *unexpected,
+                    *(f"missing: {pair}" for pair in missing),
+                    *(f"duplicated: {pair}" for pair in duplicated),
                     found.stdout,
                     found.stderr,
                 ]
