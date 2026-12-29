@@ -240,6 +240,7 @@ def test_edits_to_generated_frontend_files_are_blocked(
 
     reason = _blocked_reason(agent, result)
     assert "scripts/generate-client.sh" in reason
+    assert "bunx vite build" in reason
 
 
 @pytest.mark.parametrize("agent", AGENTS)

@@ -1,6 +1,6 @@
 # FR-103 to FR-105 — v1.9.0: Find the feature, read less, fix the cause
 
-Status: **Draft** (2026-12-29). Moofon chose the three parts. Codex reviewed the first draft (6 must fix, 6 should fix, 1 optional); its findings are worked in below. Building starts when Moofon accepts this spec.
+Status: **Accepted** (2026-12-29). Moofon chose the three parts and approved building once Codex had checked the spec. Codex reviewed it twice; its findings are worked in below.
 
 ## Problem Statement
 
@@ -18,7 +18,7 @@ Source of the idea: Lauren Tan's public talks, posts, and `pstack` (MIT). Her fe
 | --- | --- | --- |
 | FR-103 | A short page per feature: what it does, where it opens, what proves that it works | `/verify`, GitHub, `/guide` |
 | FR-104 | `AGENTS.md` at most 7,000 characters: what a check already stops is not explained there again | every session |
-| FR-105 | Swallowed errors and switched-off tests are stopped, and a bug fix names and proves its cause | agent hooks, `/verify`, GitHub |
+| FR-105 | The listed ways to swallow an error or switch a test off are stopped, and a bug fix needs evidence | agent hooks, `/verify`, GitHub |
 
 Two new switches join `built_in` in the user-owned `project-rules.json`: `feature_map` and `hidden_failures`. New projects have both on. Missing or malformed means off.
 
@@ -50,10 +50,12 @@ Two new switches join `built_in` in the user-owned `project-rules.json`: `featur
 
    | Code | Means |
    | --- | --- |
-   | `0` | every page is right |
+   | `0` | all structural checks passed |
    | `1` | one line per problem, also when all pages are gone |
    | `2` | something could not be read or has an unknown form |
    | `3` | the switch is off; nothing was looked at, also when `docs/features/` holds documents of the user's own |
+
+   `--check --preview` ignores only the switch and writes nothing. Update Mode uses it to check proposed pages before it turns the switch on.
 
 4. **What `--check` finds**, in the whole project, not only in the change:
 
@@ -63,12 +65,12 @@ Two new switches join `built_in` in the user-owned `project-rules.json`: `featur
    | a page without a title, a summary, or a pair, with a placeholder, or over 40 lines | which one |
    | a page whose `Code` names a path that is gone or outside the project, or that has neither `Code` nor a feature folder | correct it, or delete the page with its feature |
    | `Opens at` naming an address that the app does not have | the nearest address that exists |
-   | a route list that names a page file which is gone | how to refresh the list |
+   | a route list that names a page file which is gone, or a page file that the list does not name | how to refresh the list |
 
-   Addresses are the backticked ones that start with `/`, except `/api/`. They are compared only with the keys of `FileRoutesByFullPath` in `frontend/src/routeTree.gen.ts`, written as the router writes them; an internal name such as `/_layout/items` is not an address. A list that lags behind a new page already fails the type check; a list that lags behind a removed or renamed page passes it, therefore the last row.
+   Addresses are the backticked ones that start with `/`, except `/api/`. They are compared only with the keys of `FileRoutesByFullPath` in `frontend/src/routeTree.gen.ts`, written as the router writes them; an internal name such as `/_layout/items` is not an address. The type check alone misses a page that was renamed, removed, or copied with its old address, therefore the last row: it compares the page files under `frontend/src/routes/` with the ones the list imports, without working out their addresses. Files and folders that start with `-` are not pages.
 5. **The guard's advice on that list is wrong today and is corrected**: `scripts/generate-client.sh` refreshes only the API client. The router's list is refreshed by the frontend's own build (`bunx vite build`) or its running dev server. The guard names the right command for each generated file, and so does `AGENTS.md`.
 6. **Where it runs**: a new `feature_map` layer in `/verify` (`3` is `SKIP`); a step of its own in `code-rules.yml`, which runs also when the guard has nothing to compare with and shows `3` as a notice; and `/guide`, which says in one or two lines what the app does and shows the full list when asked. It does not run in agent hooks: a page is written when the feature works, not before its first file.
-7. **How `/verify` uses it**: before the browser walk, the agent reads the page of each feature that the change can affect, including those that share a changed component or core file. It walks only the affected pairs, on the Test Site when that creates records. The Verification Evidence gets one line per pair: the page, what was expected, and what was seen, or why it was not checked. A change to what a person sees corrects the page in the same change. `/second-review` compares these lines with the pages; it runs nothing new.
+7. **How `/verify` uses it**: before the browser walk, the agent reads the page of each feature that the change can affect, including those that share a changed component or core file. It walks only the affected pairs, by the skill's existing rules for the Test Site and for services outside the project. The Verification Evidence gets one line per pair: the page, what was expected, and what was seen, or why it was not checked. A change to what a person sees corrects the page in the same change. `/second-review` compares these lines with the pages; it runs nothing new.
 8. **Two pages ship with every project**, for what the template already does: `accounts.md` (login, sign-up, password recovery by the emailed link, settings, user administration) and `items.md`. Both name their `Code`. `scripts/check_stack_facts.py` holds each of their claims against a line in upstream's pages and browser tests.
 9. **Its limits**: the check proves that a page exists and points at real places, not that its sentences are true. That rests on the evidence lines. A feature that lives only in the frontend is not demanded.
 
@@ -102,15 +104,17 @@ Two new switches join `built_in` in the user-owned `project-rules.json`: `featur
    | --- | --- |
    | Python: `except:`, `except Exception:`, or `except BaseException:` that does nothing (`pass`, `...`), and `suppress(Exception)` or `suppress(BaseException)` | a named exception such as `except KeyError: pass`; a handler that does anything else |
    | TypeScript: a `catch` block with nothing in it, and `.catch(() => {})` with an empty block | a `catch` with any statement; `.catch("")`, `.catch(() => null)`, and the like, because Zod uses the same word for a fallback value |
-   | a test switched off without a condition: `@pytest.mark.skip`, `pytest.skip()` as the first statement after a docstring, `test.skip()`, `test.fixme()`, `test.skip("title", ...)`, `test.describe.skip` | `skipif`, `importorskip`, `test.skip(condition, "reason")` |
-   | `@pytest.mark.xfail` without a condition and without `strict=True` | `xfail(condition, ...)` and `xfail(strict=True, reason=...)`: they still run and tell when the fault is gone |
+   | a test switched off without a condition: `@pytest.mark.skip`, `pytest.skip()` as the first statement after a docstring, `test.skip()`, `test.fixme()`, both also with a title and a body, `test.describe.skip`, `test.describe.fixme` | `skipif`, `importorskip`, `test.skip(condition, "reason")` |
+   | `@pytest.mark.xfail` without a condition, when it is not `strict=True` or has `run=False`; a literal `True` is no condition | `xfail(condition, ...)`, and `xfail(strict=True, reason=...)`, which fails as soon as the fault is gone |
    | `test.only` and `test.describe.only`: the other tests no longer run | `test.describe` |
 
-2. **It counts, instead of looking at new lines.** A file is judged when it holds more of these than before. So deleting the only `logger.exception(...)` or `throw error` of a handler is caught, although no line was added. One that the same change removes elsewhere pays for one that appears here: a move is free, a move and a copy is not.
+2. **It compares what was there with what is there, instead of looking at new lines.** So deleting the only `logger.exception(...)` or `throw error` of a handler is caught, although no line was added, and so is deleting the reason that excused one.
+   - Each case without a valid reason, before and after, is matched one for one by its rule and its own text, for a test together with the test's name. What has no partner is new. Repairing one skipped test therefore never pays for another one.
+   - A partner may be in another file that the same change edits or deletes: a move is free, a move and a copy is not. A hook sees one tool call and matches only inside it; `/verify` and GitHub see the whole change.
 3. **The way out is the one FR-102 already has**: a `why:` comment directly above or inside, with a reason from outside this code. It does not excuse `.only`.
 4. **The messages differ**: for errors, find out why it fails and repair it there, or catch the one error you expect, by name; for tests, repair the code or the test, or delete the test when what it checks is gone.
 5. **False alarms are worse than misses**, as in FR-102: Python is read with `ast`, TypeScript with the reader that FR-102 brought. Text on a page, strings, and regular expressions are not code. What cannot be read for certain is not judged.
-6. **In words**, in place of today's "surgical changes" in `AGENTS.md`: the smallest change is the smallest one that removes the cause.
+6. **In words**, in place of the opening of today's "surgical changes" in `AGENTS.md`: fix the cause with the smallest change. The rest stays, shorter: match the style around it, leave unrelated code alone, and name unrelated dead code instead of deleting it. Looking for the same mistake elsewhere is no permission to widen the change.
 7. **`/verify`, "when something is broken", gets the right order**: find the case in the real data by reading only; reproduce it on the Test Site; write the test for it and **see it fail** for that reason; repair the cause where it arises, and look for the same mistake elsewhere; see the same test pass.
 8. **What counts as proof of a repair**: the cause in one sentence, the failing assertion before the repair, and the same named test passing after it, both from real output, shortened and without passwords or personal data. A setup error, a skipped test, an expected failure, or a missing run before the repair means **not proven**, and the agent says so. When the cause was not found, it calls the change a workaround. It never undoes unrelated work to make up for a missed run. `/second-review` asks whether the change removes the cause or only its symptom.
 9. **Its limits**: only the patterns in the table are stopped. A handler that answers "all is well" after an error, or a repair in the wrong place, is not seen by a check. That stays with the test and the reviewer.
@@ -122,7 +126,7 @@ Update Mode compares and refreshes files as before. Its one question about growi
 | Part | Needs | Does |
 | --- | --- | --- |
 | Hidden failures | a `guard.py` equal to the fresh one | sets `"hidden_failures": true` and nothing else |
-| Map of features | `feature_map.py` and the `/verify` layer that calls it | the agent writes pages from the app itself, with `Code` where there are no feature folders, and shows them; it sets `"feature_map": true` only after `--check` finds nothing |
+| Map of features | `feature_map.py` and the `/verify` layer that calls it | the agent writes pages from the app itself, with `Code` where there are no feature folders, and shows them; it sets `"feature_map": true` only after `--check --preview` answers `0` |
 | GitHub checks (since v1.8.0) | a fresh `guard.py`; for the map's step also `feature_map.py` | replaces a `code-rules.yml` that the user has not changed; otherwise shows the difference and asks |
 
 - A user who keeps their own version of `/verify` is offered the script and the layer separately, as already happens with `test_site.py`.
@@ -134,7 +138,7 @@ Update Mode compares and refreshes files as before. Its one question about growi
 ## Testing Decisions
 
 - Offline tests at the seams that exist: the hook with real payloads of all four agents, `--check` with and without `--base` in temporary Git repositories, `verify_app.py`, `guide.py`, the generated tree, and the workflow's own commands. One new seam: `feature_map.py` as a command.
-- Each rule has a real mistake that it must stop and allowed code that it must leave alone. Among them: all pages deleted, a user's own `docs/features/` with the switch off, `/_layout/items` as an address, a renamed page file with an old list, the two deletions of FR-105.2, a move with a copy, and Zod's `.catch`.
+- Each rule has a real mistake that it must stop and allowed code that it must leave alone. Among them: all pages deleted, a user's own `docs/features/` with the switch off, `/_layout/items` as an address, a renamed and a copied page file with an old list, a preview of right and wrong pages with the switch off, the deletions of FR-105.2, one skipped test traded for another, a move from a deleted file, a move with a copy, and Zod's `.catch`.
 - **A freshly generated project passes its own rules**, also when every upstream file counts as new.
 - The answers on empty `catch` blocks are compared with the TypeScript parser on public code, as in v1.8.0.
 - This repository's CI writes the pages of its two linked features, runs the map's check, breaks one address, and expects the check to fail.
@@ -143,13 +147,13 @@ Update Mode compares and refreshes files as before. Its one question about growi
 
 ## Out of Scope
 
-- **A command that proves by itself that a new test fails without the repair.** It would build and run an older copy of the app next to the current one, which doubles the time and adds a second kind of Test Site. Codex agreed. The two test runs come first; this can follow when they turn out not to be enough.
+- **A command that proves by itself that a new test fails without the repair.** It would build and run an older copy of the app next to the current one, which doubles the time and adds a second kind of Test Site. The two test runs come first; this can follow when they turn out not to be enough.
 - Screenshots or selectors in the pages: they go stale, and browser tests already hold them.
 - Finding deleted tests or weakened assertions, setting branch protection, and moving old code.
 
 ## Steps
 
-1. Codex reviews this spec; its findings are worked in; Moofon accepts it.
+1. Codex reviews this spec; its findings are worked in; Moofon accepts it (done).
 2. A small shared base: the two switches, the corrected advice on generated files, and the names both parts use.
 3. FR-103 and FR-105 side by side in two worktrees, built test-first.
 4. After merging them, FR-104, because it shortens what both of them touch; then ADR-044, the four READMEs, `CONTEXT.md`, Update Mode, and the changelog.

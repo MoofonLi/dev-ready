@@ -62,9 +62,10 @@ MAX_SCAN_BYTES = 1_000_000
 GENERATED_DIR = "frontend/src/client/"
 GENERATED_FILE = "frontend/src/routeTree.gen.ts"
 GENERATED_REASON = (
-    "This file is generated from the backend API and must not be edited by hand. "
-    "Change the backend models or routes instead, then run "
-    "`bash scripts/generate-client.sh` to regenerate the frontend client."
+    "This file is generated and must not be edited by hand. frontend/src/client/ comes from "
+    "the backend API: change the backend models or routes, then run "
+    "`bash scripts/generate-client.sh`. frontend/src/routeTree.gen.ts comes from the files in "
+    "frontend/src/routes/: change those, then run `cd frontend && bunx vite build`."
 )
 WIPE_REASON = (
     "`docker compose down` with `-v`/`--volumes` deletes the local PostgreSQL "
@@ -1460,6 +1461,7 @@ class Settings:
     comments: bool = False
     structure: bool = False
     max_file_lines: int | None = None
+    hidden_failures: bool = False
 
 
 @dataclass(frozen=True)
@@ -1571,6 +1573,7 @@ def load_settings() -> Settings:
         comments=block.get("comments") is True,
         structure=block.get("structure") is True,
         max_file_lines=limit if type(limit) is int and limit > 0 else None,
+        hidden_failures=block.get("hidden_failures") is True,
     )
 
 
@@ -2176,6 +2179,11 @@ def comment_findings(item: Written, settings: Settings) -> list[str]:
     return [f"{path}: {', '.join(quotes)}{more}: a comment must give a reason. {COMMENT_ADVICE}"]
 
 
+def hidden_failure_findings(items: list[Written], settings: Settings) -> list[str]:
+    """Errors that are swallowed and tests that are switched off (FR-105)."""
+    return []
+
+
 def findings_for(items: list[Written], rules: list[Rule] | None = None) -> list[str]:
     if rules is None:
         rules, _ = load_project_rules()
@@ -2185,7 +2193,7 @@ def findings_for(items: list[Written], rules: list[Rule] | None = None) -> list[
         findings += slop_findings(item) + rule_findings(item, rules)
         if not is_generated(item.path):
             findings += structure_findings(item, settings) + comment_findings(item, settings)
-    return findings
+    return findings + hidden_failure_findings(items, settings)
 
 
 def new_lines(new: str, old: str) -> str:
