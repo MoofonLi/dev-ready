@@ -36,6 +36,8 @@ _WORK_LOCATIONS: dict[str, dict[str, list[str]]] = {
     },
 }
 
+_FEATURE_MAP = ".agents/skills/verify/scripts/feature_map.py"
+
 _INFRASTRUCTURE: tuple[dict[str, str], ...] = (
     {
         "name": "Start",
@@ -53,6 +55,13 @@ _INFRASTRUCTURE: tuple[dict[str, str], ...] = (
         "name": "Guide",
         "command": "/guide",
         "what": "Shows this map, where the work stands, and the next step.",
+    },
+    {
+        "name": "Map of Features",
+        "command": f"python3 {_FEATURE_MAP}",
+        "path": _FEATURE_MAP,
+        "what": "One short page per feature in docs/features/: what it does, where it opens, and "
+        "what proves that it works. /verify checks that the pages point at real places.",
     },
     {
         "name": "Second Review",

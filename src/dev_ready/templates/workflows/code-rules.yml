@@ -45,6 +45,16 @@ jobs:
             exit 0
           fi
           exit "$code"
+      - name: Check the map of features
+        if: ${{ !cancelled() }}
+        run: |
+          code=0
+          python3 .agents/skills/verify/scripts/feature_map.py --check || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "::notice title=Code Rules::The map of features is off, so it was not checked."
+            exit 0
+          fi
+          exit "$code"
 
   lint:
     runs-on: ubuntu-latest

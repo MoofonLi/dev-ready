@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import argparse
 import ast
+import bisect
+import functools
 import io
 import json
 import os
@@ -44,6 +46,8 @@ import sys
 import time
 import tokenize
 import warnings
+from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -62,9 +66,10 @@ MAX_SCAN_BYTES = 1_000_000
 GENERATED_DIR = "frontend/src/client/"
 GENERATED_FILE = "frontend/src/routeTree.gen.ts"
 GENERATED_REASON = (
-    "This file is generated from the backend API and must not be edited by hand. "
-    "Change the backend models or routes instead, then run "
-    "`bash scripts/generate-client.sh` to regenerate the frontend client."
+    "This file is generated and must not be edited by hand. frontend/src/client/ comes from "
+    "the backend API: change the backend models or routes, then run "
+    "`bash scripts/generate-client.sh`. frontend/src/routeTree.gen.ts comes from the files in "
+    "frontend/src/routes/: change those, then run `cd frontend && bunx vite build`."
 )
 WIPE_REASON = (
     "`docker compose down` with `-v`/`--volumes` deletes the local PostgreSQL "
@@ -1437,7 +1442,8 @@ class Written:
     moved, not new, and is left out; `removed` holds those lines without indentation.
     `before` is empty for a new file. `before` and `after` are None when the whole text
     is not known for certain: a check that needs it must then say nothing. `source` is the
-    path before a rename.
+    path before a rename. A file that is not `judged` was deleted or changed earlier; it only
+    shows what a move may have taken from it.
     """
 
     path: str
@@ -1446,6 +1452,7 @@ class Written:
     before: str | None = ""
     removed: frozenset[str] = frozenset()
     source: str | None = None
+    judged: bool = True
 
     @property
     def text(self) -> str:
@@ -1460,6 +1467,7 @@ class Settings:
     comments: bool = False
     structure: bool = False
     max_file_lines: int | None = None
+    hidden_failures: bool = False
 
 
 @dataclass(frozen=True)
@@ -1571,6 +1579,7 @@ def load_settings() -> Settings:
         comments=block.get("comments") is True,
         structure=block.get("structure") is True,
         max_file_lines=limit if type(limit) is int and limit > 0 else None,
+        hidden_failures=block.get("hidden_failures") is True,
     )
 
 
@@ -1642,6 +1651,7 @@ TS_IMPORT = re.compile(
 )
 BEFORE_MODULE = re.compile(r"\b(?:from|import)\s*\(?$")
 BARE_EXCEPT = re.compile(r"^([ \t]*except\*?[ \t]+)([^(:\n]+,[^:\n]+):", re.MULTILINE)
+EXCEPT_GROUP = re.compile(r"^([ \t]*except)\*", re.MULTILINE)
 MISPLACED_REASON = (
     "[structure] new {kind} {names} belongs in backend/app/features/<name>/{file}, not in this "
     "shared file. Changing or renaming what is already here is fine."
@@ -1673,8 +1683,9 @@ SIZE_REASON = (
 
 def parse_python(text: str) -> ast.Module | None:
     # This script may run on an older Python than the backend's 3.14, whose formatter
-    # writes `except A, B:` without brackets.
-    for source in (text, BARE_EXCEPT.sub(r"\1(\2):", text)):
+    # writes `except A, B:` without brackets. Python before 3.11 does not know `except*`.
+    bracketed = BARE_EXCEPT.sub(r"\1(\2):", text)
+    for source in (text, bracketed, EXCEPT_GROUP.sub(r"\1 ", bracketed)):
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -1953,14 +1964,17 @@ def type_arguments_end(text: str, at: int) -> int | None:
     return None
 
 
-def script_comments(text: str, jsx: bool) -> list[Comment] | None:
-    """The comments that fill their own lines, or None when the text cannot be read for certain.
+@functools.lru_cache(maxsize=None)
+def read_script(text: str, jsx: bool) -> tuple[list[Comment], list[tuple[int, str]]] | None:
+    """Every comment, and the code as (position, token); None when that is not certain.
 
     Follows strings, templates, regular expressions, and JSX just far enough to know what
     is a comment. Whatever does not add up, down to an element without its closing tag,
-    makes the whole answer None.
+    makes the whole answer None. The text and the tags of JSX are no tokens, and neither is
+    the text of a template.
     """
     comments: list[Comment] = []
+    tokens: list[tuple[int, str]] = []
     # Open brackets, each with what `/` means after it closes; "`" is a template, "tag" and
     # "text" are the inside of a JSX tag and element, with the element's name.
     stack: list[tuple[str, str | bool | None]] = []
@@ -1974,9 +1988,11 @@ def script_comments(text: str, jsx: bool) -> list[Comment] | None:
             at = JS_TEMPLATE_TEXT.match(text, at).end()
             if text.startswith("`", at):
                 stack.pop()
+                tokens.append((at, "`"))
                 at, after_value, last_end = at + 1, True, at + 1
             elif text.startswith("${", at):
                 stack.append(("{", None))
+                tokens.append((at + 1, "{"))
                 at, after_value = at + 2, False
             else:
                 return None
@@ -1991,6 +2007,7 @@ def script_comments(text: str, jsx: bool) -> list[Comment] | None:
                 at = opened.end()
             elif char == "{":
                 stack.append(("{", None))
+                tokens.append((at, "{"))
                 at, after_value = at + 1, False
             elif char in "<>}":
                 return None
@@ -2007,10 +2024,10 @@ def script_comments(text: str, jsx: bool) -> list[Comment] | None:
             start = text.rfind("\n", 0, at) + 1
             end = text.find("\n", match.end())
             rest = text[match.end() : end if end >= 0 else len(text)]
-            if text[start:at].strip() in {"", "{"} and rest.strip() in {"", "}"}:
-                line += text.count("\n", counted, at)
-                counted = at
-                comments.append(Comment(line, at - start, match.group().strip(), True))
+            own_line = text[start:at].strip() in {"", "{"} and rest.strip() in {"", "}"}
+            line += text.count("\n", counted, at)
+            counted = at
+            comments.append(Comment(line, at - start, match.group().strip(), own_line))
             at = match.end()
             continue
         if mode == "tag":
@@ -2019,6 +2036,7 @@ def script_comments(text: str, jsx: bool) -> list[Comment] | None:
                 at = match.end()
             elif char == "{":
                 stack.append(("{", None))
+                tokens.append((at, "{"))
                 at, after_value = at + 1, False
             elif text.startswith("/>", at):
                 stack.pop()
@@ -2088,8 +2106,15 @@ def script_comments(text: str, jsx: bool) -> list[Comment] | None:
             after_value = char == "."
         else:
             return None
+        tokens.append((at, text[at:end]))
         at = last_end = end
-    return None if stack else comments
+    return None if stack else (comments, tokens)
+
+
+def script_comments(text: str, jsx: bool) -> list[Comment] | None:
+    """The comments that fill their own lines, or None when the text is not read for certain."""
+    script = read_script(text, jsx)
+    return None if script is None else [comment for comment in script[0] if comment.own_line]
 
 
 def comment_words(text: str) -> str:
@@ -2176,16 +2201,687 @@ def comment_findings(item: Written, settings: Settings) -> list[str]:
     return [f"{path}: {', '.join(quotes)}{more}: a comment must give a reason. {COMMENT_ADVICE}"]
 
 
+SCRIPT = re.compile(r"\.(?:py|tsx?)$")
+HIDDEN_FAILURE_SCOPE = re.compile(
+    r"(?!backend/app/alembic/|frontend/src/components/(?:ui|motion)/|.*\.gen\.tsx?$)"
+    r"(?:backend/(?:app|tests)/.+\.py|frontend/(?:src|tests)/.+\.tsx?)"
+)
+WHY = re.compile(r"\bwhy:\W*\w", re.IGNORECASE)
+CATCH_ALL = frozenset(
+    {"Exception", "BaseException", "builtins.Exception", "builtins.BaseException"}
+)
+JS_CONTROL = frozenset({"if", "while", "for", "with"})
+FAILURE_ADVICE = {
+    "error": (
+        "this hides every error. Find out why it fails and repair it there, or catch the one "
+        "error you expect, by name (in TypeScript: check for it, and throw the others again). "
+        "Only a reason from outside this code excuses it, in a `why:` comment directly above "
+        "it or inside it."
+    ),
+    "test": (
+        "this switches a test off. Repair the code or the test, or delete the test when what it "
+        "checks is gone. Only a reason from outside this code excuses it, in a `why:` comment "
+        "directly above it."
+    ),
+    "only": "with `.only` the other tests no longer run. Remove it.",
+}
+
+
+@dataclass(frozen=True)
+class HiddenFailure:
+    """One place that swallows an error or switches a test off, without a valid reason."""
+
+    rule: Literal["error", "test", "only"]
+    text: str
+    test: str
+    first: int
+    last: int
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        return self.rule, self.text, self.test
+
+
+def reason_lines(comments: list[Comment]) -> list[tuple[int, int, bool]]:
+    """The first and last line of each `why:` comment, and whether it has its own lines."""
+    return [
+        (block[0].line, block[-1].last_line, block[-1].own_line)
+        for block in comment_blocks(comments)
+        if WHY.search("\n".join(comment.text for comment in block))
+    ]
+
+
+def is_excused(
+    case: HiddenFailure, reasons: list[tuple[int, int, bool]], tops: tuple[int, ...] = ()
+) -> bool:
+    """Whether a reason stands inside, or directly above the case or one of `tops`."""
+    return case.rule != "only" and any(
+        (first <= case.last and last >= case.first)
+        or (own_line and last + 1 in (case.first, *tops))
+        for first, last, own_line in reasons
+    )
+
+
+def _add_import(node: ast.Import | ast.ImportFrom, names: dict[str, str]) -> None:
+    if isinstance(node, ast.Import):
+        for alias in node.names:
+            full = alias.name if alias.asname else alias.name.split(".")[0]
+            names[alias.asname or full] = full
+    else:
+        module = "." * node.level + (node.module or "")
+        names.update((a.asname or a.name, f"{module}.{a.name}") for a in node.names)
+
+
+def _scope_names(body: list[ast.stmt], parent: dict[str, str]) -> dict[str, str]:
+    """Imported names visible in this scope, without leaking from nested functions or classes."""
+    names = dict(parent)
+    pending: list[ast.AST] = list(body)
+    while pending:
+        node = pending.pop(0)
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            _add_import(node, names)
+        elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            pending[:0] = list(ast.iter_child_nodes(node))
+    return names
+
+
+def dotted_name(node: ast.AST | None, names: dict[str, str]) -> str:
+    if isinstance(node, ast.Attribute):
+        return f"{dotted_name(node.value, names)}.{node.attr}"
+    return names.get(node.id, node.id) if isinstance(node, ast.Name) else ""
+
+
+def catches_all(node: ast.expr | None, names: dict[str, str]) -> bool:
+    if isinstance(node, ast.Tuple):
+        return any(catches_all(part, names) for part in node.elts)
+    return node is None or dotted_name(node, names) in CATCH_ALL
+
+
+def switches_off(mark: ast.expr, names: dict[str, str]) -> bool:
+    """Whether a pytest mark switches its test off without a condition."""
+    call = mark if isinstance(mark, ast.Call) else None
+    name = dotted_name(call.func if call else mark, names)
+    if name != "pytest.mark.xfail" or call is None:
+        return name in {"pytest.mark.skip", "pytest.mark.xfail"}
+    options = {keyword.arg: keyword.value for keyword in call.keywords}
+    conditions = call.args + [options[key] for key in ("condition",) if key in options]
+    if None in options or not all(_is_literal(node, True) for node in conditions):
+        return False
+    strict = options.get("strict")
+    return _is_literal(options.get("run"), False) or strict is None or _is_literal(strict, False)
+
+
+def _is_literal(node: ast.expr | None, value: bool) -> bool:
+    return isinstance(node, ast.Constant) and node.value is value
+
+
+def _first_line(node: ast.stmt) -> int:
+    return min([node.lineno, *(part.lineno for part in getattr(node, "decorator_list", []))])
+
+
+def _header_end(node: ast.stmt) -> int:
+    """The last line before the statement's body, else its own last line."""
+    body = getattr(node, "body", None)
+    if not body:
+        return node.end_lineno or node.lineno
+    return max(node.lineno, _first_line(body[0]) - 1)
+
+
+def _without_docstring(body: list[ast.stmt]) -> list[ast.stmt]:
+    first = body[0] if body else None
+    is_text = isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+    return body[1:] if is_text and isinstance(first.value.value, str) else body
+
+
+def _is_test(node: ast.stmt) -> bool:
+    kinds = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    return isinstance(node, kinds) and node.name.lower().startswith("test")
+
+
+def _qualified(scope: tuple[str, ...], name: str) -> str:
+    return ".".join((*scope, name)) if name else ".".join(scope)
+
+
+def _pytestmark_assigns(
+    node: ast.Module | ast.ClassDef, scope: tuple[str, ...]
+) -> Iterator[tuple[ast.expr, ast.stmt, str]]:
+    """Each `pytestmark = ...` entry on a module or class, with its statement and owner name."""
+    # A module is known by its first test: its path would change with a new file name.
+    first_test = next((part.name for part in node.body if _is_test(part)), "")
+    owner_name = _qualified(scope, node.name) if isinstance(node, ast.ClassDef) else first_test
+    for part in node.body:
+        targets = part.targets if isinstance(part, ast.Assign) else [getattr(part, "target", None)]
+        value = getattr(part, "value", None)
+        if value is not None and any(dotted_name(target, {}) == "pytestmark" for target in targets):
+            marks = value.elts if isinstance(value, (ast.List, ast.Tuple)) else [value]
+            for mark in marks:
+                yield mark, part, owner_name
+
+
+def _skips_at_once(node: ast.AST, names: dict[str, str]) -> ast.stmt | None:
+    """The `pytest.skip()` that a test, or a whole test module, begins with."""
+    if isinstance(node, ast.Module):
+        imports = (ast.Import, ast.ImportFrom)
+        body = [part for part in _without_docstring(node.body) if not isinstance(part, imports)]
+    elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and _is_test(node):
+        body = _without_docstring(node.body)
+    else:
+        return None
+    call = body[0].value if body and isinstance(body[0], ast.Expr) else None
+    is_skip = isinstance(call, ast.Call) and dotted_name(call.func, names) == "pytest.skip"
+    return body[0] if is_skip else None
+
+
+def _handler_end(handler: ast.ExceptHandler, comments: list[Comment]) -> int:
+    """The handler's last line, with the comments that end it."""
+    end = handler.body[-1].end_lineno or handler.lineno
+    for comment in comments:
+        if comment.line == end + 1 and comment.own_line and comment.column > handler.col_offset:
+            end = comment.last_line
+    return end
+
+
+def python_failures(text: str) -> list[HiddenFailure] | None:
+    tree, comments = parse_python(text), python_comments(text)
+    if tree is None or comments is None:
+        return None
+    reasons = reason_lines(comments)
+    found: list[HiddenFailure] = []
+
+    def add(case: HiddenFailure, *tops: int) -> None:
+        if not is_excused(case, reasons, tops):
+            found.append(case)
+
+    def record_mark(
+        mark: ast.expr, owner: ast.stmt, test: str, names: dict[str, str], decorated: bool
+    ) -> None:
+        if switches_off(mark, names):
+            case = ("@" if decorated else "") + ast.unparse(mark)
+            lines = mark.lineno, _header_end(owner)
+            add(HiddenFailure("test", case, test, *lines), _first_line(owner))
+
+    def visit(
+        node: ast.AST,
+        statement: ast.stmt | None,
+        names: dict[str, str],
+        decorator_names: dict[str, str],
+        scope: tuple[str, ...],
+    ) -> None:
+        if isinstance(node, ast.Module):
+            mod_names = _scope_names(node.body, {})
+            for mark, owner, test in _pytestmark_assigns(node, ()):
+                record_mark(mark, owner, test, mod_names, False)
+            skip = _skips_at_once(node, mod_names)
+            if skip is not None:
+                lines = skip.lineno, skip.end_lineno or skip.lineno
+                add(HiddenFailure("test", ast.unparse(skip), "", *lines))
+            for child in node.body:
+                visit(child, child, mod_names, mod_names, ())
+            return
+        if isinstance(node, ast.ClassDef):
+            test_name = _qualified(scope, node.name)
+            for mark in node.decorator_list:
+                record_mark(mark, node, test_name, decorator_names, True)
+            for child in (*node.bases, *node.keywords, *node.decorator_list):
+                visit(child, node, decorator_names, decorator_names, scope)
+            class_names = _scope_names(node.body, names)
+            for mark, owner, test in _pytestmark_assigns(node, scope):
+                record_mark(mark, owner, test, class_names, False)
+            nested_scope = (*scope, node.name)
+            for child in node.body:
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    visit(child, child, names, class_names, nested_scope)
+                else:
+                    visit(child, child, class_names, class_names, nested_scope)
+            return
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            test_name = _qualified(scope, node.name)
+            for mark in node.decorator_list:
+                record_mark(mark, node, test_name, decorator_names, True)
+            for child in (*node.decorator_list, node.args, *( [node.returns] if node.returns else [] )):
+                visit(child, node, decorator_names, decorator_names, scope)
+            fn_names = _scope_names(node.body, names)
+            skip = _skips_at_once(node, fn_names)
+            if skip is not None:
+                lines = skip.lineno, skip.end_lineno or skip.lineno
+                add(HiddenFailure("test", ast.unparse(skip), test_name, *lines))
+            nested_scope = (*scope, node.name)
+            for child in node.body:
+                visit(child, child, fn_names, fn_names, nested_scope)
+            return
+        if isinstance(node, ast.stmt):
+            statement = node
+        if isinstance(node, ast.ExceptHandler):
+            does_nothing = all(
+                isinstance(part, ast.Pass)
+                or (
+                    isinstance(part, ast.Expr)
+                    and isinstance(part.value, ast.Constant)
+                    and part.value.value is ...
+                )
+                for part in node.body
+            )
+            if does_nothing and catches_all(node.type, names):
+                caught = f" {ast.unparse(node.type)}" if node.type else ""
+                end = _handler_end(node, comments)
+                add(HiddenFailure("error", f"except{caught}: pass", "", node.lineno, end))
+        elif isinstance(node, ast.Call) and statement is not None:
+            if dotted_name(node.func, names) == "contextlib.suppress" and any(
+                catches_all(argument, names) for argument in node.args
+            ):
+                lines = _first_line(statement), _header_end(statement)
+                add(HiddenFailure("error", ast.unparse(node), "", *lines))
+        for child in ast.iter_child_nodes(node):
+            visit(child, statement, names, names, scope)
+
+    visit(tree, None, {}, {}, ())
+    return sorted(found, key=lambda case: case.first)
+
+
+class ScriptCode:
+    """The tokens of one TypeScript file, with what each bracket belongs to."""
+
+    def __init__(self, text: str, tokens: list[tuple[int, str]]) -> None:
+        self.text = text
+        self.starts = [start for start, _ in tokens]
+        self.words = [word for _, word in tokens]
+        self.breaks = [match.start() for match in re.finditer("\n", text)]
+        self.pairs: dict[int, int] = {}
+        self.parents: list[int | None] = []
+        opened: list[int] = []
+        for index, word in enumerate(self.words):
+            if word in {")", "]", "}"}:
+                start = opened.pop()
+                self.pairs[start], self.pairs[index] = index, start
+            self.parents.append(opened[-1] if opened else None)
+            if word in {"(", "[", "{"}:
+                opened.append(index)
+
+    def line(self, index: int) -> int:
+        return bisect.bisect_left(self.breaks, self.starts[index]) + 1
+
+    def word(self, index: int) -> str:
+        return self.words[index] if 0 <= index < len(self.words) else ""
+
+    def is_name(self, index: int) -> bool:
+        return JS_WORD.fullmatch(self.word(index)) is not None
+
+    def arguments(self, opening: int) -> list[range]:
+        """The token range of each argument between two brackets."""
+        parts: list[range] = []
+        start = index = opening + 1
+        end = self.pairs[opening]
+        while index < end:
+            if self.words[index] == ",":
+                parts.append(range(start, index))
+                start = index + 1
+            index = self.pairs.get(index, index) + 1
+        return [part for part in (*parts, range(start, end)) if part]
+
+    def source(self, part: range) -> str:
+        last = part[-1]
+        return self.text[self.starts[part[0]] : self.starts[last] + len(self.words[last])]
+
+    def body(self, part: range) -> int | None:
+        """Where the block of a function that is the whole argument opens."""
+        index = part.start + (self.word(part.start) == "async")
+        if self.word(index) == "function":
+            while index in part and self.words[index] != "(":
+                index += 1
+            index = self.pairs[index] + 1 if index in part else index
+            while index in part and self.words[index] != "{":
+                index += 1
+        else:
+            while index in part and self.words[index : index + 2] != ["=", ">"]:
+                index = self.pairs.get(index, index) + 1
+            index += 2
+        is_block = index in part and self.words[index] == "{"
+        return index if is_block and self.pairs.get(index) == part[-1] else None
+
+    def arrow_expr(self, part: range) -> range | None:
+        """The expression body of an arrow function that is the whole argument."""
+        index = part.start + (self.word(part.start) == "async")
+        if self.word(index) == "function":
+            return None
+        while index in part and self.words[index : index + 2] != ["=", ">"]:
+            index = self.pairs.get(index, index) + 1
+        index += 2
+        if index not in part or self.words[index] == "{":
+            return None
+        start, end = index, part[-1]
+        while start <= end:
+            if self.words[start] == "(" and self.pairs.get(start) == end:
+                start, end = start + 1, end - 1
+            elif self.words[start] in {"await", "void"}:
+                start += 1
+            else:
+                break
+        return range(start, end + 1) if start <= end else None
+
+    def skip_type_args(self, index: int) -> int:
+        """The token after a balanced `<...>` type argument list, else `index`."""
+        if self.word(index) != "<":
+            return index
+        depth, at = 0, index
+        while at < len(self.words):
+            word = self.words[at]
+            if word in {";", ")", "]", "}"}:
+                return index
+            if self.words[at : at + 2] == ["=", ">"]:
+                at += 2
+                continue
+            if word in {"(", "[", "{"}:
+                at = self.pairs[at] + 1
+                continue
+            if word == "<":
+                depth += 1
+            elif word == ">":
+                depth -= 1
+                if depth == 0:
+                    return at + 1
+            at += 1
+        return index
+
+    def is_text(self, part: range) -> bool:
+        return len(part) == 1 and self.words[part[0]][0] in "\"'"
+
+    def is_function(self, part: range) -> bool:
+        index = part.start
+        if "function" in self.words[index : index + 2]:
+            return True
+        while index in part and self.words[index : index + 2] != ["=", ">"]:
+            index = self.pairs.get(index, index) + 1
+        return index in part
+
+    def called(self, opening: int) -> tuple[list[str], int]:
+        """The names before a call's bracket, such as `test.skip`, and where they start."""
+        index = opening - 1
+        if self.word(opening) != "(" or not self.is_name(index):
+            return [], opening
+        while self.word(index - 1) == "." and self.is_name(index - 2):
+            index -= 2
+        if self.word(index - 1) == ".":
+            return [], opening
+        if index == opening - 1 and self.words[index] in JS_BEFORE_VALUE:
+            return [], opening
+        return self.words[index:opening:2], index
+
+    def chain_start(self, dot: int) -> int:
+        """Where the expression before a `.` starts."""
+        index = dot
+        while self.word(index) == ".":
+            index -= 2 if self.word(index - 1) in {"?", "!"} else 1
+            while self.word(index) in {")", "]"}:
+                index = self.pairs[index]
+                if not self.is_name(index - 1) and self.word(index - 1) not in {")", "]"}:
+                    return index
+                if self.words[index - 1] in JS_BEFORE_VALUE | {"await"}:
+                    return index
+                index -= 1
+            if self.word(index - 1) != ".":
+                return max(index, 0)
+            index -= 1
+        return max(index, 0)
+
+
+def playwright_names(code: ScriptCode) -> set[str]:
+    """What the file calls Playwright's `test`: imported, or extended from an imported one."""
+    names: set[str] = set()
+    for index, word in enumerate(code.words):
+        if word == "import" and code.word(index + 1) != "(" and code.word(index - 1) != ".":
+            opening = index + 1
+            while code.is_name(opening) or code.word(opening) == ",":
+                opening += 1
+            if code.word(opening) != "{":
+                continue
+            for part in code.arguments(opening):
+                if code.words[part[0]] == "test":
+                    names.add(code.words[part[-1]])
+        elif word == "=" and code.words[index + 2 : index + 4] == [".", "extend"]:
+            if code.word(index + 1) in names and code.is_name(index - 1):
+                names.add(code.words[index - 1])
+    return names
+
+
+def _enclosing_suites(code: ScriptCode, index: int, tests: set[str]) -> list[str]:
+    """Static titles of enclosing `test.describe` groups, outermost to innermost."""
+    suites: list[str] = []
+    parent = code.parents[index]
+    while parent is not None:
+        if code.words[parent] == "{" and (call := code.parents[parent]) is not None:
+            names, _ = code.called(call)
+            if len(names) >= 2 and names[0] in tests and names[1] == "describe":
+                arguments = code.arguments(call)
+                if any(code.body(part) == parent for part in arguments) and not code.is_function(
+                    arguments[0]
+                ):
+                    suites.append(code.source(arguments[0]))
+        elif code.words[parent] == "(":
+            names, _ = code.called(parent)
+            if len(names) >= 2 and names[0] in tests and names[1] == "describe":
+                arguments = code.arguments(parent)
+                if any(
+                    (expr := code.arrow_expr(part)) is not None and index in expr
+                    for part in arguments
+                ) and not code.is_function(arguments[0]):
+                    suites.append(code.source(arguments[0]))
+        parent = code.parents[parent]
+    return list(reversed(suites))
+
+
+def _enclosing_test(code: ScriptCode, index: int, opening: int, tests: set[str]) -> str | None:
+    """The qualified title of the test or group that always runs this call; None when unsure."""
+    parent = code.parents[index]
+    while parent is not None and code.words[parent] == "(" and not code.called(parent)[0]:
+        parent = code.parents[parent]
+    if parent is not None and code.words[parent] == "(":
+        names, _ = code.called(parent)
+        arguments = code.arguments(parent) if names and names[0] in tests else []
+        if any(
+            (expr := code.arrow_expr(part)) is not None
+            and expr.start == index
+            and expr[-1] == code.pairs[opening]
+            for part in arguments
+        ):
+            own = "" if code.is_function(arguments[0]) else code.source(arguments[0])
+            parts = [*_enclosing_suites(code, parent, tests), *([own] if own else [])]
+            return " > ".join(parts)
+    before = code.word(index - 1)
+    if index and before not in {"{", "}", ";"}:
+        joined = re.fullmatch(r"[^\w$)\]\"'`]|else|do|return", before)
+        if joined or code.line(index - 1) == code.line(index):
+            return None
+        if before == ")" and code.word(code.pairs[index - 1] - 1) in JS_CONTROL:
+            return None
+    block = code.parents[index]
+    if block is None:
+        return ""
+    call = code.parents[block]
+    if code.words[block] != "{" or call is None or "return" in code.words[block:index]:
+        return None
+    names, _ = code.called(call)
+    arguments = code.arguments(call) if names and names[0] in tests else []
+    if not any(code.body(part) == block for part in arguments):
+        return None
+    own = "" if not arguments or code.is_function(arguments[0]) else code.source(arguments[0])
+    parts = [*_enclosing_suites(code, call, tests), *([own] if own else [])]
+    return " > ".join(parts)
+
+
+def _test_call(code: ScriptCode, opening: int, tests: set[str]) -> HiddenFailure | None:
+    """The call at this bracket, when it switches a test, or all others, off."""
+    names, start = code.called(opening)
+    if len(names) < 2 or names[0] not in tests or names[-1] not in {"skip", "fixme", "only"}:
+        return None
+    group = names[1:-1]
+    if group and (group[0] != "describe" or not {"serial", "parallel"}.issuperset(group[1:])):
+        return None
+    arguments = code.arguments(opening)
+    # `test.skip(condition, "reason")` ends in a text, `test.skip("title", body)` in a function.
+    has_body = len(arguments) > 1 and (
+        code.is_function(arguments[-1]) or code.is_text(arguments[0])
+    )
+    last = code.line(code.pairs[opening])
+    if group or names[-1] == "only" or has_body:
+        if not arguments:
+            return None
+        own = "" if code.is_function(arguments[0]) else code.source(arguments[0])
+        title = " > ".join([*_enclosing_suites(code, start, tests), *([own] if own else [])])
+        body = code.body(arguments[-1])
+        if body is not None:
+            last = max(code.line(body), code.line(body + 1) - 1)
+    elif not arguments or code.source(arguments[0]) == "true":
+        enclosing = _enclosing_test(code, start, opening, tests)
+        if enclosing is None:
+            return None
+        title = enclosing
+    else:
+        return None
+    rule = "only" if names[-1] == "only" else "test"
+    text = ".".join(["test", *names[1:]])
+    return HiddenFailure(rule, text, title, code.line(start), last)
+
+
+def _empty_catch(code: ScriptCode, index: int) -> tuple[HiddenFailure, int] | None:
+    """The `catch` at this token when it does nothing, and the line its statement starts on."""
+    after = index + 1
+    if code.word(index - 1) == ".":
+        after = code.skip_type_args(after)
+        if code.word(after) != "(" or len(arguments := code.arguments(after)) != 1:
+            return None
+        body, text = code.body(arguments[0]), ".catch(() => {})"
+        end, top = code.pairs[after], code.line(code.chain_start(index - 1))
+    else:
+        if code.word(index - 1) != "}" or code.word(code.pairs[index - 1] - 1) != "try":
+            return None
+        body, text = code.pairs[after] + 1 if code.word(after) == "(" else after, "catch {}"
+        end, top = code.pairs.get(body, body), code.line(index)
+    if body is None or code.pairs.get(body) != body + 1:
+        return None
+    return HiddenFailure("error", text, "", code.line(index), code.line(end)), top
+
+
+def script_failures(text: str, jsx: bool) -> list[HiddenFailure] | None:
+    script = read_script(text, jsx)
+    if script is None:
+        return None
+    comments, tokens = script
+    code, reasons = ScriptCode(text, tokens), reason_lines(comments)
+    tests = playwright_names(code)
+    found: list[HiddenFailure] = []
+    for index, word in enumerate(code.words):
+        tops: tuple[int, ...] = ()
+        case = None
+        if word == "catch" and (empty := _empty_catch(code, index)) is not None:
+            case, tops = empty[0], empty[1:]
+        elif word == "(" and tests:
+            case = _test_call(code, index, tests)
+        if case is not None and not is_excused(case, reasons, tops):
+            found.append(case)
+    return found
+
+
+@functools.lru_cache(maxsize=None)
+def failures_in(text: str, suffix: str) -> list[HiddenFailure] | None:
+    """Every hidden failure without a valid reason; None when the file is not read for certain."""
+    if len(text) > MAX_SCAN_BYTES:
+        return None
+    return python_failures(text) if suffix == ".py" else script_failures(text, suffix == ".tsx")
+
+
+def failures_around(
+    item: Written,
+) -> tuple[list[HiddenFailure], list[HiddenFailure]] | None:
+    """The hidden failures of one file before and after the change; None when unsure."""
+    source = item.source or item.path
+    if item.before is None or item.after is None or is_generated(item.path):
+        return None
+    if not SCRIPT.search(source) or not SCRIPT.search(item.path):
+        return None
+    before = failures_in(item.before, posixpath.splitext(source)[1])
+    after = failures_in(item.after, posixpath.splitext(item.path)[1])
+    return None if before is None or after is None else (before, after)
+
+
+def _touched_lines(before: str, after: str) -> set[int]:
+    """The new lines, and those next to a deletion."""
+    touched: set[int] = set()
+    matcher = SequenceMatcher(None, before.splitlines(), after.splitlines())
+    for kind, _, _, start, end in matcher.get_opcodes():
+        if kind != "equal":
+            touched.update(range(start + 1, end + 1) if end > start else (start, start + 1))
+    return touched
+
+
+def new_failures(item: Written) -> list[HiddenFailure]:
+    """The file's hidden failures that have no partner in what it was before."""
+    known = failures_around(item)
+    if known is None:
+        return []
+    before = Counter(case.key for case in known[0])
+    surplus = Counter(case.key for case in known[1]) - before
+    cases = known[1]
+    if any(before[key] for key in surplus):  # of several equal ones, name the one that changed
+        touched = _touched_lines(item.before or "", item.after or "")
+        cases = sorted(
+            cases, key=lambda case: touched.isdisjoint(range(case.first, case.last + 1))
+        )
+    found: list[HiddenFailure] = []
+    for case in cases:
+        if surplus[case.key] > 0:
+            surplus[case.key] -= 1
+            found.append(case)
+    return sorted(found, key=lambda case: case.first)
+
+
+def hidden_failure_findings(items: list[Written], settings: Settings) -> list[str]:
+    """Errors that are swallowed and tests that are switched off (FR-105)."""
+    if not settings.hidden_failures:
+        return []
+    new = [
+        (item.path, cases)
+        for item in items
+        if item.judged
+        and HIDDEN_FAILURE_SCOPE.fullmatch(item.path)
+        and (cases := new_failures(item))
+    ]
+    if not new:
+        return []
+    moved: Counter[tuple[str, str, str]] = Counter()
+    for item in items:
+        if (known := failures_around(item)) is not None:
+            before, after = (Counter(case.key for case in cases) for cases in known)
+            moved += before - after
+    findings: list[str] = []
+    for path, cases in new:
+        left: dict[str, list[HiddenFailure]] = {}
+        for case in cases:
+            if moved[case.key] > 0:
+                moved[case.key] -= 1
+            else:
+                left.setdefault(case.rule, []).append(case)
+        for rule, found in left.items():
+            quotes = ", ".join(
+                f"line {case.first} `{case.text[:60]}{'...' if len(case.text) > 60 else ''}`"
+                for case in found[:3]
+            )
+            more = f", and {len(found) - 3} more" if len(found) > 3 else ""
+            findings.append(f"{path}: [hidden_failures] {quotes}{more}: {FAILURE_ADVICE[rule]}")
+    return findings
+
+
 def findings_for(items: list[Written], rules: list[Rule] | None = None) -> list[str]:
     if rules is None:
         rules, _ = load_project_rules()
     settings = load_settings()
     findings: list[str] = []
     for item in items:
+        if not item.judged:
+            continue
         findings += slop_findings(item) + rule_findings(item, rules)
         if not is_generated(item.path):
             findings += structure_findings(item, settings) + comment_findings(item, settings)
-    return findings
+    return findings + hidden_failure_findings(items, settings)
 
 
 def new_lines(new: str, old: str) -> str:
@@ -2263,6 +2959,7 @@ def _apply_hunks(before: str, hunks: list[tuple[str, list[str]]]) -> str | None:
 def patch_writes(text: str, base: Path) -> list[Written]:
     """Every file a Codex-style patch writes."""
     files: list[PatchFile] = []
+    writes: list[Written] = []
     removed: list[str] = []
     current: PatchFile | None = None
     for line in text.splitlines():
@@ -2276,7 +2973,9 @@ def patch_writes(text: str, base: Path) -> list[Written]:
                 continue
             current = None
             if line.startswith("*** Delete File:"):
-                removed += read_text(relative).splitlines() if relative else []
+                gone = read_text(relative) if relative else ""
+                removed += gone.splitlines()
+                writes.append(Written(relative or raw, "", "", gone, judged=False))
             elif relative is not None:
                 source = relative if line.startswith("*** Update File:") else None
                 current = PatchFile(relative, source)
@@ -2289,7 +2988,6 @@ def patch_writes(text: str, base: Path) -> list[Written]:
             if not current.hunks:
                 current.hunks.append(("", []))
             current.hunks[-1][1].append(line or " ")
-    writes: list[Written] = []
     for item in files:
         body = [line for _, lines in item.hunks for line in lines]
         added = "\n".join(line[1:] for line in body if line.startswith("+"))
@@ -2381,17 +3079,31 @@ HAND_WRITTEN = (".", f":(exclude){GENERATED_DIR}", f":(exclude){GENERATED_FILE}"
 
 @dataclass(frozen=True)
 class Change:
-    """A changed file's git status, and its path before a rename."""
+    """A changed file's git status, its path before a rename, and whether it was deleted."""
 
     status: str
     source: str
+    gone: bool = False
+
+
+def without_lost(files: dict[str, Change]) -> dict[str, Change]:
+    """The files that are there, and the deleted ones that code may have moved out of."""
+    kept: dict[str, Change] = {}
+    for path, change in files.items():
+        if (PROJECT_ROOT / path).is_file():
+            kept[path] = change
+        elif SCRIPT.search(change.source) and not os.path.lexists(PROJECT_ROOT / path):
+            kept[path] = replace(change, gone=True)
+    return kept
 
 
 def changed_entries() -> dict[str, Change]:
-    """Each modified or untracked file in the working tree."""
+    """Each modified, deleted, or untracked file in the working tree."""
     if not (PROJECT_ROOT / ".git").exists() or shutil.which("git") is None:
         return {}
-    result = run(["git", "status", "--porcelain", "-z", "--untracked-files=all"], PROJECT_ROOT)
+    # The user's own `status.renames=copies` would call a copy a rename.
+    listing = ["status", "--porcelain", "-z", "--untracked-files=all"]
+    result = run(["git", "-c", "status.renames=true", *listing], PROJECT_ROOT)
     if result is None or result.returncode != 0:
         return {}
     files: dict[str, Change] = {}
@@ -2401,13 +3113,12 @@ def changed_entries() -> dict[str, Change]:
             continue
         status, path = entry[:2], entry[3:]
         source = next(entries, path) if "R" in status or "C" in status else path
-        if (PROJECT_ROOT / path).is_file():
-            files[path] = Change(status, source)
-    return files
+        files[path] = Change(status, source)
+    return without_lost(files)
 
 
 def changed_files() -> list[str]:
-    return list(changed_entries())
+    return [path for path, change in changed_entries().items() if not change.gone]
 
 
 def fingerprint(path: str) -> list[int] | None:
@@ -2554,6 +3265,10 @@ def changed_writes(
         raise Unchecked("Git could not read the earlier files, or did not finish in time")
     writes: list[Written] = []
     for path in paths:
+        if entries[path].gone:
+            text = before.get(entries[path].source)
+            writes.append(Written(path, "", "", text, judged=False))
+            continue
         text = source_text(path) if strict else read_text(path)
         if path in tracked:
             lines = "\n".join(added.get(path, []))
@@ -2648,12 +3363,15 @@ def turn_reason() -> str | None:
         return None  # no edit or command ran this turn
     entries = changed_entries()
     turn = {
-        path: change for path, change in entries.items() if fingerprint(path) != baseline.get(path)
+        path
+        for path, change in entries.items()
+        if not change.gone and fingerprint(path) != baseline.get(path)
     }
     # Before the first commit every upstream file looks new; PreToolUse still
     # judges each write, so only the lint checks run here.
-    findings = findings_for(changed_writes(turn)) if turn and has_commit() else []
-    files = list(turn)
+    writes = changed_writes(entries) if turn and has_commit() else []
+    findings = findings_for([replace(item, judged=item.path in turn) for item in writes])
+    files = [path for path in entries if path in turn]
     failures = backend_failures(files) + frontend_failures(files)
     sections: list[str] = []
     if findings:
@@ -2680,7 +3398,7 @@ NO_COMMIT = (
 def report(writes: list[Written], rules: list[Rule]) -> int:
     findings = findings_for(writes, rules)
     print(
-        f"Agent Guard Hooks check: {len(writes)} changed file(s) scanned, "
+        f"Agent Guard Hooks check: {sum(item.judged for item in writes)} changed file(s) scanned, "
         f"{len(findings)} finding(s)."
     )
     for finding in findings:
@@ -2768,7 +3486,7 @@ def named_base(ref: str) -> Base:
 
 
 def entries_since(commit: str) -> dict[str, Change]:
-    """Each file that differs from `commit`, committed or not, and each untracked one."""
+    """Each file that differs from `commit`, committed, deleted, or not, and each untracked one."""
     files: dict[str, Change] = {}
     names = iter(git_names("diff", "--name-status", "-M", commit))
     for status in names:
@@ -2778,7 +3496,7 @@ def entries_since(commit: str) -> dict[str, Change]:
         files[path] = Change(status, source)
     for path in git_names("ls-files", "--others", "--exclude-standard"):
         files[path] = Change("??", path)
-    return {path: change for path, change in files.items() if (PROJECT_ROOT / path).is_file()}
+    return without_lost(files)
 
 
 def source_text(relative: str) -> str:
@@ -2789,7 +3507,7 @@ def source_text(relative: str) -> str:
         raise Unchecked(f"{relative} could not be read ({error.strerror})") from error
     if b"\0" not in data:
         return data.decode("utf-8", "surrogateescape").replace("\r\n", "\n")
-    if relative.startswith(("backend/", "frontend/src/")) and relative.endswith(
+    if relative.startswith(("backend/", "frontend/src/", "frontend/tests/")) and relative.endswith(
         (".py", ".ts", ".tsx")
     ):
         raise Unchecked(f"{relative} is not a UTF-8 text file")
@@ -2804,7 +3522,7 @@ def usable_rules() -> list[Rule]:
     except FileNotFoundError:
         print(
             f"{name} is missing: only the fixed checks ran, without this project's own rules "
-            "and without the checks on comments, structure, and file size."
+            "and without the checks on comments, structure, file size, and hidden failures."
         )
         return []
     except (OSError, ValueError) as error:

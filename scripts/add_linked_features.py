@@ -2,8 +2,8 @@
 """Prove "a place for every feature" (FR-101) on a freshly generated project.
 
 Adds two linked features by the project's own rules (trips point to drivers and to users),
-lets Alembic write their migration, and runs the project's guard, lint, and tests with the
-90% coverage floor. It works on a throwaway PostgreSQL container, never on the app's own
+checks their pages in the map of features (FR-103), lets Alembic write their migration, and
+runs the project's guard, lint, and tests with the 90% coverage floor. It works on a throwaway PostgreSQL container, never on the app's own
 database, but it changes the project folder it is given: use a project made for this.
 
     uv run python scripts/add_linked_features.py demo-app
@@ -19,12 +19,42 @@ import subprocess
 import sys
 import time
 import uuid
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
 GUARD = Path(".agents", "hooks", "guard.py")
+FEATURE_MAP = Path(".agents", "skills", "verify", "scripts", "feature_map.py")
 IMAGE = "postgres:18"
-IMPORT_RULES = ("may not import", "is not the public side", "[max_file_lines]")
+IMPORT_RULES = ("may not import", "is not the public side", "[max_file_lines]", "[hidden_failures]")
+# Upstream files are never edited (ADR-022), so comparing against an empty commit produces this
+# exact set of inherited findings (7 legacy structure, 9 comments, 5 v1.4/v1.5 lint patterns) and
+# zero findings from imports, file-size, or hidden-failure rules.
+INHERITED_UPSTREAM_FINDINGS = frozenset(
+    {
+        ("backend/app/api/routes/items.py", "[structure]"),
+        ("backend/app/api/routes/login.py", "[structure]"),
+        ("backend/app/api/routes/login.py", "a comment must give a reason"),
+        ("backend/app/api/routes/private.py", "[structure]"),
+        ("backend/app/api/routes/users.py", "[structure]"),
+        ("backend/app/api/routes/utils.py", "[structure]"),
+        ("backend/app/core/config.py", "bare `# type: ignore`"),
+        ("backend/app/core/config.py", "a comment must give a reason"),
+        ("backend/app/core/db.py", "a comment must give a reason"),
+        ("backend/app/crud.py", "[structure]"),
+        ("backend/app/crud.py", "a comment must give a reason"),
+        ("backend/app/models.py", "[structure]"),
+        ("backend/app/models.py", "a comment must give a reason"),
+        ("backend/app/utils.py", "a comment must give a reason"),
+        ("frontend/src/components/Admin/EditUser.tsx", "a comment must give a reason"),
+        ("frontend/src/components/UserSettings/UserInformation.tsx", "a comment must give a reason"),
+        ("frontend/src/components/theme-provider.tsx", "`useEffect` is not allowed"),
+        ("frontend/src/components/ui/sidebar.tsx", "`useEffect` is not allowed"),
+        ("frontend/src/hooks/useMobile.ts", "`useEffect` in `frontend/src/hooks/`"),
+        ("frontend/src/routes/signup.tsx", "a comment must give a reason"),
+        ("frontend/src/utils.ts", "`as any` is not allowed"),
+    }
+)
 
 DRIVER_MODELS = '''import uuid
 
@@ -246,6 +276,28 @@ def test_database_refuses_to_lose_a_payment(
         db.execute(delete(User).where(col(User.id) == rider_id))
 '''
 
+DRIVER_PAGE = """# Drivers
+
+An administrator adds the drivers that riders can book.
+
+- **Opens at**: no page; an administrator calls `/api/v1/drivers/`
+- **Works when**: a trip with the new driver can be booked (`backend/tests/features/trips/test_trips.py`).
+"""
+
+TRIP_PAGE = """# Trips
+
+A rider books a trip with a driver and pays for it.
+
+- **Opens at**: no page; a signed-in rider calls `/api/v1/trips/`
+- **Works when**: `backend/tests/features/trips/test_trips.py` books a trip and gets the driver's name back.
+
+- **Watch out**: when a rider's account is deleted, the trips go and the payments stay.
+"""
+
+PAGES = {
+    "docs/features/drivers.md": DRIVER_PAGE,
+    "docs/features/trips.md": TRIP_PAGE,
+}
 FILES = {
     "backend/app/features/drivers/__init__.py": "",
     "backend/app/features/drivers/models.py": DRIVER_MODELS,
@@ -308,28 +360,70 @@ def commit(project: Path, message: str, *options: str) -> None:
 
 
 def check_untouched_project(project: Path) -> None:
-    """Compare with an empty commit, so that every upstream file counts as new."""
+    """Verify the fresh project passes its own checks, and only known upstream lines fire vs empty."""
     if (project / ".git").exists():
         sys.exit(f"{project} is a Git repository already; give a freshly generated project")
+    run((sys.executable, str(FEATURE_MAP), "--check"), project)
     run(("git", "init", "-q"), project)
     commit(project, "empty", "--allow-empty")
     found = subprocess.run(
         (sys.executable, str(GUARD), "--check"), cwd=project, capture_output=True, text=True
     )
-    summary = found.stdout.partition("\n")[0]
-    wrong = [line for line in found.stdout.splitlines() if any(x in line for x in IMPORT_RULES)]
-    if found.returncode not in (0, 1) or "changed file(s) scanned" not in summary or wrong:
-        sys.exit("\n".join(["upstream's own files break the rules:", *wrong, found.stderr]))
-    print(f"import and size rules find nothing in upstream's files ({summary})", flush=True)
+    lines = found.stdout.splitlines()
+    summary = lines[0] if lines else ""
+    finding_lines = [line for line in lines if line.startswith("- ")]
+    wrong = [line for line in finding_lines if any(x in line for x in IMPORT_RULES)]
+    matched: list[tuple[str, str]] = []
+    unexpected: list[str] = []
+    for line in finding_lines:
+        hits = [
+            pair
+            for pair in INHERITED_UPSTREAM_FINDINGS
+            if line.startswith(f"- {pair[0]}: ") and pair[1] in line
+        ]
+        if len(hits) == 1:
+            matched.append(hits[0])
+        else:
+            unexpected.append(line)
+    expected_counts = Counter(INHERITED_UPSTREAM_FINDINGS)
+    observed_counts = Counter(matched)
+    if (
+        found.returncode not in (0, 1)
+        or "changed file(s) scanned" not in summary
+        or wrong
+        or unexpected
+        or observed_counts != expected_counts
+    ):
+        missing = sorted(expected_counts - observed_counts)
+        duplicated = sorted(observed_counts - expected_counts)
+        sys.exit(
+            "\n".join(
+                [
+                    "upstream's own files did not match the exact inherited baseline:",
+                    *wrong,
+                    *unexpected,
+                    *(f"missing: {pair}" for pair in missing),
+                    *(f"duplicated: {pair}" for pair in duplicated),
+                    found.stdout,
+                    found.stderr,
+                ]
+            )
+        )
+    print(f"untouched upstream matches exact inherited baseline ({summary})", flush=True)
     run(("git", "add", "-A"), project)
     commit(project, "generated project")
+    run((sys.executable, str(GUARD), "--check"), project)
 
 
-def add_features(project: Path) -> None:
-    for relative, text in FILES.items():
+def write_files(project: Path, files: dict[str, str]) -> None:
+    for relative, text in files.items():
         target = project / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
+
+
+def add_features(project: Path) -> None:
+    write_files(project, FILES)
     for relative, edits in EDITS.items():
         target = project / relative
         text = target.read_text(encoding="utf-8")
@@ -338,6 +432,27 @@ def add_features(project: Path) -> None:
                 sys.exit(f"{relative} no longer holds this text exactly once:\n{old}")
             text = text.replace(old, new)
         target.write_text(text, encoding="utf-8")
+
+
+def map_must_fail(project: Path, *expected: str) -> None:
+    found = subprocess.run(
+        (sys.executable, str(FEATURE_MAP), "--check"), cwd=project, capture_output=True, text=True
+    )
+    if found.returncode != 1 or not all(text in found.stdout for text in expected):
+        sys.exit(f"the map's check did not name {expected}:\n{found.stdout}{found.stderr}")
+    print(f"the map's check names {', '.join(expected)}", flush=True)
+
+
+def check_feature_map(project: Path) -> None:
+    """The map asks for the two pages, accepts them, and finds an address that is wrong."""
+    map_must_fail(project, *PAGES)
+    write_files(project, PAGES)
+    run((sys.executable, str(FEATURE_MAP), "--check"), project)
+    items = project / "docs" / "features" / "items.md"
+    text = items.read_text(encoding="utf-8")
+    items.write_text(text.replace("`/items`", "`/itemz`"), encoding="utf-8")
+    map_must_fail(project, "`/itemz`", "`/items`")
+    items.write_text(text, encoding="utf-8")
 
 
 def prove(project: Path, database: str) -> None:
@@ -370,6 +485,7 @@ def main() -> int:
         sys.exit(f"{project} is not a generated project")
     check_untouched_project(project)
     add_features(project)
+    check_feature_map(project)
 
     name = f"dev-ready-linked-features-{uuid.uuid4().hex[:8]}"
     password = uuid.uuid4().hex

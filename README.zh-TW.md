@@ -64,11 +64,11 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 <p><img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/install.gif" width="360" alt="安裝外掛並建立專案"> <img src="https://raw.githubusercontent.com/MoofonLi/dev-ready/main/docs/media/guard.gif" width="360" alt="AI 要刪掉資料庫之前，護欄會先問你"></p>
 
 - **一個能跑的應用程式**：FastAPI、React、PostgreSQL 加 Docker Compose，用的是 [fastapi/full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template) 的固定版本。打開 `http://localhost:8000` 就看得到；測試時寄出的信，會被 Mailpit 攔下來給你看。
-- **啟動和導覽**：請 AI 啟動網站（如果另一個專案已經佔用它要的連接埠，AI 會告訴你是哪一個，先問過你才把它暫停，資料都會留著）；打 `/guide` 看專案裡有什麼、做到哪裡、下一步做什麼。
+- **啟動和導覽**：請 AI 啟動網站（如果另一個專案已經佔用它要的連接埠，AI 會告訴你是哪一個，先問過你才把它暫停，資料都會留著）；打 `/guide` 看專案裡有什麼、做到哪裡、下一步做什麼。每個功能在 `docs/features/` 裡也都有一頁簡短說明：從哪裡打開、怎樣才算正常。新開的對話從這裡開始，不用翻遍程式碼；有修改時，`/verify` 會檢查所有可能受影響的功能。
 - **哪個 AI 寫程式工具都能用**：Claude、Codex 和 Antigravity 讀的是同一份說明（`AGENTS.md`）和同一套技能（`.agents/skills/`，也連到 `.claude/skills`）。每個專案還附上 FastAPI、SQLModel、shadcn/ui 和 TanStack Router（搭配 TanStack Query）的官方技能，AI 會照著各框架自己目前的建議寫程式，而不是憑記憶猜。
-- **幫 AI 裝上護欄**：`.agents/hooks/guard.py` 會擋住 AI 常犯的錯：手動改應該自動產生的程式碼；用 `docker compose down -v` 把資料庫清空，或用 `git push --force`、`git reset --hard` 這類 Git 指令把成果丟掉（Claude 和 Antigravity 會先問你，Codex 直接擋掉）；用 `@ts-ignore`、在頁面裡新加 `useEffect` 這種把問題藏起來的偷吃步；還有改完檔案沒檢查就收工，就算你全程只用 Docker 也一樣。發現 AI 一直犯同一個錯時，把你自己的規則加進 `.agents/hooks/project-rules.json`。它是安全網，不是鎖：[看看它擋得住什麼、漏掉什麼](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/guard/results.md)。
+- **幫 AI 裝上護欄**：`.agents/hooks/guard.py` 會擋住 AI 常犯的錯：手動改應該自動產生的程式碼；用 `docker compose down -v` 把資料庫清空，或用 `git push --force`、`git reset --hard` 這類 Git 指令把成果丟掉（Claude 和 Antigravity 會先問你，Codex 直接擋掉）；把所有錯誤都吞掉、把測試關掉、用 `@ts-ignore`、在頁面裡新加 `useEffect` 這種把問題藏起來的偷吃步；還有改完檔案沒檢查就收工，就算你全程只用 Docker 也一樣。發現 AI 一直犯同一個錯時，把你自己的規則加進 `.agents/hooks/project-rules.json`。它是安全網，不是鎖：[看看它擋得住什麼、漏掉什麼](https://github.com/MoofonLi/dev-ready/blob/main/docs/benchmarks/guard/results.md)。
 - **做大了也不亂**：每個新功能都有自己的資料夾，做到第五十個，也跟第一個一樣好找、好改。護欄會擋住放錯地方的新程式碼、伸手去用別的功能內部檔案的程式碼、讓已經很長的檔案變得更長的修改，還有只是重複程式碼、或替偷吃步找藉口的註解。同一套規則，加上程式碼風格和型別檢查，在每次 pull request 和每次推送到主分支時，也會在 GitHub 上跑一遍。沒過時 GitHub 會顯示紅叉；你要打開分支保護，它才會真的擋下合併。
-- **說「做好了」之前先拿出證據**：AI 在說改動完成之前，會先跑 `/verify`：檢查執行中的應用程式、用真的瀏覽器點過改過的畫面並截圖存下來、跑測試、找出不小心留在程式碼裡的密碼和金鑰，再清楚告訴你哪些通過、哪些失敗、哪些不得不跳過。瀏覽器跑在 Docker 裡，不用另外安裝。你也可以隨時自己打 `/verify`。
+- **說「做好了」之前先拿出證據**：AI 在說改動完成之前，會先跑 `/verify`：檢查執行中的應用程式、用真的瀏覽器點過改過的畫面並截圖存下來、跑測試、找出不小心留在程式碼裡的密碼和金鑰，再清楚告訴你哪些通過、哪些失敗、哪些不得不跳過。修問題時，它會給你看一個修之前失敗、修之後通過的測試；拿不出來，就會直說還沒有證明。瀏覽器跑在 Docker 裡，不用另外安裝。你也可以隨時自己打 `/verify`。
 - **多一雙眼睛把關**：一個 AI 負責做，另一個負責檢查。如果你有兩個 AI 寫程式工具，做完一項工作後打開另一個，輸入 `/second-review`：它會用白話告訴你應用程式可能會出什麼問題，但不會改任何東西。只有一個工具時，會由全新的小幫手檢查程式碼審查之後又改過的部分。
 - **一套跟 AI 合作的方法**：三種開發流程任選一種（見下面）；兩份起頭用的文件，記你要做什麼（`docs/requirements.md`）和怎麼做（`docs/architecture.md`）；專案 `README.md` 裡還有一張表，告訴你什麼情況用哪個技能。
 - **選配的幫手**：資安檢查、自動檢查畫面、找出沒用到的殘留程式碼、程式結構規則、每次存版本前自動檢查、精簡或好讀的回答、程式碼地圖、恰到好處的動畫，還有精緻的外觀或仿知名產品的外觀（會附上設計技巧）。訪談時會推薦適合你的。

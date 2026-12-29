@@ -59,6 +59,12 @@ _FEATURE_PACKAGE_PATHS = tuple(
     )
 )
 
+# The map of features (FR-103): a page for each thing the template already does.
+_FEATURE_PAGE_PATHS = tuple(
+    (Path("docs", "features", name), Path("docs", "features", name))
+    for name in ("accounts.md", "items.md")
+)
+
 _DOCUMENTATION_SCAFFOLD_PATHS = (
     (Path("docs", "architecture.md.tmpl"), Path("docs", "architecture.md")),
     (Path("docs", "requirements.md.tmpl"), Path("docs", "requirements.md")),
@@ -88,6 +94,11 @@ def browser_tool_paths() -> tuple[tuple[Path, Path], ...]:
 def feature_package_paths() -> tuple[tuple[Path, Path], ...]:
     """Return the backend files that give every new feature its place."""
     return _FEATURE_PACKAGE_PATHS
+
+
+def feature_page_paths() -> tuple[tuple[Path, Path], ...]:
+    """Return the pages of the features that come with the template."""
+    return _FEATURE_PAGE_PATHS
 
 
 def documentation_scaffold_paths() -> tuple[tuple[Path, Path], ...]:

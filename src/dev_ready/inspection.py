@@ -16,6 +16,7 @@ from dev_ready.overlay.infrastructure import (
     CANONICAL_SKILLS_ROOT,
     browser_tool_paths,
     feature_package_paths,
+    feature_page_paths,
     infrastructure_skill_paths,
     start_script_paths,
 )
@@ -69,6 +70,7 @@ _CORE_TOOL_FILES = tuple(
         *start_script_paths(),
         *browser_tool_paths(),
         *feature_package_paths(),
+        *feature_page_paths(),
     )
 )
 
@@ -76,8 +78,8 @@ _CORE_TOOL_FILES = tuple(
 def _core_overlay_files() -> tuple[str, ...]:
     """Every file shipped unconditionally: rules, every packaged file of every
     infrastructure skill (`deploy`, `verify`, `guide`, `second-review`, and the Stack Skills),
-    the Agent Guard Hooks, the start script, the Browser Tool, the feature package, and the
-    `code-rules` workflow."""
+    the Agent Guard Hooks, the start script, the Browser Tool, the feature package and
+    pages, and the `code-rules` workflow."""
     skill_files = tuple(
         (destination / relative).as_posix()
         for source, destination in infrastructure_skill_paths()

@@ -77,7 +77,6 @@ STACK_FACTS: dict[str, SourceFact] = {
         ".agents/skills/verify/scripts/test_site.py", "cluster_name", "frontend-build"
     ),
     "Mailpit": _file("compose.override.yml", "mailpit:"),
-    "scripts/prestart.sh": _file("backend/scripts/prestart.sh", "alembic upgrade head"),
     "scripts/tests-start.sh": _file("backend/scripts/tests-start.sh", "bash scripts/test.sh"),
     "scripts/generate-client.sh": _file("scripts/generate-client.sh", "generate-client"),
     "scripts/lint.sh": _file(
@@ -100,8 +99,8 @@ STACK_FACTS: dict[str, SourceFact] = {
     "tsc": _file("frontend/package.json", '"build": "tsc -p tsconfig.build.json'),
     "90%": _file(".github/workflows/test-backend.yml", "--fail-under=90"),
     "generated frontend API client": _directory("frontend/src/client"),
-    "client-generation script": _file("frontend/package.json", "generate-client"),
     "generated route tree": _file("frontend/src/routeTree.gen.ts"),
+    "bunx vite build": _file("frontend/package.json", "vite build"),
     "Alembic migration": _directory("backend/app/alembic"),
     "backend tests mirror": _directory("backend/tests"),
     "FastAPI application": _file("backend/app/main.py", "from fastapi import fastapi"),
@@ -609,6 +608,229 @@ GENERATED_CONFIG_FACTS = (
     ),
 )
 
+_ACCOUNTS_PAGE = "docs/features/accounts.md"
+_ITEMS_PAGE = "docs/features/items.md"
+_PAGES = "frontend/src/routes"
+_COMPONENTS = "frontend/src/components"
+_API_ROUTES = "backend/app/api/routes"
+_SIGNED_OUT = ("if (isLoggedIn()) {", 'to: "/"')
+_SIGNED_IN = _file(f"{_PAGES}/_layout.tsx", "if (!isLoggedIn()) {", 'to: "/login"')
+
+# The two pages that ship with the map of features (FR-103), claim by claim.
+FEATURE_PAGE_FACTS = tuple(
+    ClaimFact(f"feature page {label}", page, claims, sources)
+    for label, page, claims, sources in (
+        (
+            "sign-up",
+            _ACCOUNTS_PAGE,
+            ("People sign up", "`/signup`, signed out", 'after "Sign Up", the login page opens'),
+            (
+                _file(f"{_PAGES}/signup.tsx", 'createFileRoute("/signup")', *_SIGNED_OUT),
+                _file("frontend/tests/sign-up.spec.ts", 'name: "Sign Up"', "toHaveURL(/\\/login$/)"),
+            ),
+        ),
+        (
+            "log-in",
+            _ACCOUNTS_PAGE,
+            (
+                "`/login`, signed out",
+                "the new email and password log in there",
+                'after "Log In", the dashboard says "Welcome back, nice to see you again!"',
+                'a wrong password shows "Incorrect email or password"',
+            ),
+            (
+                _file(f"{_PAGES}/login.tsx", 'createFileRoute("/login")', *_SIGNED_OUT),
+                _file(
+                    "frontend/tests/login.spec.ts",
+                    'name: "Log In"',
+                    'page.waitForURL("/")',
+                    "Welcome back, nice to see you again!",
+                    "Incorrect email or password",
+                ),
+                _file(
+                    "frontend/tests/reset-password.spec.ts",
+                    "await signUpNewUser(page, fullName, email, password)",
+                ),
+            ),
+        ),
+        (
+            "password recovery",
+            _ACCOUNTS_PAGE,
+            (
+                "recover a forgotten password by email",
+                '`/recover-password`, signed out, by "Forgot your password?" on the login page',
+                'after "Continue", the page says "Password recovery email sent successfully"',
+                "an email with a link arrives",
+                "gives the same answer for an unknown email, but sends nothing",
+            ),
+            (
+                _file(
+                    f"{_PAGES}/recover-password.tsx",
+                    'createFileRoute("/recover-password")',
+                    "Password recovery email sent successfully",
+                    *_SIGNED_OUT,
+                ),
+                _file(f"{_PAGES}/login.tsx", 'to="/recover-password"', "Forgot your password?"),
+                _file("frontend/tests/reset-password.spec.ts", 'name: "Continue"', "waitForEmailHtml"),
+                _file(
+                    f"{_API_ROUTES}/login.py",
+                    "Only send email if user actually exists",
+                    "If that email is registered, we sent a password recovery link",
+                ),
+            ),
+        ),
+        (
+            "password reset",
+            _ACCOUNTS_PAGE,
+            (
+                "`/reset-password`, signed out, by the link in the recovery email",
+                'after "Reset Password", the page says "Password updated successfully"',
+                "the new password logs in",
+            ),
+            (
+                _file(
+                    f"{_PAGES}/reset-password.tsx",
+                    'createFileRoute("/reset-password")',
+                    "if (!search.token) {",
+                    *_SIGNED_OUT,
+                ),
+                _file(
+                    "frontend/tests/reset-password.spec.ts",
+                    'name: "Reset Password"',
+                    "Password updated successfully",
+                    "logInUser(page, email, newPassword)",
+                ),
+            ),
+        ),
+        (
+            "settings",
+            _ACCOUNTS_PAGE,
+            (
+                "change their own details",
+                '`/settings`, signed in, by "User Settings" in the user menu',
+                '"My profile" saves a new name or email with "User updated successfully"',
+                '"Password" saves a new password',
+                '"Danger zone" deletes the account and logs out',
+                "Administrators cannot delete their own account",
+            ),
+            (
+                _SIGNED_IN,
+                _file(f"{_COMPONENTS}/Sidebar/User.tsx", 'to="/settings"', "User Settings"),
+                _file(
+                    f"{_PAGES}/_layout/settings.tsx",
+                    'title: "My profile", component: UserInformation',
+                    'title: "Password", component: ChangePassword',
+                    'title: "Danger zone", component: DeleteAccount',
+                ),
+                _file(
+                    "frontend/tests/user-settings.spec.ts",
+                    'getByLabel("Full name").fill(updatedName)',
+                    'getByLabel("Email").fill(updatedEmail)',
+                    "User updated successfully",
+                    "Password updated successfully",
+                ),
+                _file(
+                    f"{_COMPONENTS}/UserSettings/DeleteConfirmation.tsx",
+                    "UsersService.deleteUserMe()",
+                    "logout()",
+                ),
+                _file(
+                    f"{_API_ROUTES}/users.py",
+                    "Super users are not allowed to delete themselves",
+                ),
+            ),
+        ),
+        (
+            "user administration",
+            _ACCOUNTS_PAGE,
+            (
+                "an administrator manages all users",
+                '`/admin`, as an administrator, by "Admin" in the sidebar',
+                "the list shows the users with their role",
+                '"Add User", "Edit User", and "Delete User" change it',
+                "lands on the dashboard, and so does anyone but an administrator at `/admin`",
+            ),
+            (
+                _file(f"{_PAGES}/_layout/admin.tsx", "if (!user.is_superuser) {", 'to: "/"'),
+                _file(
+                    f"{_COMPONENTS}/Sidebar/AppSidebar.tsx",
+                    "currentUser?.is_superuser",
+                    'title: "Admin", path: "/admin"',
+                ),
+                _file(f"{_COMPONENTS}/Admin/columns.tsx", 'header: "Role"'),
+                _file(
+                    "frontend/tests/admin.spec.ts",
+                    'name: "Add User"',
+                    'name: "Edit User"',
+                    'name: "Delete User"',
+                    "The user was deleted successfully",
+                    "Non-superuser cannot access admin page",
+                ),
+            ),
+        ),
+        (
+            "accounts code",
+            _ACCOUNTS_PAGE,
+            (
+                f"`{_API_ROUTES}/login.py`",
+                f"`{_API_ROUTES}/users.py`",
+                "`frontend/src/hooks/useAuth.ts`",
+                f"`{_COMPONENTS}/UserSettings/`",
+                f"`{_COMPONENTS}/Admin/`",
+            ),
+            (_file("frontend/src/hooks/useAuth.ts", "loginMutation", "signUpMutation"),),
+        ),
+        (
+            "items",
+            _ITEMS_PAGE,
+            (
+                "Each person keeps a list of items with a title and a description",
+                '`/items`, signed in, by "Items" in the sidebar',
+                'after "Add Item" and "Save", the page says "Item created successfully"',
+                "the list shows the title",
+                '"Edit Item" changes it, and "Delete Item" removes it',
+                "Without items it says \"You don't have any items yet\"",
+                "An item needs a title",
+            ),
+            (
+                _SIGNED_IN,
+                _file(f"{_PAGES}/_layout/items.tsx", 'createFileRoute("/_layout/items")'),
+                _file(f"{_COMPONENTS}/Sidebar/AppSidebar.tsx", 'title: "Items", path: "/items"'),
+                _file(
+                    "frontend/tests/items.spec.ts",
+                    'name: "Add Item"',
+                    'getByLabel("Description").fill(description)',
+                    'name: "Save"',
+                    "Item created successfully",
+                    "page.getByText(title)",
+                    'name: "Edit Item"',
+                    'name: "Delete Item"',
+                    "You don't have any items yet",
+                    "Title is required",
+                ),
+            ),
+        ),
+        (
+            "items of other people",
+            _ITEMS_PAGE,
+            (
+                "an administrator sees and changes the items of everybody, all others only their own",
+                f"`{_API_ROUTES}/items.py`",
+                f"`{_COMPONENTS}/Items/`",
+            ),
+            (
+                _file(
+                    f"{_API_ROUTES}/items.py",
+                    "if current_user.is_superuser:",
+                    ".where(Item.owner_id == current_user.id)",
+                    "if not current_user.is_superuser and (item.owner_id != current_user.id):",
+                ),
+                _directory(f"{_COMPONENTS}/Items"),
+            ),
+        ),
+    )
+)
+
 _WORKFLOW_CONTEXT_REF = re.compile(r"\$\{\{\s*(secrets|vars)\.([A-Z0-9_]+)\s*\}\}")
 _EXPECTED_WORKFLOW_ENVS: tuple[tuple[str, frozenset[str], frozenset[str]], ...] = (
     (
@@ -701,7 +923,11 @@ _EMAIL_IN_BACKTICKS = re.compile(r"`([^`\s@]+@[^`\s]+)`")
 
 _FACT_SECTIONS = frozenset({"Stack", "Commands", "Repo layout", "Standards Source"})
 # dev-ready's own rules: they say how to write new code, not what upstream holds.
-_AUTHORED_RULES = ("- **New features** get their own folders", "- Write no comment that retells")
+_AUTHORED_RULES = (
+    "- **New features** get their own folders",
+    "- **What the app can do** is in `docs/features/`",
+    "- Write no comment that retells",
+)
 _NON_FACTUAL_CAPITALIZED_TERMS = frozenset(
     {"A", "First", "Never", "Passing", "Site", "Test", "The", "When"}
 )
@@ -1140,6 +1366,7 @@ def check_stack_facts(
     )
     if (project_dir / ".env").is_file():
         failures.extend(_claim_failures(project_dir, repository_root, GENERATED_CONFIG_FACTS))
+        failures.extend(_claim_failures(project_dir, repository_root, FEATURE_PAGE_FACTS))
         failures.extend(_deploy_workflow_env_failures(project_dir))
         failures.extend(_upstream_edit_failures(project_dir))
     return failures

@@ -240,6 +240,7 @@ def test_edits_to_generated_frontend_files_are_blocked(
 
     reason = _blocked_reason(agent, result)
     assert "scripts/generate-client.sh" in reason
+    assert "bunx vite build" in reason
 
 
 @pytest.mark.parametrize("agent", AGENTS)
@@ -1416,34 +1417,28 @@ def test_stop_prefers_host_ruff_over_docker(project: Path, tmp_path: Path) -> No
 # --- Generated documentation -------------------------------------------------
 
 
-def test_generated_agents_md_documents_four_agents_and_the_guard_hooks(project: Path) -> None:
+def test_generated_agents_md_keeps_the_guard_statements_no_message_can_replace(
+    project: Path,
+) -> None:
+    """FR-104: the guard explains itself; these must be known before it speaks."""
     text = (project / "AGENTS.md").read_text(encoding="utf-8")
-    # A paragraph, not a section: AGENTS.md keeps its 75-line budget.
     (section,) = [line for line in text.splitlines() if line.startswith("**Agent Guard Hooks.**")]
-    for agent in ("Claude", "Codex", "Antigravity", "IBM Bob"):
-        assert agent in section
-    for path in (
-        ".claude/skills",
-        ".bob/skills",
-        ".agents/hooks/guard.py",
-        ".agents/hooks.json",
-        ".claude/settings.json",
-        ".codex/hooks.json",
-        ".bob/settings.json",
-        "bash scripts/generate-client.sh",
-        "docker compose down -v",
-        "/hooks",
-        "git push --force",
-        "git reset --hard",
-        "git clean -f",
-        "useEffect",
-        "// external-sync: <reason>",
-        "@ts-ignore",
-        "# mypy: ignore-errors",
-        ".agents/hooks/project-rules.json",
-        "running `backend` container",
+    assert len(section) <= 500
+    for statement in (
+        "`.agents/hooks/guard.py`",
+        "never work around it",
+        "Ask the user before anything that destroys data or work",
+        "`docker compose down -v`",
+        "`DROP TABLE`",
+        "`git push --force`",
+        "`git reset --hard`",
+        "`git clean -f`",
+        "`.agents/hooks/project-rules.json`",
+        "`/hooks`",
     ):
-        assert path in section, path
+        assert statement in section, statement
+    # The guard reads only some ways of running these, so the words stay.
+    assert "Never run `scripts/tests-start.sh` or `pytest` directly" in text
     assert text.index("## Development guardrails") < text.index("**Agent Guard Hooks.**")
 
 
