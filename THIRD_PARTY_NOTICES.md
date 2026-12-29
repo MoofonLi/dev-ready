@@ -12,7 +12,7 @@ dev-ready does not ship a copy of this template inside the wheel. At generation 
 ## mattpocock/skills
 
 - License: MIT
-- Pinned Commit: 0cf239c83ccd814b53e8d526dd7bef0e9a49aca3
+- Pinned Commit: 558baad362af1352fb24c7998d758ba15ed8d581
 - Source: https://github.com/mattpocock/skills
 - Subset: `skills/engineering/tdd`, `skills/engineering/diagnosing-bugs`, `skills/engineering/code-review`, `skills/engineering/grill-with-docs`, `skills/productivity/grilling`, `skills/engineering/domain-modeling`, `skills/engineering/to-spec`, `skills/engineering/to-tickets`, `skills/engineering/implement`, `skills/engineering/improve-codebase-architecture`, `skills/engineering/codebase-design`, `skills/engineering/setup-matt-pocock-skills`, `skills/engineering/wayfinder`, `skills/engineering/research`, `skills/engineering/prototype`, `skills/engineering/wizard`, `skills/engineering/implement-spec`, `skills/productivity/handoff`, and `skills/productivity/wait-what` vendored into `src/dev_ready/templates/claude/skills/`.
 - Notice paths: the upstream `LICENSE` is vendored into each of those nineteen skill directories and travels with each generated copy.
@@ -32,7 +32,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## addyosmani/agent-skills
 
 - License: MIT
-- Pinned Commit: d2c37ef6225dd8726cdd369a8030307f48592d26
+- Pinned Commit: 702dac3bb2282d8c88c003acb15070e21331cd08
 - Source: https://github.com/addyosmani/agent-skills
 - Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/idea-refine`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
 - Notice paths: the upstream `LICENSE` is vendored into each of those twenty-one skill directories and travels with each generated copy. `skills/idea-refine/scripts/idea-refine.sh` keeps its executable mode.
@@ -55,7 +55,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## anthropics/skills
 
 - License: Apache-2.0
-- Pinned Commit: 1f630fdf9259cec4a14913127dfd7c3b69ef72eb
+- Pinned Commit: 719bc4d770751e89b8937629f83a2f87bcdef070
 - Source: https://github.com/anthropics/skills
 - Subset: `skills/frontend-design` vendored into `src/dev_ready/templates/claude/skills/`. The skill carries its own Apache-2.0 `LICENSE.txt` inside its snapshot, which ships into every generated project that selects it.
 
@@ -70,7 +70,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## ayghri/i-have-adhd
 
 - License: MIT
-- Pinned Commit: 08ef2113990e2578f5f3097763211f0d53dc0f87
+- Pinned Commit: 658a9d0ff51e087300d864d8fa3569426337f997
 - Source: https://github.com/ayghri/i-have-adhd
 - Subset: `skills/i-have-adhd` vendored into `src/dev_ready/templates/claude/skills/i-have-adhd`; the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
 
@@ -86,14 +86,14 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## fastapi/fastapi
 
 - License: MIT
-- Pinned Commit: fa942656050bc6f5db4b0191f8edb54cabc8a7af
+- Pinned Commit: 3c09ba28f63082a0ff1ab44ad699596d7f4d3673
 - Source: https://github.com/fastapi/fastapi
 - Subset: the official `fastapi/.agents/skills/fastapi` Stack Skill vendored into `src/dev_ready/templates/claude/skills/fastapi` and shipped in every generated project (ADR-038); the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
 
 ## fastapi/sqlmodel
 
 - License: MIT
-- Pinned Commit: 57cbdff132940337de776a489fb79f1791a0ed2d
+- Pinned Commit: 9f5375e2b931751370b93d3effa13ba245e35292
 - Source: https://github.com/fastapi/sqlmodel
 - Subset: the official `sqlmodel/.agents/skills/sqlmodel` Stack Skill vendored into `src/dev_ready/templates/claude/skills/sqlmodel` and shipped in every generated project (ADR-038); the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
 
@@ -107,7 +107,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## TanStack/router
 
 - License: MIT
-- Pinned Commit: 980967ff45c981447c89d12066202be310a87d97
+- Pinned Commit: ccf2ba870cf57b0260f87536491fdf6612a05a55
 - Source: https://github.com/TanStack/router
 - Subset: the official `packages/router-core/skills/router-core`, `packages/react-router/skills/react-router`, and `packages/react-router/skills/compositions/router-query` Stack Skills vendored into `src/dev_ready/templates/claude/skills/{router-core,react-router,router-query}` and shipped in every generated project (ADR-038). Vue, Solid, TanStack Start, and migration skills are not vendored.
 - Notice paths: the upstream `LICENSE` is vendored into each of those three skill directories and travels with each generated copy.

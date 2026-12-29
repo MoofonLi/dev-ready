@@ -46,7 +46,7 @@
   "vendored": [
     {
       "repo": "mattpocock/skills",
-      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
       "license": "MIT",
       "paths": [
         {
@@ -527,7 +527,7 @@
     },
     {
       "repo": "anthropics/skills",
-      "commit": "1f630fdf9259cec4a14913127dfd7c3b69ef72eb",
+      "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
       "license": "Apache-2.0",
       "paths": [
         {
@@ -649,7 +649,7 @@
     },
     {
       "repo": "addyosmani/agent-skills",
-      "commit": "d2c37ef6225dd8726cdd369a8030307f48592d26",
+      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
       "license": "MIT",
       "executable": [
         "skills/idea-refine/scripts/idea-refine.sh"
@@ -850,7 +850,7 @@
     },
     {
       "repo": "ayghri/i-have-adhd",
-      "commit": "08ef2113990e2578f5f3097763211f0d53dc0f87",
+      "commit": "658a9d0ff51e087300d864d8fa3569426337f997",
       "license": "MIT",
       "paths": [
         {
@@ -892,7 +892,7 @@
     },
     {
       "repo": "fastapi/fastapi",
-      "commit": "fa942656050bc6f5db4b0191f8edb54cabc8a7af",
+      "commit": "3c09ba28f63082a0ff1ab44ad699596d7f4d3673",
       "license": "MIT",
       "paths": [
         {
@@ -907,7 +907,7 @@
     },
     {
       "repo": "fastapi/sqlmodel",
-      "commit": "57cbdff132940337de776a489fb79f1791a0ed2d",
+      "commit": "9f5375e2b931751370b93d3effa13ba245e35292",
       "license": "MIT",
       "paths": [
         {
@@ -937,7 +937,7 @@
     },
     {
       "repo": "TanStack/router",
-      "commit": "980967ff45c981447c89d12066202be310a87d97",
+      "commit": "ccf2ba870cf57b0260f87536491fdf6612a05a55",
       "license": "MIT",
       "paths": [
         {
