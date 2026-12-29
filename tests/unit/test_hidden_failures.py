@@ -722,6 +722,16 @@ def test_playwright_arrow_expression_body_skips_are_stopped(project: Path) -> No
     assert "[hidden_failures]" in _write(
         project, ts_test, header + 'test("A", async () => void (test.skip()))\n'
     )
+    assert "[hidden_failures]" in _write(
+        project,
+        ts_test,
+        header + 'test.describe("Admin", () => test("delete", async () => { test.skip() }))\n',
+    )
+    assert "[hidden_failures]" in _write(
+        project,
+        ts_test,
+        header + 'test.describe("Admin", () => test("delete", async () => { test.fixme() }))\n',
+    )
     assert _write(project, ts_test, header + 'test("A", () => cond && test.skip())\n') == ""
     assert _write(project, ts_test, header + 'test("A", async () => await (cond && test.skip()))\n') == ""
     assert _write(project, ts_test, header + 'test("A", () => helper(test.skip()))\n') == ""

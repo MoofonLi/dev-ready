@@ -281,7 +281,16 @@ def test_the_guide_says_what_the_app_does_in_one_line(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "workflow", ["missing", "without_map_step", "commented_out", "disabled_if", "with_map_step"]
+    "workflow",
+    [
+        "missing",
+        "without_map_step",
+        "commented_out",
+        "disabled_if",
+        "disabled_if_after_run",
+        "disabled_job_after_steps",
+        "with_map_step",
+    ],
 )
 def test_guide_only_mentions_github_for_feature_map_when_workflow_runs_it(
     tmp_path: Path, workflow: str
@@ -301,6 +310,16 @@ def test_guide_only_mentions_github_for_feature_map_when_workflow_runs_it(
             "disabled_if": (
                 "name: Code rules\njobs:\n  guard:\n    steps:\n      - name: Map\n"
                 f"        if: false\n        run: python3 {FEATURE_MAP.as_posix()} --check\n"
+            ),
+            "disabled_if_after_run": (
+                "name: Code rules\njobs:\n  guard:\n    steps:\n      - run: |\n"
+                f"          python3 {FEATURE_MAP.as_posix()} --check\n"
+                "        if: false\n"
+            ),
+            "disabled_job_after_steps": (
+                "name: Code rules\njobs:\n  guard:\n    steps:\n      - name: Map\n"
+                f"        run: python3 {FEATURE_MAP.as_posix()} --check\n"
+                "    if: false\n  lint:\n    steps: []\n"
             ),
             "with_map_step": (
                 "name: Code rules\njobs:\n  guard:\n    steps:\n      - name: Map\n"

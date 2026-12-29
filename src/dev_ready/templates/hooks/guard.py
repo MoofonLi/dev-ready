@@ -2693,20 +2693,19 @@ def _enclosing_test(code: ScriptCode, index: int, opening: int, tests: set[str])
             return None
         if before == ")" and code.word(code.pairs[index - 1] - 1) in JS_CONTROL:
             return None
-    titles: list[str] = []
     block = code.parents[index]
-    while block is not None:
-        call = code.parents[block]
-        if code.words[block] != "{" or call is None or "return" in code.words[block:index]:
-            return None
-        names, _ = code.called(call)
-        arguments = code.arguments(call) if names and names[0] in tests else []
-        if not any(code.body(part) == block for part in arguments):
-            return None
-        if arguments and not code.is_function(arguments[0]):
-            titles.append(code.source(arguments[0]))
-        block = code.parents[call]
-    return " > ".join(reversed(titles))
+    if block is None:
+        return ""
+    call = code.parents[block]
+    if code.words[block] != "{" or call is None or "return" in code.words[block:index]:
+        return None
+    names, _ = code.called(call)
+    arguments = code.arguments(call) if names and names[0] in tests else []
+    if not any(code.body(part) == block for part in arguments):
+        return None
+    own = "" if not arguments or code.is_function(arguments[0]) else code.source(arguments[0])
+    parts = [*_enclosing_suites(code, call, tests), *([own] if own else [])]
+    return " > ".join(parts)
 
 
 def _test_call(code: ScriptCode, opening: int, tests: set[str]) -> HiddenFailure | None:

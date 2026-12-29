@@ -258,14 +258,22 @@ def github_checks_feature_map() -> bool:
     jobs_indent = -1
     job_indent = -1
     job_active = True
+    job_has_map_step = False
     steps_indent = -1
     step_indent = -1
     step_active = True
     step_has_run = False
     run_block_indent: int | None = None
 
-    def finish_step() -> bool:
-        return job_active and step_active and step_has_run
+    def flush_step() -> None:
+        nonlocal job_has_map_step, step_active, step_has_run
+        if step_active and step_has_run:
+            job_has_map_step = True
+        step_active, step_has_run = True, False
+
+    def finish_job() -> bool:
+        flush_step()
+        return job_active and job_has_map_step
 
     for raw in lines:
         stripped = raw.strip()
@@ -285,15 +293,17 @@ def github_checks_feature_map() -> bool:
                 in_jobs, jobs_indent = True, indent
             continue
         if indent <= jobs_indent:
-            if finish_step():
+            if finish_job():
                 return True
             in_jobs = False
+            job_indent, job_active, job_has_map_step = -1, True, False
+            steps_indent, step_indent = -1, -1
             continue
         if job_indent < 0 or indent <= job_indent:
-            if finish_step():
+            if job_indent >= 0 and finish_job():
                 return True
-            job_indent, job_active = indent, True
-            steps_indent, step_indent, step_active, step_has_run = -1, -1, True, False
+            job_indent, job_active, job_has_map_step = indent, True, False
+            steps_indent, step_indent = -1, -1
             continue
         if steps_indent < 0:
             if re.match(r"^if\s*:", stripped):
@@ -302,23 +312,21 @@ def github_checks_feature_map() -> bool:
                 steps_indent = indent
             continue
         if indent <= steps_indent:
-            if finish_step():
-                return True
-            steps_indent, step_indent, step_active, step_has_run = -1, -1, True, False
+            flush_step()
+            steps_indent, step_indent = -1, -1
             if re.match(r"^if\s*:", stripped):
                 job_active = _is_active_if(strip_yaml_comment(stripped.split(":", 1)[1]))
             continue
         if stripped.startswith("- ") and (step_indent < 0 or indent == step_indent):
-            if finish_step():
-                return True
-            step_indent, step_active, step_has_run = indent, True, False
+            flush_step()
+            step_indent = indent
             rest = stripped[2:].strip()
             if re.match(r"^if\s*:", rest):
                 step_active = _is_active_if(strip_yaml_comment(rest.split(":", 1)[1]))
             elif re.match(r"^run\s*:", rest):
                 val = rest.split(":", 1)[1].strip()
                 if val.startswith(("|", ">")):
-                    run_block_indent = indent
+                    run_block_indent = raw.index("run", indent)
                 elif MAP_RUN_RE.search(strip_yaml_comment(val)):
                     step_has_run = True
             continue
@@ -331,7 +339,7 @@ def github_checks_feature_map() -> bool:
                     run_block_indent = indent
                 elif MAP_RUN_RE.search(strip_yaml_comment(val)):
                     step_has_run = True
-    return finish_step()
+    return finish_job()
 
 
 def render(project_map: dict | None, base_url: str = BASE_URL) -> str:
