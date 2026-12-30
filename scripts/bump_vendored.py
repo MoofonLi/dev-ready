@@ -37,6 +37,7 @@ _LICENSE_PREFIXES = ("license", "licence", "notice", "copying")
 MANUAL_REPOS = {
     "Graphify-Labs/graphify": "moves by hand with the graphifyy release (docs/pin-maintenance.md)",
     "cloudflare/security-audit-skill": "stays on the small version (docs/pin-maintenance.md)",
+    "cursor/plugins": "ships whole, so a person reads each change (docs/pin-maintenance.md)",
     "fastapi/fastapi": "must not be newer than the template's FastAPI (docs/pin-maintenance.md)",
 }
 

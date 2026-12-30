@@ -70,7 +70,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 - **做大了也不亂**：每個新功能都有自己的資料夾，做到第五十個，也跟第一個一樣好找、好改。護欄會擋住放錯地方的新程式碼、伸手去用別的功能內部檔案的程式碼、讓已經很長的檔案變得更長的修改，還有只是重複程式碼、或替偷吃步找藉口的註解。同一套規則，加上程式碼風格和型別檢查，在每次 pull request 和每次推送到主分支時，也會在 GitHub 上跑一遍。沒過時 GitHub 會顯示紅叉；你要打開分支保護，它才會真的擋下合併。
 - **說「做好了」之前先拿出證據**：AI 在說改動完成之前，會先跑 `/verify`：檢查執行中的應用程式、用真的瀏覽器點過改過的畫面並截圖存下來、跑測試、找出不小心留在程式碼裡的密碼和金鑰，再清楚告訴你哪些通過、哪些失敗、哪些不得不跳過。修問題時，它會給你看一個修之前失敗、修之後通過的測試；拿不出來，就會直說還沒有證明。瀏覽器跑在 Docker 裡，不用另外安裝。你也可以隨時自己打 `/verify`。
 - **多一雙眼睛把關**：一個 AI 負責做，另一個負責檢查。如果你有兩個 AI 寫程式工具，做完一項工作後打開另一個，輸入 `/second-review`：它會用白話告訴你應用程式可能會出什麼問題，但不會改任何東西。只有一個工具時，會由全新的小幫手檢查程式碼審查之後又改過的部分。
-- **一套跟 AI 合作的方法**：三種開發流程任選一種（見下面）；兩份起頭用的文件，記你要做什麼（`docs/requirements.md`）和怎麼做（`docs/architecture.md`）；專案 `README.md` 裡還有一張表，告訴你什麼情況用哪個技能。
+- **一套跟 AI 合作的方法**：四種開發流程任選一種（見下面）；兩份起頭用的文件，記你要做什麼（`docs/requirements.md`）和怎麼做（`docs/architecture.md`）；專案 `README.md` 裡還有一張表，告訴你什麼情況用哪個技能。
 - **選配的幫手**：資安檢查、自動檢查畫面、找出沒用到的殘留程式碼、程式結構規則、每次存版本前自動檢查、精簡或好讀的回答、程式碼地圖、恰到好處的動畫，還有精緻的外觀或仿知名產品的外觀（會附上設計技巧）。訪談時會推薦適合你的。
 - **一行指令上線**：打 `/deploy`，AI 會替你的伺服器設定好 GitHub、跑檢查（包含掃描歷史紀錄裡有沒有外洩的金鑰）、確認網站有回應，每個版本也會標上日期。
 
@@ -81,6 +81,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 - **`mattpocock`**（預設）— 每一步都由你開頭。AI 會一直追問到想法清楚，再動手做、做完檢查，可以在一次對話裡做完，也可以拆成平行的任務。適合想自己掌控，或想法還很模糊的時候（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.zh-TW.md)）。
 - **`superpowers`** — 你們先把計畫定好，AI 就自己做下去，也可以把工作分給全新的助手工作階段。適合零件很多的大工程（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.zh-TW.md)）。
 - **`addyosmani`** — AI 先寫一份簡短規格給你確認，再一小步一小步做，安全、速度和上線檢查都顧到。適合真的會有人在用的應用程式（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.zh-TW.md)）。
+- **`pstack`** — Lauren Tan 的完整技能組。每項任務打一個指令，AI 會挑出對應的步驟清單，讓改動保持簡單，並證明它能用。適合你清楚自己要什麼的時候；在 Cursor 裡功能最全（[流程指南](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/pstack/README.zh-TW.md)）。
 
 ## 讓技能保持最新
 
@@ -114,6 +115,4 @@ uvx dev-ready init my-app
 
 ## 參與貢獻與授權
 
-開發規範和常用指令在 [AGENTS.md](https://github.com/MoofonLi/dev-ready/blob/main/AGENTS.md)，問題請到 [github.com/MoofonLi/dev-ready/issues](https://github.com/MoofonLi/dev-ready/issues) 回報。
-
-MIT 授權，詳見 [LICENSE](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE) 和 [THIRD_PARTY_NOTICES.md](https://github.com/MoofonLi/dev-ready/blob/main/THIRD_PARTY_NOTICES.md)。
+開發規範和常用指令在 [AGENTS.md](https://github.com/MoofonLi/dev-ready/blob/main/AGENTS.md)，問題請到 [github.com/MoofonLi/dev-ready/issues](https://github.com/MoofonLi/dev-ready/issues) 回報。MIT 授權，詳見 [LICENSE](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE) 和 [THIRD_PARTY_NOTICES.md](https://github.com/MoofonLi/dev-ready/blob/main/THIRD_PARTY_NOTICES.md)。

@@ -13,7 +13,7 @@ from dev_ready.overlay import build_overlay_content
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GITHUB_BLOB_BASE = "https://github.com/MoofonLi/dev-ready/blob/main"
-FLOW_IDS: tuple[str, ...] = ("mattpocock", "superpowers", "addyosmani")
+FLOW_IDS: tuple[str, ...] = ("mattpocock", "superpowers", "addyosmani", "pstack")
 EXPECTED_SITUATIONS: tuple[str, ...] = (
     "Small, clear change",
     "Feature you can finish in one conversation",

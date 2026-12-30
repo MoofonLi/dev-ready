@@ -57,6 +57,8 @@ REPEATED_FLOW_SURFACES = (
     RepeatedFlowSurface(FLOWS_REF_PATH, "superpowers", "choose_when", None, 1),
     RepeatedFlowSurface(FLOWS_REF_PATH, "addyosmani", "description", None, 1),
     RepeatedFlowSurface(FLOWS_REF_PATH, "addyosmani", "choose_when", None, 1),
+    RepeatedFlowSurface(FLOWS_REF_PATH, "pstack", "description", None, 1),
+    RepeatedFlowSurface(FLOWS_REF_PATH, "pstack", "choose_when", None, 1),
 )
 
 
@@ -1025,6 +1027,11 @@ FLOW_RECOMMENDATION_ORDER = (
     ("still fuzzy or this is the user's first project", "the Matt Pocock flow"),
     ("Real customers, payments, or going live soon", "Addy Osmani's flow"),
     ("Large multi-part work the user wants the agent to drive", "Superpowers"),
+    (
+        "The user knows exactly what they want and asks to see every change proven, "
+        "or already works in Cursor",
+        "Lauren Tan's flow",
+    ),
     ("otherwise", "the Matt Pocock flow"),
 )
 
@@ -1045,7 +1052,7 @@ def test_flow_recommendation_follows_fixed_rules_first_match_wins() -> None:
     assert "first match wins" in reference
     rules = re.findall(r"\d\. ([^→]+) → `([a-z]+)`", reference)
     assert [flow for _signal, flow in rules] == [
-        "mattpocock", "addyosmani", "superpowers", "mattpocock"
+        "mattpocock", "addyosmani", "superpowers", "pstack", "mattpocock"
     ]
     assert CATALOG.default_set is not None
     assert CATALOG.default_set.development_loop == "mattpocock"
@@ -1113,7 +1120,8 @@ def test_each_flow_has_a_first_prompt_for_the_session_launch(flow_id: str) -> No
     (first_prompt,) = re.findall(r"^- \*\*First prompt:\*\* (.+)$", block, flags=re.MULTILINE)
     assert "the user's own description" in first_prompt
     commands = re.findall(r"`/([a-z0-9-]+)`", first_prompt)
-    assert commands == (["grill-with-docs"] if flow_id == "mattpocock" else [])
+    typed = {"mattpocock": ["grill-with-docs"], "pstack": ["poteto-mode"]}
+    assert commands == typed.get(flow_id, [])
 
 
 def test_fixed_facts_name_start_script_guide_browser_tool_and_secret_scan() -> None:
@@ -1154,3 +1162,131 @@ def test_update_mode_offers_the_shorter_agents_md_without_losing_the_users_lines
     assert "Offer the shorter text only when this project has those skills" in text
     assert "the line on feature folders unless the project has `structure` on" in text
     assert "whose `code-rules.yml` differs from what it can run" in text
+
+
+def _overlap_section() -> str:
+    text = ITEMS_REF_PATH.read_text(encoding="utf-8")
+    return _section(text, "Overlap with the chosen flow", 3)
+
+
+def test_a_flow_the_user_names_is_always_honoured() -> None:
+    ask = _must_ask("How much to steer", "Look and design language")
+    assert "compare the four flows" in ask
+    assert "a flow the user names is always the answer" in ask
+    assert "grants no extra permission" in ask
+
+
+def test_scenario_bundle_says_first_what_the_flow_already_covers() -> None:
+    bundle = _must_ask("Scenario Bundle", "Deployment Route")
+    covers = bundle.index("say in one or two sentences what the chosen flow already covers")
+    assert covers < bundle.index("Recommend by default:")
+    assert "in the Conversation Language" in bundle
+    assert "Never recommend a helper that repeats what the flow covers" in bundle
+    assert "how it differs" in bundle
+    assert "A helper the user asks for is always included" in bundle
+    assert "Overlap with the chosen flow" in bundle
+
+
+def test_every_optional_helper_has_one_verdict_for_pstack() -> None:
+    """Equivalent, complementary, or on request: decided by what the helper does."""
+    overlap = _overlap_section()
+    rows = re.findall(r"^\| `([a-z-]+)` \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$", overlap, flags=re.MULTILINE)
+    verdicts = {item: verdict.strip() for item, _covers, verdict, _say in rows}
+    optional = {
+        item.id for item in CATALOG["skills"] if item.kind != "development-loop"
+    }
+    assert set(verdicts) == optional
+    assert len(rows) == len(optional)
+    assert {item for item, verdict in verdicts.items() if verdict == "skip"} == {
+        "caveman", "i-have-adhd",
+    }
+    assert {item for item, verdict in verdicts.items() if verdict == "recommend"} == {
+        "react-doctor", "knip", "security-audit",
+    }
+    assert {item for item, verdict in verdicts.items() if verdict == "from the look question"} == {
+        "frontend-design", "motion-ui",
+    }
+    assert {item for item, verdict in verdicts.items() if verdict == "only when asked"} == {
+        "graphify", "ast-grep", "prek",
+    }
+    assert all(say.strip() for *_rest, say in rows)
+
+
+def test_overlap_rules_keep_requests_other_flows_and_built_in_checks() -> None:
+    overlap = " ".join(_overlap_section().split())
+    assert "A helper the user asks for is always included, also one marked skip" in overlap
+    assert "For the other three flows, the default recommendation stays as it is" in overlap
+    assert "Never drop a built-in check because the flow has a similar skill" in overlap
+    assert "Never ask an extra question about it" in overlap
+
+
+def test_a_requested_repeat_still_reaches_a_pstack_project() -> None:
+    args = build_parser().parse_args(
+        ["init", "demo", "--flow", "pstack", "--with", "caveman,i-have-adhd,graphify"]
+    )
+    content = build_overlay_content(build_answers(args, CATALOG), CATALOG)
+    for item in ("caveman", "i-have-adhd", "graphify", "bro", "ketchup"):
+        assert f".agents/skills/{item}/SKILL.md" in content
+
+
+def test_setup_explains_what_pstack_needs_and_changes_nothing_by_itself() -> None:
+    setup = " ".join(_section(SETUP_REF_PATH.read_text(encoding="utf-8"),
+                              "2. Selected Engineering Flow setup (Step 8)", 2).split())
+    pstack = setup.split("- **`pstack`**", 1)[1]
+    assert "`/setup-pstack`" in pstack
+    assert "every project on this computer" in pstack
+    assert "only with explicit consent" in pstack
+    assert ".agents/agents/" in pstack and "`cursor-team-kit`" in pstack
+    assert "Never switch on" in pstack and ".agents/automations/" in pstack
+    assert "no extra setup" in pstack
+
+
+def test_update_mode_refreshes_the_files_pstack_keeps_beside_its_skills() -> None:
+    text = " ".join(UPDATE_REF_PATH.read_text(encoding="utf-8").split())
+    pstack = next(item for item in CATALOG.loops() if item.id == "pstack")
+    beside = [path.dest for path in pstack.paths if not path.dest.startswith(".agents/skills/")]
+    assert len(beside) == 9
+    for dest in beside:
+        assert f"`{dest}`" in text or f"`{dest}/`" in text, dest
+    assert "executable" in text
+    assert "Never change the project's flow" in text
+
+
+def test_hand_off_explains_the_reply_skills_of_pstack() -> None:
+    step = _procedure_step(11)
+    assert "`/bro`" in step and "`/ketchup`" in step
+
+
+def test_project_context_can_record_every_flow() -> None:
+    assert "`<" + "|".join(FLOW_IDS) + ">`" in PROJECT_CONTEXT_REF_PATH.read_text(encoding="utf-8")
+
+
+def test_pstack_filters_both_lists_and_keeps_only_the_requested_repeat() -> None:
+    bundle = _must_ask("Scenario Bundle", "Deployment Route")
+    defaults = bundle.split("Recommend by default:", 1)[1].split("\n", 1)[0]
+    assert "only for the other three flows" in defaults
+    assert "exclude helpers marked skip" in bundle.split("list every other helper", 1)[1]
+    for chosen, other in (("caveman", "i-have-adhd"), ("i-have-adhd", "caveman")):
+        args = build_parser().parse_args(["init", "demo", "--flow", "pstack", "--with", chosen])
+        content = build_overlay_content(build_answers(args, CATALOG), CATALOG)
+        assert f".agents/skills/{chosen}/SKILL.md" in content
+        assert f".agents/skills/{other}/SKILL.md" not in content
+
+
+def test_pstack_explains_host_limits_before_selection_and_maps_claude_agents() -> None:
+    ask = _must_ask("How much to steer", "Coding tools")
+    assert "does not configure" in ask and "in Cursor" in ask
+    assert "model selection" in ask
+    setup = SETUP_REF_PATH.read_text(encoding="utf-8")
+    assert "project-local names" in setup
+    assert "model and effort" in setup and "Cursor slug" in setup
+
+
+def test_both_handoffs_match_the_installed_helpers_and_host() -> None:
+    reference = SETUP_REF_PATH.read_text(encoding="utf-8").split("## 4.", 1)[1]
+    for handoff in (_procedure_step(11), reference):
+        assert "Mention only installed reply helpers" in handoff
+        assert "If only one is installed, explain just that one" in handoff
+        assert "built into this project" in handoff
+        assert "Cursor" in handoff and "skipped" in handoff
+    assert "when the browser is available" in _must_ask("Scenario Bundle", "Deployment Route")

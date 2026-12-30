@@ -83,7 +83,7 @@ def healthy_app() -> Iterator[str]:
 # --- Skill and map ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("flow", ["mattpocock", "superpowers", "addyosmani"])
+@pytest.mark.parametrize("flow", ["mattpocock", "superpowers", "addyosmani", "pstack"])
 def test_every_project_ships_the_guide_with_a_map_of_its_own_selection(
     tmp_path: Path, flow: str
 ) -> None:
@@ -359,3 +359,88 @@ def test_a_map_that_cannot_be_read_is_said_out_loud(tmp_path: Path) -> None:
     root = _project(tmp_path)
     (root / "docs" / "features" / "items.md").write_bytes(b"# Caf\xe9\n")
     assert "docs/features/items.md is not a UTF-8 text file" in _guide(root)
+
+
+def test_principle_skills_are_not_folded_outside_pstack(tmp_path: Path) -> None:
+    root = _project(tmp_path, "mattpocock")
+    for name in ("principle-alpha", "principle-beta"):
+        folder = root / ".agents" / "skills" / name
+        folder.mkdir()
+        (folder / "SKILL.md").write_text(
+            f"---\nname: {name}\ndescription: Custom principle.\n---\n",
+            encoding="utf-8",
+        )
+
+    out = _guide(root)
+
+    assert "`principle-alpha`" in out
+    assert "`principle-beta`" in out
+    assert "`principle-*` skills" not in out
+
+
+@pytest.mark.parametrize(
+    ("docker_stdout", "docker_rc", "body", "expected"),
+    [
+        ("{root}\tmy-app-backend-1\n", 0, b"true", "running at http://localhost:8000"),
+        (
+            "{other}\tother-app-backend-1\n",
+            0,
+            b"true",
+            "not running (another Docker project is using http://localhost:8000; ask the agent to start the app)",
+        ),
+        ("", 0, b"true", "port 8000 answered at http://localhost:8000 (not this project's Docker app)"),
+        (
+            "",
+            1,
+            b"true",
+            "port 8000 answered at http://localhost:8000 (could not verify it belongs to this project)",
+        ),
+        (
+            "{root}\tmy-app-backend-1\n",
+            0,
+            b"<html>not fastapi</html>",
+            "not running (ask the agent to start the app)",
+        ),
+    ],
+)
+def test_guide_checks_port_8000_ownership_with_docker(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    docker_stdout: str,
+    docker_rc: int,
+    body: bytes,
+    expected: str,
+) -> None:
+    import runpy
+
+    root = _project(tmp_path, "mattpocock")
+    (root / "compose.yml").write_text("services: {}\n", encoding="utf-8")
+    other = tmp_path / "other-project"
+    other.mkdir()
+
+    class _FakeResponse:
+        status = 200
+
+        def read(self, _n: int = -1) -> bytes:
+            return body
+
+        def __enter__(self) -> _FakeResponse:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    def _fake_run(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(
+            cmd,
+            docker_rc,
+            docker_stdout.format(root=root, other=other),
+            "",
+        )
+
+    guide = runpy.run_path(str(root / SCRIPT))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *_a, **_kw: _FakeResponse())
+    monkeypatch.setattr("shutil.which", lambda _name: "/usr/bin/docker")
+    monkeypatch.setattr("subprocess.run", _fake_run)
+
+    assert guide["app_state"]("http://localhost:8000") == expected

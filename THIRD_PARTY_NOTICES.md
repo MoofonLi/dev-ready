@@ -37,6 +37,14 @@ Copies of these skills written into generated projects may be modified by dev-re
 - Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/idea-refine`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
 - Notice paths: the upstream `LICENSE` is vendored into each of those twenty-one skill directories and travels with each generated copy. `skills/idea-refine/scripts/idea-refine.sh` keeps its executable mode.
 
+## cursor/plugins
+
+- License: MIT
+- Pinned Commit: af458a9b16b38f5777f6961c27cd628910380dfa
+- Source: https://github.com/cursor/plugins
+- Subset: the complete `pstack/` directory (Lauren Tan's pstack: 60 skills, the `agents`, `automations`, `assets`, and `docs` beside them, its README, and its plugin manifests) vendored into `src/dev_ready/templates/pstack/`. The other plugins in that repository are not vendored.
+- Notice paths: the upstream `LICENSE` is vendored at the root of that directory and written into generated projects as `.agents/pstack-LICENSE`; it is also vendored into each of the sixty skill directories and travels with each generated copy. Five upstream programs keep their executable mode.
+
 ## cloudflare/security-audit-skill
 
 - License: MIT

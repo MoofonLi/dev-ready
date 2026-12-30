@@ -1,0 +1,20 @@
+# pstack Flow Guide
+
+**English** | [Français](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/pstack/README.fr.md) | [简体中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/pstack/README.zh-CN.md) | [繁體中文](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/pstack/README.zh-TW.md)
+
+Built by Lauren Tan. You start each task with one command, and the AI picks the matching checklist and follows it. Good when you know what you want and care about simple code that is shown to work. It is done when the AI shows you the working result and it is ready for your review. To start, type `/poteto-mode` and describe what you want. pstack also brings its own ways to explain things, ask for short answers, and get code challenged; `/poteto-help` answers questions about it.
+
+| Situation | Suggested skills | Why |
+|---|---|---|
+| Small, clear change | `/poteto-mode` | Say what to change. The AI repeats your goal, makes the smallest change that reaches it, and shows that it works. |
+| Feature you can finish in one conversation | `/poteto-mode → /interrogate` | The AI sketches the design, builds in small pieces, and checks each one. For a design you doubt, `/interrogate` has several reviewers try to break it. |
+| Feature that needs several conversations | `/poteto-mode → /ketchup` | Ask for a plan in phases: the AI saves it in `docs/plans/`, and each new conversation takes the next phase. `/ketchup` tells you what changed and what waits for you. |
+| Huge or still-unclear goal | `/reframe → /sharpen → /figure-it-out` | The AI gives you the right words for what you are building, turns your request into a sharper one, then writes a checklist for the large job. If the idea itself is still open, answer its questions before it builds. |
+| Something is broken or slow | `/poteto-mode` | The AI looks for the real cause first, or measures what is slow, then repairs it and shows the proof. Type `/how` to learn how a part works, or `/why` to learn why it was built that way. |
+| Going live for the first time | `/interrogate → /deploy` | Have the app challenged first. Then you type `/deploy`: it fills in your GitHub settings, runs the checks, confirms the live site responds, and tags the release with the date. |
+| Every later release | `/blast-radius → /deploy` | The AI looks for what the change could break elsewhere. Then type `/deploy`: it runs the checks, releases, confirms the live site responds, and tags it `vYYYY.MM.DD`. |
+| Not sure where to start | Ask your agent | Say what you want to do and ask which path fits. It reads this table in your project's `README.md`. |
+
+Choosing this flow gives the AI no extra permission: it asks you before it publishes anything, sends your code to another AI company, starts paid work, or changes settings outside this project. That includes `/setup-pstack`, an optional step that chooses AI models for all your projects. Cursor supports the most pstack features. In Cursor, dev-ready does not configure live guard hooks or the browser tool. Run project checks with `/verify` and review any skipped checks. In other tools the AI reads the included notes, adapts the steps, and tells you what it had to skip. Its automations are only files here; nothing runs by itself. Several helpers at once can use much more of your AI plan.
+
+Whatever the situation, before the AI calls a visible change done it runs `/verify`: it checks the running app at `http://localhost:8000`, saves screenshots of the changed screens to `.scratch/evidence/`, checks that no password or key was left in the code, and tells you which checks passed, which failed, and which it had to skip and why. You can also type `/verify` yourself at any time. If the app is not running, ask the AI to start it. Type `/guide` any time to see where your work stands in this flow and what to do next. If an answer is hard to follow, type `/bro` to hear it again in plain words. If you use two AI coding tools, open the other one when a piece of work is finished and type `/second-review`: it checks the work and tells you what it found, without changing anything.

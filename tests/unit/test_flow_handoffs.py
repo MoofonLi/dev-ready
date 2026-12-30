@@ -32,6 +32,35 @@ _SKILL_WORD_RE = re.compile(r"\bskills?\b", flags=re.IGNORECASE)
 # missing. Adding an entry here is a visible decision: say why it is safe.
 KNOWN_NON_HANDOFFS: frozenset[str] = frozenset(
     {
+        # pstack: model names and the "same as the parent" value for a helper.
+        "claude-fable-5-2-high",
+        "claude-opus-5-5-xhigh-fast",
+        "claude-opus-5-5-high-fast",
+        "claude-opus-5-5-medium-fast",
+        "claude-opus-5-5-low-fast",
+        "gemini-4-neon-xhigh",
+        "gemini-4-neon-high",
+        "gemini-4-neon-medium",
+        "inherit-parent",
+        # pstack: playbooks and the helper definition, which ship as files in
+        # `poteto-mode/playbooks/` and `.agents/agents/`, not as skills.
+        "bug-fix",
+        "perf-issue",
+        "session-pickup",
+        "poteto-agent",
+        # pstack: Cursor's own commands and skills, and another Cursor plugin's
+        # skills. The Flow Convention says to skip what is missing and say so.
+        "add-plugin",
+        "plugin",
+        "create-skill",
+        "visualize",
+        "deslop",
+        "orchestrate",
+        # pstack: the plugin's own name, example skill names, and a status word.
+        "pstack",
+        "jay-mode",
+        "priya-mode",
+        "verified-unreachable",
         # improve-codebase-architecture: the `/tmp` fallback temp directory.
         "tmp",
         # using-git-worktrees: a host's own `/worktree` command, if it has one.

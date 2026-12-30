@@ -71,17 +71,18 @@ def test_no_template_asset_holds_a_carriage_return() -> None:
 
 
 def test_binary_template_assets_are_never_normalized() -> None:
-    """PNG signatures hold CRLF bytes; `text eol=lf` would corrupt them on `add`."""
+    """Image files hold CRLF bytes; `text eol=lf` would corrupt them on `add`."""
+    images = {".png", ".jpg"}
     binary = {
         path.relative_to(REPO_ROOT).as_posix()
         for attribute, path in _tracked_template_entries()
-        if path.suffix == ".png"
+        if path.suffix in images
         and attribute.startswith("-text")
     }
-    pngs = {
+    expected = {
         path.relative_to(REPO_ROOT).as_posix()
         for path in _tracked_template_files()
-        if path.suffix == ".png"
+        if path.suffix in images
     }
-    assert pngs
-    assert binary == pngs
+    assert expected
+    assert binary == expected

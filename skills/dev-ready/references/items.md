@@ -2,7 +2,37 @@
 
 Each skill item gives the id for the step 4 command, then a bold plain label and the consequence-first sentence to use in the interview. Use the label, never the id, in any message or choice picker. Pass selected ids as a comma-separated list to `--with IDS` (omit `--with` when none are wanted; `all` and `none` are not valid ids).
 
-The Scenario Bundle (Must-Ask 7) maps to the skill items. Recommend by default `react-doctor` (screen health checks), `knip` (finding leftover code), and `caveman` and `i-have-adhd` (the two reply helpers), plus `security-audit` when the app handles logins, payments, or personal data. Add `graphify`, `ast-grep`, or `prek` only when the user asks for a code map, structural code rules, or checks on every commit. Real-browser verification needs no item: every project's built-in `verify` skill drives the Browser Tool. Look and design language (Must-Ask 6) maps to the design items. Any `design-<slug>` automatically adds `frontend-design` through the catalog, so a product look always pairs the brand's design guide with polished frontend design craft; listing `frontend-design` as well is harmless. The same question settles movement: add `motion-ui` for some movement or lively, and leave it out for calm. It also adds `frontend-design`.
+The Scenario Bundle (Must-Ask 7) maps to the skill items. Recommend by default `react-doctor` (screen health checks), `knip` (finding leftover code), and, except for `pstack`, `caveman` and `i-have-adhd` (the two reply helpers), plus `security-audit` when the app handles logins, payments, or personal data. Add `graphify`, `ast-grep`, or `prek` only when the user asks for a code map, structural code rules, or checks on every commit. Real-browser verification needs no item: every project's built-in `verify` skill drives the Browser Tool. Look and design language (Must-Ask 6) maps to the design items. Any `design-<slug>` automatically adds `frontend-design` through the catalog, so a product look always pairs the brand's design guide with polished frontend design craft; listing `frontend-design` as well is harmless. The same question settles movement: add `motion-ui` for some movement or lively, and leave it out for calm. It also adds `frontend-design`.
+
+### Overlap with the chosen flow
+
+Apply this before the Scenario Bundle. Compare what each helper does, not what it is called:
+
+1. Say in one or two sentences, in the Conversation Language, what the chosen flow already covers.
+2. Leave out of the recommendation a helper that would do the same job again. If the user asks why it is missing, say that the flow already has it.
+3. For a helper that looks similar but adds something, say in its one line what it adds.
+4. A helper the user asks for is always included, also one marked skip. Say once that it repeats something, then follow the answer.
+
+Never ask an extra question about it: all of this belongs to the one Scenario Bundle message. Never drop a built-in check because the flow has a similar skill: the framework guidance, the safety hooks, `/verify`, the Secret Scan, `/second-review`, and `/deploy` stay in every project.
+
+For the other three flows, the default recommendation stays as it is.
+
+For `pstack`, say something like: "This flow already brings plain or short answers on request, summaries of what changed, explanations of how the code works, and tough reviews of the code." Then:
+
+| Item | What `pstack` already has | Verdict | What to say |
+|---|---|---|---|
+| `caveman` | short, direct replies by default, and `/bro` for plain words | skip | Already covered. |
+| `i-have-adhd` | `/ketchup` for what changed and what waits, `/teach` for step-by-step explanations | skip | Already covered. |
+| `react-doctor` | general TypeScript advice, but no tool that examines the screens | recommend | An automatic tool finds faults in the screens that a reader misses. |
+| `knip` | the principle of deleting what is not needed, but nothing that finds it | recommend | A tool lists the code nothing uses any more, so the agent does not have to guess. |
+| `security-audit` | reviews that challenge the code in general | recommend | Only for sensitive data, as in the default: a check made for security, step by step. |
+| `frontend-design` | none: it checks how screens match, not how to design them | from the look question | Gives the app a look of its own. |
+| `motion-ui` | none | from the look question | Adds small animations from checked sources. |
+| `graphify` | `/how` and `/why`, which read the code again each time | only when asked | Keeps a lasting map, which pays off once the code is large. |
+| `ast-grep` | `/correct`, which turns repeated mistakes into checks | only when asked | Gives those checks a ready tool that looks at the shape of the code. |
+| `prek` | none that runs at each commit | only when asked | Runs the checks by itself before every commit. |
+
+In the list of helpers you did not recommend, leave out the two marked skip.
 
 ### skill items
 

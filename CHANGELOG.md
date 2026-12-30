@@ -2,6 +2,20 @@
 
 All notable changes to dev-ready are documented here.
 
+## [Unreleased]
+
+### Added
+
+- **A fourth way to work: Lauren Tan's pstack.** Choose it in the interview or with `--flow pstack`. You type `/poteto-mode` with your task, and the AI picks the matching checklist, keeps the change simple, and shows that it works. The project gets the complete set, 60 skills, at one fixed version. It does the most in Cursor; in other tools the AI adapts the steps and tells you what it skipped. Choosing it gives the AI no extra permission: it still asks before it publishes, sends your code to another company, starts paid work, or changes settings outside the project.
+
+### Changed
+
+- **The interview no longer offers the same help twice.** It first says what your chosen flow already covers. With pstack, it leaves out the two reply helpers, because pstack has its own, and explains what the other helpers add. You still get any helper you ask for. Nothing changes for the other three flows, and `mattpocock` stays the default.
+
+### Fixed
+
+- **`/guide` no longer mistakes another app on port 8000 for yours.** When another Docker project or program answers on port 8000, `/guide` checks which project owns it and reports that yours is not running.
+
 ## [1.9.0] — 2026-12-30
 
 ### Added

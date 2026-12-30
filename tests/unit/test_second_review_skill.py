@@ -12,7 +12,7 @@ from dev_ready.manifest import load_default_manifest
 from dev_ready.overlay import build_overlay_content
 
 CATALOG = load_default_manifest().components
-FLOWS = ("mattpocock", "superpowers", "addyosmani")
+FLOWS = ("mattpocock", "superpowers", "addyosmani", "pstack")
 SKILL = Path(".agents", "skills", "second-review", "SKILL.md")
 
 

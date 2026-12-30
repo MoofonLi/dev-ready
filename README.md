@@ -70,7 +70,7 @@ npx skills add MoofonLi/dev-ready --skill dev-ready
 - **Order that lasts**: each new feature gets its own folder, so the fiftieth is as easy to find and change as the first. The guard stops new code that goes into the wrong place, reaches into another feature's inner files, or makes an already long file longer, and comments that only repeat the code or excuse a quick fix. The same rules, plus code style and type checks, also run on GitHub for every pull request and every push to the main branch. GitHub then shows a red cross; it stops a merge only if you turn on branch protection.
 - **Proof before "done"**: before the AI says a change is finished, it runs `/verify`: it checks the running app, clicks through the changed screens in a real browser and saves screenshots, runs the tests, looks for passwords and keys left in the code, and tells you exactly what passed, what failed, and what it had to skip. For a repair, it shows you a test that failed before and passes now, or says that it isn't proven. The browser runs inside Docker, so there is nothing extra to install. Type `/verify` yourself any time.
 - **A second pair of eyes**: one AI builds and another checks. If you have two AI coding tools, open the other one when a piece of work is finished and type `/second-review`: it tells you in plain words what could go wrong in your app and changes nothing. With one tool, a fresh helper checks the fixes made after the code review.
-- **A way to work with the AI**: one of three Engineering Flows (below), starter docs for what you're building (`docs/requirements.md`) and how (`docs/architecture.md`), and a table in your project's `README.md` showing which skill to use when.
+- **A way to work with the AI**: one of four Engineering Flows (below), starter docs for what you're building (`docs/requirements.md`) and how (`docs/architecture.md`), and a table in your project's `README.md` showing which skill to use when.
 - **Optional extras**: security checks, automatic screen checks, a leftover-code finder, structural code rules, checks on every commit, shorter or easier-to-skim answers, a code map, tasteful animations, and a polished look or one modelled on a well-known product (design skills included). The interview suggests the ones that fit.
 - **One-command launch**: type `/deploy`, and the AI sets up GitHub for your server, runs checks (including a scan of your history for leaked keys), confirms the live site responds, and tags each release with the date.
 
@@ -81,6 +81,7 @@ A flow is how you and the AI split the work. You pick one in the interview.
 - **`mattpocock`** (default) — You start each step. The AI asks questions until the idea is clear, then builds and checks it, in one session or as parallel tasks. Good when you want control or the idea is still fuzzy ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/mattpocock/README.md)).
 - **`superpowers`** — You agree on a plan, then the AI runs it on its own, and can hand pieces to fresh helper sessions. Good for big jobs with many parts ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/superpowers/README.md)).
 - **`addyosmani`** — The AI writes a short spec for you to approve, then builds in small steps with security, speed, and launch checks. Good for apps real users depend on ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/addyosmani/README.md)).
+- **`pstack`** — Lauren Tan's full set. You type one command per task; the AI picks the matching checklist, keeps the change simple, and shows that it works. Good when you know what you want; it does the most in Cursor ([Flow Guide](https://github.com/MoofonLi/dev-ready/blob/main/docs/flows/pstack/README.md)).
 
 ## Keeping skills up to date
 
@@ -114,6 +115,4 @@ Options (`--dir`, `--flow`, `--with`) and exit codes are in [docs/cli-spec.md](h
 
 ## Contributing and license
 
-Development rules and commands are in [AGENTS.md](https://github.com/MoofonLi/dev-ready/blob/main/AGENTS.md). Report issues at [github.com/MoofonLi/dev-ready/issues](https://github.com/MoofonLi/dev-ready/issues).
-
-MIT — see [LICENSE](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE) and [THIRD_PARTY_NOTICES.md](https://github.com/MoofonLi/dev-ready/blob/main/THIRD_PARTY_NOTICES.md).
+Development rules and commands are in [AGENTS.md](https://github.com/MoofonLi/dev-ready/blob/main/AGENTS.md). Report issues at [github.com/MoofonLi/dev-ready/issues](https://github.com/MoofonLi/dev-ready/issues). MIT — see [LICENSE](https://github.com/MoofonLi/dev-ready/blob/main/LICENSE) and [THIRD_PARTY_NOTICES.md](https://github.com/MoofonLi/dev-ready/blob/main/THIRD_PARTY_NOTICES.md).

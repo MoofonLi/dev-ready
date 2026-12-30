@@ -34,6 +34,9 @@ _WORK_LOCATIONS: dict[str, dict[str, list[str]]] = {
         "plans": ["tasks/plan.md"],
         "tickets": ["tasks/todo.md"],
     },
+    "pstack": {
+        "plans": ["docs/plans/*.md"],
+    },
 }
 
 _FEATURE_MAP = ".agents/skills/verify/scripts/feature_map.py"

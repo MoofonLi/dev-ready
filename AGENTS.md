@@ -4,7 +4,7 @@ Rules for all AI agents working in this repository (`CLAUDE.md` imports this fil
 
 ## What this project is
 
-dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, or `addyosmani`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
+dev-ready is an Agent Skill (`skills/dev-ready/`, installed via `npx skills add MoofonLi/dev-ready --skill dev-ready`) paired with a non-interactive Python CLI (`uvx dev-ready`) that scaffolds FastAPI + React + PostgreSQL + Docker Compose projects from a manifest-pinned `fastapi/full-stack-fastapi-template` tarball, layers on a selected Engineering Flow (`mattpocock`, `superpowers`, `addyosmani`, or `pstack`) and optional `--with` enhancements, and sets up the project for AI-assisted development.
 
 Current phase: **v1.9.0 released** (governed by [ADR-044](docs/decisions/adr-044-find-it-read-less-fix-the-cause.md) and [the v1.9.0 spec](docs/specs/v1.9/fr-103-fr-105-find-read-less-fix-the-cause.md)).
 

@@ -176,21 +176,24 @@ def test_announced_flow_cannot_declare_materialized_content() -> None:
         parse_manifest(json.dumps(data))
 
 
-def test_bundled_manifest_loads_three_selectable_flows_and_no_announcements() -> None:
+def test_bundled_manifest_loads_four_selectable_flows_and_no_announcements() -> None:
     catalog = load_default_manifest().components
 
     assert [flow.id for flow in catalog.loops()] == [
         "mattpocock",
         "superpowers",
         "addyosmani",
+        "pstack",
     ]
     assert catalog.loops()[0].display_name == "Matt Pocock's skills"
     assert catalog.loops()[1].display_name == "Superpowers"
     assert catalog.loops()[2].display_name == "Addy Osmani's Agent Skills"
+    assert catalog.loops()[3].display_name == "Lauren Tan's pstack"
     assert catalog.loops()[0].convention == "flows/mattpocock/convention.md"
     assert not hasattr(catalog.loops()[0], "setup_contribution")
     assert catalog.loops()[1].convention == "flows/superpowers/convention.md"
     assert catalog.loops()[2].convention == "flows/addyosmani/convention.md"
+    assert catalog.loops()[3].convention == "flows/pstack/convention.md"
     assert catalog.announced_loops == ()
     assert all(item.status is None for item in catalog.all_items())
 
@@ -622,7 +625,7 @@ def test_default_manifest_contains_complete_spec_loop_bundle() -> None:
     manifest = load_default_manifest()
     skills = {item.id: item for item in manifest.components["skills"]}
 
-    assert len(skills) == 13
+    assert len(skills) == 14
     assert {"caveman", "i-have-adhd", "graphify"}.issubset(skills)
     assert "project-orientation" not in skills
     assert {"tdd", "diagnosing-bugs", "code-review", "setup-all"}.isdisjoint(skills)

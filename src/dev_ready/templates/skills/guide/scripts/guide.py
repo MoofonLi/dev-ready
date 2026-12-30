@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -118,14 +120,67 @@ def git_state() -> str:
     return f"{count} commit(s); latest: {latest}"
 
 
+def _port_owner(port: int) -> str | None:
+    """Identify who publishes `port` in Docker: 'ours', 'other_docker', 'not_docker', or None."""
+    if not (PROJECT_ROOT / "compose.yml").is_file():
+        return None
+    docker = shutil.which("docker")
+    if docker is None:
+        return None
+    try:
+        listed = subprocess.run(
+            [
+                docker,
+                "ps",
+                "--filter",
+                f"publish={port}",
+                "--format",
+                '{{.Label "com.docker.compose.project.working_dir"}}\t{{.Names}}',
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if listed.returncode != 0:
+        return None
+    saw_container = False
+    for line in listed.stdout.splitlines():
+        folder, _, name = line.partition("\t")
+        if not (folder or name):
+            continue
+        saw_container = True
+        if folder and os.path.isdir(folder):
+            try:
+                if os.path.samefile(folder, PROJECT_ROOT):
+                    return "ours"
+            except OSError:
+                pass
+    return "other_docker" if saw_container else "not_docker"
+
+
 def app_state(base_url: str) -> str:
     try:
         with urllib.request.urlopen(base_url + HEALTH_PATH, timeout=2) as response:
-            if response.status == 200:
-                return f"running at {base_url}"
+            if response.status != 200 or response.read(32).strip() != b"true":
+                return "not running (ask the agent to start the app)"
     except (urllib.error.URLError, OSError, ValueError):
-        pass
-    return "not running (ask the agent to start the app)"
+        return "not running (ask the agent to start the app)"
+    if base_url == BASE_URL and (PROJECT_ROOT / "compose.yml").is_file():
+        owner = _port_owner(8000)
+        if owner == "ours":
+            return f"running at {base_url}"
+        if owner == "other_docker":
+            return (
+                f"not running (another Docker project is using {base_url}; "
+                "ask the agent to start the app)"
+            )
+        if owner == "not_docker":
+            return f"port 8000 answered at {base_url} (not this project's Docker app)"
+        return f"port 8000 answered at {base_url} (could not verify it belongs to this project)"
+    return f"running at {base_url}"
 
 
 def work_state(work: dict) -> list[str]:
@@ -215,6 +270,24 @@ def chain_lines(flow: dict) -> list[str]:
 def skill_line(name: str, info: dict[str, str], extra: str = "") -> str:
     description = f" — {info['description']}" if info["description"] else ""
     return f"- `{name}` ({info['runs']}{extra}){description}"
+
+
+def skill_lines(
+    names: list[str],
+    present: dict[str, dict[str, str]],
+    *,
+    fold_principles: bool = False,
+) -> list[str]:
+    """One line per skill; pstack's many principles, which the agent reads, share one."""
+    principles = [name for name in names if name.startswith("principle-")] if fold_principles else []
+    folded = principles if len(principles) > 1 else []
+    lines = [skill_line(name, present[name]) for name in names if name not in folded]
+    if folded:
+        lines.append(
+            f"- {len(folded)} `principle-*` skills (the agent reads the ones a task needs) — "
+            "short working principles in .agents/skills/principle-*/"
+        )
+    return lines
 
 
 ACTIVE_IF = frozenset(
@@ -355,7 +428,9 @@ def render(project_map: dict | None, base_url: str = BASE_URL) -> str:
 
     if flow:
         out += ["## Engineering Flow", "", f"{flow['title']} (`{flow['id']}`)."]
-        if flow.get("user_types_steps"):
+        if flow.get("user_types_steps") and len(flow.get("chain", [])) == 1:
+            out.append("You type this at the start of a task; it picks the steps:")
+        elif flow.get("user_types_steps"):
             out.append("You type each step yourself, in this order:")
         else:
             out.append(
@@ -376,7 +451,16 @@ def render(project_map: dict | None, base_url: str = BASE_URL) -> str:
     out += [f"- Browser Tool: {browser_tool_state()}", ""]
 
     if project_map:
-        out += ["## Always on", ""]
+        if flow and flow["id"] == "pstack":
+            out += [
+                "## Built into this project",
+                "",
+                "Live guard hooks and the Browser Tool are not configured for Cursor "
+                "by dev-ready. Use /verify for project checks and report any skipped steps.",
+                "",
+            ]
+        else:
+            out += ["## Always on", ""]
         for item in project_map.get("infrastructure", []):
             if item.get("path") and not (PROJECT_ROOT / item["path"]).exists():
                 continue
@@ -415,18 +499,23 @@ def render(project_map: dict | None, base_url: str = BASE_URL) -> str:
     )
     out += ["## Skills in this project", ""]
     placed: set[str] = set()
+    is_pstack = bool(flow and flow["id"] == "pstack")
     for title, belongs in groups:
         names = [name for name in present if belongs(name) and name not in placed]
         if not names:
             continue
         out += [f"### {title}", ""]
-        out += [skill_line(name, present[name]) for name in names]
+        out += skill_lines(
+            names,
+            present,
+            fold_principles=is_pstack and title == "Engineering Flow skills",
+        )
         out.append("")
         placed.update(names)
     others = [name for name in present if name not in placed]
     if others:
         out += ["### Other skills", ""]
-        out += [skill_line(name, present[name]) for name in others]
+        out += skill_lines(others, present)
         out.append("")
     return "\n".join(out).rstrip() + "\n"
 

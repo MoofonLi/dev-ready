@@ -31,10 +31,11 @@ _Avoid_: spec-workflow, Pocock workflow, dev workflow, spine, backbone
 
 **Engineering Flow**:
 The development method a generated project is built around, selected via `--flow`
-and recorded in `.dev-ready.json` (`mattpocock`, `superpowers`, or
-`addyosmani`). Named for its upstream author because what distinguishes flows is
+and recorded in `.dev-ready.json` (`mattpocock`, `superpowers`,
+`addyosmani`, or `pstack`). Named for its upstream author because what distinguishes flows is
 who authored their steps and invocation style rather than whether they are
-spec-driven (ADR-024, ADR-032).
+spec-driven (ADR-024, ADR-032). `pstack` keeps its author's own name for it
+(ADR-045).
 _Avoid_: development loop (as a user-facing word), workflow, methodology,
 pipeline, spine
 
@@ -51,8 +52,16 @@ The ordered steps of an [[Engineering Flow]], declared in that flow's `chain`
 field and rendered into `AGENTS.md` (ADR-029, ADR-032). A **default path, not a
 rule** — a trivial change adding no observable behaviour may start partway along
 it. Supporting tools invoked inside a step (`tdd`, `code-review`) are not chain
-entries.
+entries. A chain may hold one entry when that entry is a [[Playbook Router]]
+(ADR-045).
 _Avoid_: pipeline, stages, phase order
+
+**Playbook Router**:
+A [[Flow Chain]] entry that chooses the steps for each task itself, as
+`poteto-mode` does in `pstack` by picking one of its playbooks. It carries the
+`build` and `review` roles, so every selected [[Enhancement]] reaches the
+playbooks through it (ADR-045).
+_Avoid_: orchestrator, dispatcher, meta-skill
 
 **Flow Convention**:
 The optional extra prose an [[Engineering Flow]] adds after its rendered
@@ -63,7 +72,7 @@ _Avoid_: flow guidance, guidance dict, convention paragraph
 
 **Flow Invocation**:
 Who starts a [[Flow Chain]]'s entries — `user` (every chain entry declares
-`disable-model-invocation: true`, as in `mattpocock`) or `model` (no shipped
+`disable-model-invocation: true`, as in `mattpocock` and `pstack`) or `model` (no shipped
 step declares it, as in `superpowers` and `addyosmani`), guarded by an
 asymmetric frontmatter test (ADR-024, ADR-029).
 _Avoid_: trigger mode, auto-invoke, activation, enforcement
@@ -180,6 +189,8 @@ recommendations around what the user's app does and the outcomes each helper
 provides, rather than asking one question per skill (ADR-036, amended by
 ADR-037). Real-browser and live-stack verification moves out of this bundle into
 unconditional [[Overlay Infrastructure]] via the [[Verify Skill]].
+It leaves out a helper that repeats what the chosen [[Engineering Flow]] already
+covers, unless the user asks for it (ADR-045).
 _Avoid_: optional checklist, skill-by-skill prompt, add-on menu
 
 **Enhancement**:

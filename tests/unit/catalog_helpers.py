@@ -10,7 +10,7 @@ from dev_ready.manifest import (
     load_default_manifest,
 )
 
-FLOW_IDS: tuple[str, ...] = ("mattpocock", "superpowers", "addyosmani")
+FLOW_IDS: tuple[str, ...] = ("mattpocock", "superpowers", "addyosmani", "pstack")
 
 
 def skill_owners(catalog: ComponentCatalog | None = None) -> dict[str, str]:

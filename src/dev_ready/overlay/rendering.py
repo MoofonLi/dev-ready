@@ -27,6 +27,7 @@ _FLOW_README_PATHS: dict[str, str] = {
     "mattpocock": "flows/mattpocock/readme.md",
     "superpowers": "flows/superpowers/readme.md",
     "addyosmani": "flows/addyosmani/readme.md",
+    "pstack": "flows/pstack/readme.md",
 }
 
 

@@ -205,7 +205,7 @@ def test_generate_happy_path_merges_upstream_and_overlay(
     assert Path("CLAUDE.md") in written
 
 
-@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani", "pstack"])
 def test_generation_ships_every_stack_skill_regardless_of_selection(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flow_id: str
 ) -> None:

@@ -20,7 +20,7 @@ Scaffolds a FastAPI + React + PostgreSQL + Docker Compose project at the manifes
 |---|---|---|
 | `PROJECT_NAME` | Directory basename when `--dir` names an existing directory; otherwise required | Project identifier (`[A-Za-z0-9][A-Za-z0-9_-]*`). Missing or invalid names exit `2`. |
 | `--dir PATH` | `./PROJECT_NAME` | Destination directory (`.` targets the current working directory). |
-| `--flow ID` | `mattpocock` | Engineering Flow single-select: `mattpocock`, `superpowers`, or `addyosmani`. |
+| `--flow ID` | `mattpocock` | Engineering Flow single-select: `mattpocock`, `superpowers`, `addyosmani`, or `pstack`. |
 | `--with IDS` | *(none)* | Comma-separated optional Catalog Item ids (`security-audit`, `react-doctor`, `knip`, `ast-grep`, `prek`, `caveman`, `i-have-adhd`, `graphify`, `frontend-design`, `motion-ui`, `design-<slug>`). `all`, `none`, empty items, and unknown ids exit `2` and list valid ids. |
 | `-y`, `--yes` | `false` | Accepted as a compatibility no-op (`init` is always non-interactive). |
 

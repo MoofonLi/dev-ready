@@ -647,7 +647,7 @@ def test_removed_lifecycle_commands_exit_2_with_reinstall_guidance(
     assert "npx skills add MoofonLi/dev-ready --skill dev-ready" in error
 
 
-@pytest.mark.parametrize("flow", ["mattpocock", "superpowers", "addyosmani"])
+@pytest.mark.parametrize("flow", ["mattpocock", "superpowers", "addyosmani", "pstack"])
 def test_selectable_flow_flag(
     flow: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -668,7 +668,7 @@ def test_selectable_flow_flag(
         (("--flow", "spec-loop"), "renamed to 'mattpocock'"),
         (
             ("--flow", "nonesuch"),
-            "unknown Engineering Flow id 'nonesuch'; valid ids: ['addyosmani', 'mattpocock', 'superpowers']",
+            "unknown Engineering Flow id 'nonesuch'; valid ids: ['addyosmani', 'mattpocock', 'pstack', 'superpowers']",
         ),
     ],
 )

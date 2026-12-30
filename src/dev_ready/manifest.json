@@ -968,6 +968,536 @@
           "dest": "src/dev_ready/templates/claude/skills/router-query/LICENSE"
         }
       ]
+    },
+    {
+      "repo": "cursor/plugins",
+      "commit": "af458a9b16b38f5777f6961c27cd628910380dfa",
+      "license": "MIT",
+      "executable": [
+        "pstack/skills/poteto-mode/scripts/watch-pr/watch-pr",
+        "pstack/skills/poteto-mode/scripts/worktree-audit.sh",
+        "pstack/skills/show-me-your-work/scripts/log.sh",
+        "pstack/skills/statechart/scripts/statechart",
+        "pstack/skills/statechart/scripts/test/java.ts"
+      ],
+      "paths": [
+        {
+          "src": "pstack/.cursor-plugin",
+          "dest": "src/dev_ready/templates/pstack/.cursor-plugin"
+        },
+        {
+          "src": "pstack/.gitignore",
+          "dest": "src/dev_ready/templates/pstack/.gitignore"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/LICENSE"
+        },
+        {
+          "src": "pstack/README.md",
+          "dest": "src/dev_ready/templates/pstack/README.md"
+        },
+        {
+          "src": "pstack/agents",
+          "dest": "src/dev_ready/templates/pstack/agents"
+        },
+        {
+          "src": "pstack/assets",
+          "dest": "src/dev_ready/templates/pstack/assets"
+        },
+        {
+          "src": "pstack/automations",
+          "dest": "src/dev_ready/templates/pstack/automations"
+        },
+        {
+          "src": "pstack/docs",
+          "dest": "src/dev_ready/templates/pstack/docs"
+        },
+        {
+          "src": "pstack/plugin.json",
+          "dest": "src/dev_ready/templates/pstack/plugin.json"
+        },
+        {
+          "src": "pstack/skills/architect",
+          "dest": "src/dev_ready/templates/pstack/skills/architect"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/architect/LICENSE"
+        },
+        {
+          "src": "pstack/skills/arena",
+          "dest": "src/dev_ready/templates/pstack/skills/arena"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/arena/LICENSE"
+        },
+        {
+          "src": "pstack/skills/automate-me",
+          "dest": "src/dev_ready/templates/pstack/skills/automate-me"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/automate-me/LICENSE"
+        },
+        {
+          "src": "pstack/skills/benchmark-checklist",
+          "dest": "src/dev_ready/templates/pstack/skills/benchmark-checklist"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/benchmark-checklist/LICENSE"
+        },
+        {
+          "src": "pstack/skills/blast-radius",
+          "dest": "src/dev_ready/templates/pstack/skills/blast-radius"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/blast-radius/LICENSE"
+        },
+        {
+          "src": "pstack/skills/bro",
+          "dest": "src/dev_ready/templates/pstack/skills/bro"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/bro/LICENSE"
+        },
+        {
+          "src": "pstack/skills/correct",
+          "dest": "src/dev_ready/templates/pstack/skills/correct"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/correct/LICENSE"
+        },
+        {
+          "src": "pstack/skills/create-formal-verification-skill",
+          "dest": "src/dev_ready/templates/pstack/skills/create-formal-verification-skill"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/create-formal-verification-skill/LICENSE"
+        },
+        {
+          "src": "pstack/skills/create-verification-skill",
+          "dest": "src/dev_ready/templates/pstack/skills/create-verification-skill"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/create-verification-skill/LICENSE"
+        },
+        {
+          "src": "pstack/skills/figure-it-out",
+          "dest": "src/dev_ready/templates/pstack/skills/figure-it-out"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/figure-it-out/LICENSE"
+        },
+        {
+          "src": "pstack/skills/how",
+          "dest": "src/dev_ready/templates/pstack/skills/how"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/how/LICENSE"
+        },
+        {
+          "src": "pstack/skills/in-your-own-words",
+          "dest": "src/dev_ready/templates/pstack/skills/in-your-own-words"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/in-your-own-words/LICENSE"
+        },
+        {
+          "src": "pstack/skills/interrogate",
+          "dest": "src/dev_ready/templates/pstack/skills/interrogate"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/interrogate/LICENSE"
+        },
+        {
+          "src": "pstack/skills/ketchup",
+          "dest": "src/dev_ready/templates/pstack/skills/ketchup"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/ketchup/LICENSE"
+        },
+        {
+          "src": "pstack/skills/ketchup-video",
+          "dest": "src/dev_ready/templates/pstack/skills/ketchup-video"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/ketchup-video/LICENSE"
+        },
+        {
+          "src": "pstack/skills/maintain-formal-verification-skill",
+          "dest": "src/dev_ready/templates/pstack/skills/maintain-formal-verification-skill"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/maintain-formal-verification-skill/LICENSE"
+        },
+        {
+          "src": "pstack/skills/maintain-verification-skill",
+          "dest": "src/dev_ready/templates/pstack/skills/maintain-verification-skill"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/maintain-verification-skill/LICENSE"
+        },
+        {
+          "src": "pstack/skills/make-bot-ui",
+          "dest": "src/dev_ready/templates/pstack/skills/make-bot-ui"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/make-bot-ui/LICENSE"
+        },
+        {
+          "src": "pstack/skills/no-comments",
+          "dest": "src/dev_ready/templates/pstack/skills/no-comments"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/no-comments/LICENSE"
+        },
+        {
+          "src": "pstack/skills/no-prose",
+          "dest": "src/dev_ready/templates/pstack/skills/no-prose"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/no-prose/LICENSE"
+        },
+        {
+          "src": "pstack/skills/poteto-help",
+          "dest": "src/dev_ready/templates/pstack/skills/poteto-help"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/poteto-help/LICENSE"
+        },
+        {
+          "src": "pstack/skills/poteto-mode",
+          "dest": "src/dev_ready/templates/pstack/skills/poteto-mode"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/poteto-mode/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-attack-the-premise",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-attack-the-premise"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-attack-the-premise/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-boundary-discipline",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-boundary-discipline"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-boundary-discipline/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-build-the-lever",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-build-the-lever"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-build-the-lever/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-encode-lessons-in-structure",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-encode-lessons-in-structure"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-encode-lessons-in-structure/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-exhaust-the-design-space",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-exhaust-the-design-space"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-exhaust-the-design-space/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-experience-first",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-experience-first"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-experience-first/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-explain-the-number",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-explain-the-number"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-explain-the-number/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-fix-root-causes",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-fix-root-causes"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-fix-root-causes/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-foundational-thinking",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-foundational-thinking"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-foundational-thinking/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-guard-the-context-window",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-guard-the-context-window"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-guard-the-context-window/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-laziness-protocol",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-laziness-protocol"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-laziness-protocol/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-make-operations-idempotent",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-make-operations-idempotent"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-make-operations-idempotent/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-migrate-callers-then-delete-legacy-apis",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-migrate-callers-then-delete-legacy-apis"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-migrate-callers-then-delete-legacy-apis/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-minimize-reader-load",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-minimize-reader-load"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-minimize-reader-load/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-model-the-domain",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-model-the-domain"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-model-the-domain/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-never-block-on-the-human",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-never-block-on-the-human"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-never-block-on-the-human/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-outcome-oriented-execution",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-outcome-oriented-execution"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-outcome-oriented-execution/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-prove-it-works",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-prove-it-works"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-prove-it-works/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-redesign-from-first-principles",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-redesign-from-first-principles"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-redesign-from-first-principles/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-separate-before-serializing-shared-state",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-separate-before-serializing-shared-state"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-separate-before-serializing-shared-state/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-sequence-verifiable-units",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-sequence-verifiable-units"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-sequence-verifiable-units/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-subtract-before-you-add",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-subtract-before-you-add"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-subtract-before-you-add/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-test-behavior-not-implementation",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-test-behavior-not-implementation"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-test-behavior-not-implementation/LICENSE"
+        },
+        {
+          "src": "pstack/skills/principle-type-system-discipline",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-type-system-discipline"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/principle-type-system-discipline/LICENSE"
+        },
+        {
+          "src": "pstack/skills/recall",
+          "dest": "src/dev_ready/templates/pstack/skills/recall"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/recall/LICENSE"
+        },
+        {
+          "src": "pstack/skills/reflect",
+          "dest": "src/dev_ready/templates/pstack/skills/reflect"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/reflect/LICENSE"
+        },
+        {
+          "src": "pstack/skills/reframe",
+          "dest": "src/dev_ready/templates/pstack/skills/reframe"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/reframe/LICENSE"
+        },
+        {
+          "src": "pstack/skills/setup-pstack",
+          "dest": "src/dev_ready/templates/pstack/skills/setup-pstack"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/setup-pstack/LICENSE"
+        },
+        {
+          "src": "pstack/skills/sharpen",
+          "dest": "src/dev_ready/templates/pstack/skills/sharpen"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/sharpen/LICENSE"
+        },
+        {
+          "src": "pstack/skills/show-me-your-work",
+          "dest": "src/dev_ready/templates/pstack/skills/show-me-your-work"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/show-me-your-work/LICENSE"
+        },
+        {
+          "src": "pstack/skills/statechart",
+          "dest": "src/dev_ready/templates/pstack/skills/statechart"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/statechart/LICENSE"
+        },
+        {
+          "src": "pstack/skills/swarm",
+          "dest": "src/dev_ready/templates/pstack/skills/swarm"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/swarm/LICENSE"
+        },
+        {
+          "src": "pstack/skills/tdd",
+          "dest": "src/dev_ready/templates/pstack/skills/tdd"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/tdd/LICENSE"
+        },
+        {
+          "src": "pstack/skills/teach",
+          "dest": "src/dev_ready/templates/pstack/skills/teach"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/teach/LICENSE"
+        },
+        {
+          "src": "pstack/skills/technical-writing",
+          "dest": "src/dev_ready/templates/pstack/skills/technical-writing"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/technical-writing/LICENSE"
+        },
+        {
+          "src": "pstack/skills/typescript-best-practices",
+          "dest": "src/dev_ready/templates/pstack/skills/typescript-best-practices"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/typescript-best-practices/LICENSE"
+        },
+        {
+          "src": "pstack/skills/unslop",
+          "dest": "src/dev_ready/templates/pstack/skills/unslop"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/unslop/LICENSE"
+        },
+        {
+          "src": "pstack/skills/why",
+          "dest": "src/dev_ready/templates/pstack/skills/why"
+        },
+        {
+          "src": "pstack/LICENSE",
+          "dest": "src/dev_ready/templates/pstack/skills/why/LICENSE"
+        }
+      ]
     }
   ],
   "images": {
@@ -1438,6 +1968,377 @@
             ]
           },
           "convention": "flows/addyosmani/convention.md"
+        },
+        {
+          "id": "pstack",
+          "title": "Lauren Tan's pstack",
+          "kind": "development-loop",
+          "description": "A router-driven Engineering Flow whose single command picks a playbook for each task and asks for proof that the result works.",
+          "choose_when": [
+            "You start with one command, and the agent picks the matching checklist for the task and runs it.",
+            "Best when you know what you want and care about simple, proven code.",
+            "Ends when the result is shown working and ready for your review."
+          ],
+          "mode": "vendor",
+          "license": "MIT",
+          "vendored_repo": "cursor/plugins",
+          "steps": [
+            "architect",
+            "arena",
+            "automate-me",
+            "benchmark-checklist",
+            "blast-radius",
+            "bro",
+            "correct",
+            "create-formal-verification-skill",
+            "create-verification-skill",
+            "figure-it-out",
+            "how",
+            "in-your-own-words",
+            "interrogate",
+            "ketchup",
+            "ketchup-video",
+            "maintain-formal-verification-skill",
+            "maintain-verification-skill",
+            "make-bot-ui",
+            "no-comments",
+            "no-prose",
+            "poteto-help",
+            "poteto-mode",
+            "principle-attack-the-premise",
+            "principle-boundary-discipline",
+            "principle-build-the-lever",
+            "principle-encode-lessons-in-structure",
+            "principle-exhaust-the-design-space",
+            "principle-experience-first",
+            "principle-explain-the-number",
+            "principle-fix-root-causes",
+            "principle-foundational-thinking",
+            "principle-guard-the-context-window",
+            "principle-laziness-protocol",
+            "principle-make-operations-idempotent",
+            "principle-migrate-callers-then-delete-legacy-apis",
+            "principle-minimize-reader-load",
+            "principle-model-the-domain",
+            "principle-never-block-on-the-human",
+            "principle-outcome-oriented-execution",
+            "principle-prove-it-works",
+            "principle-redesign-from-first-principles",
+            "principle-separate-before-serializing-shared-state",
+            "principle-sequence-verifiable-units",
+            "principle-subtract-before-you-add",
+            "principle-test-behavior-not-implementation",
+            "principle-type-system-discipline",
+            "recall",
+            "reflect",
+            "reframe",
+            "setup-pstack",
+            "sharpen",
+            "show-me-your-work",
+            "statechart",
+            "swarm",
+            "tdd",
+            "teach",
+            "technical-writing",
+            "typescript-best-practices",
+            "unslop",
+            "why"
+          ],
+          "paths": [
+            {
+              "src": "pstack/skills/architect",
+              "dest": ".agents/skills/architect"
+            },
+            {
+              "src": "pstack/skills/arena",
+              "dest": ".agents/skills/arena"
+            },
+            {
+              "src": "pstack/skills/automate-me",
+              "dest": ".agents/skills/automate-me"
+            },
+            {
+              "src": "pstack/skills/benchmark-checklist",
+              "dest": ".agents/skills/benchmark-checklist"
+            },
+            {
+              "src": "pstack/skills/blast-radius",
+              "dest": ".agents/skills/blast-radius"
+            },
+            {
+              "src": "pstack/skills/bro",
+              "dest": ".agents/skills/bro"
+            },
+            {
+              "src": "pstack/skills/correct",
+              "dest": ".agents/skills/correct"
+            },
+            {
+              "src": "pstack/skills/create-formal-verification-skill",
+              "dest": ".agents/skills/create-formal-verification-skill"
+            },
+            {
+              "src": "pstack/skills/create-verification-skill",
+              "dest": ".agents/skills/create-verification-skill"
+            },
+            {
+              "src": "pstack/skills/figure-it-out",
+              "dest": ".agents/skills/figure-it-out"
+            },
+            {
+              "src": "pstack/skills/how",
+              "dest": ".agents/skills/how"
+            },
+            {
+              "src": "pstack/skills/in-your-own-words",
+              "dest": ".agents/skills/in-your-own-words"
+            },
+            {
+              "src": "pstack/skills/interrogate",
+              "dest": ".agents/skills/interrogate"
+            },
+            {
+              "src": "pstack/skills/ketchup",
+              "dest": ".agents/skills/ketchup"
+            },
+            {
+              "src": "pstack/skills/ketchup-video",
+              "dest": ".agents/skills/ketchup-video"
+            },
+            {
+              "src": "pstack/skills/maintain-formal-verification-skill",
+              "dest": ".agents/skills/maintain-formal-verification-skill"
+            },
+            {
+              "src": "pstack/skills/maintain-verification-skill",
+              "dest": ".agents/skills/maintain-verification-skill"
+            },
+            {
+              "src": "pstack/skills/make-bot-ui",
+              "dest": ".agents/skills/make-bot-ui"
+            },
+            {
+              "src": "pstack/skills/no-comments",
+              "dest": ".agents/skills/no-comments"
+            },
+            {
+              "src": "pstack/skills/no-prose",
+              "dest": ".agents/skills/no-prose"
+            },
+            {
+              "src": "pstack/skills/poteto-help",
+              "dest": ".agents/skills/poteto-help"
+            },
+            {
+              "src": "pstack/skills/poteto-mode",
+              "dest": ".agents/skills/poteto-mode"
+            },
+            {
+              "src": "pstack/skills/principle-attack-the-premise",
+              "dest": ".agents/skills/principle-attack-the-premise"
+            },
+            {
+              "src": "pstack/skills/principle-boundary-discipline",
+              "dest": ".agents/skills/principle-boundary-discipline"
+            },
+            {
+              "src": "pstack/skills/principle-build-the-lever",
+              "dest": ".agents/skills/principle-build-the-lever"
+            },
+            {
+              "src": "pstack/skills/principle-encode-lessons-in-structure",
+              "dest": ".agents/skills/principle-encode-lessons-in-structure"
+            },
+            {
+              "src": "pstack/skills/principle-exhaust-the-design-space",
+              "dest": ".agents/skills/principle-exhaust-the-design-space"
+            },
+            {
+              "src": "pstack/skills/principle-experience-first",
+              "dest": ".agents/skills/principle-experience-first"
+            },
+            {
+              "src": "pstack/skills/principle-explain-the-number",
+              "dest": ".agents/skills/principle-explain-the-number"
+            },
+            {
+              "src": "pstack/skills/principle-fix-root-causes",
+              "dest": ".agents/skills/principle-fix-root-causes"
+            },
+            {
+              "src": "pstack/skills/principle-foundational-thinking",
+              "dest": ".agents/skills/principle-foundational-thinking"
+            },
+            {
+              "src": "pstack/skills/principle-guard-the-context-window",
+              "dest": ".agents/skills/principle-guard-the-context-window"
+            },
+            {
+              "src": "pstack/skills/principle-laziness-protocol",
+              "dest": ".agents/skills/principle-laziness-protocol"
+            },
+            {
+              "src": "pstack/skills/principle-make-operations-idempotent",
+              "dest": ".agents/skills/principle-make-operations-idempotent"
+            },
+            {
+              "src": "pstack/skills/principle-migrate-callers-then-delete-legacy-apis",
+              "dest": ".agents/skills/principle-migrate-callers-then-delete-legacy-apis"
+            },
+            {
+              "src": "pstack/skills/principle-minimize-reader-load",
+              "dest": ".agents/skills/principle-minimize-reader-load"
+            },
+            {
+              "src": "pstack/skills/principle-model-the-domain",
+              "dest": ".agents/skills/principle-model-the-domain"
+            },
+            {
+              "src": "pstack/skills/principle-never-block-on-the-human",
+              "dest": ".agents/skills/principle-never-block-on-the-human"
+            },
+            {
+              "src": "pstack/skills/principle-outcome-oriented-execution",
+              "dest": ".agents/skills/principle-outcome-oriented-execution"
+            },
+            {
+              "src": "pstack/skills/principle-prove-it-works",
+              "dest": ".agents/skills/principle-prove-it-works"
+            },
+            {
+              "src": "pstack/skills/principle-redesign-from-first-principles",
+              "dest": ".agents/skills/principle-redesign-from-first-principles"
+            },
+            {
+              "src": "pstack/skills/principle-separate-before-serializing-shared-state",
+              "dest": ".agents/skills/principle-separate-before-serializing-shared-state"
+            },
+            {
+              "src": "pstack/skills/principle-sequence-verifiable-units",
+              "dest": ".agents/skills/principle-sequence-verifiable-units"
+            },
+            {
+              "src": "pstack/skills/principle-subtract-before-you-add",
+              "dest": ".agents/skills/principle-subtract-before-you-add"
+            },
+            {
+              "src": "pstack/skills/principle-test-behavior-not-implementation",
+              "dest": ".agents/skills/principle-test-behavior-not-implementation"
+            },
+            {
+              "src": "pstack/skills/principle-type-system-discipline",
+              "dest": ".agents/skills/principle-type-system-discipline"
+            },
+            {
+              "src": "pstack/skills/recall",
+              "dest": ".agents/skills/recall"
+            },
+            {
+              "src": "pstack/skills/reflect",
+              "dest": ".agents/skills/reflect"
+            },
+            {
+              "src": "pstack/skills/reframe",
+              "dest": ".agents/skills/reframe"
+            },
+            {
+              "src": "pstack/skills/setup-pstack",
+              "dest": ".agents/skills/setup-pstack"
+            },
+            {
+              "src": "pstack/skills/sharpen",
+              "dest": ".agents/skills/sharpen"
+            },
+            {
+              "src": "pstack/skills/show-me-your-work",
+              "dest": ".agents/skills/show-me-your-work"
+            },
+            {
+              "src": "pstack/skills/statechart",
+              "dest": ".agents/skills/statechart"
+            },
+            {
+              "src": "pstack/skills/swarm",
+              "dest": ".agents/skills/swarm"
+            },
+            {
+              "src": "pstack/skills/tdd",
+              "dest": ".agents/skills/tdd"
+            },
+            {
+              "src": "pstack/skills/teach",
+              "dest": ".agents/skills/teach"
+            },
+            {
+              "src": "pstack/skills/technical-writing",
+              "dest": ".agents/skills/technical-writing"
+            },
+            {
+              "src": "pstack/skills/typescript-best-practices",
+              "dest": ".agents/skills/typescript-best-practices"
+            },
+            {
+              "src": "pstack/skills/unslop",
+              "dest": ".agents/skills/unslop"
+            },
+            {
+              "src": "pstack/skills/why",
+              "dest": ".agents/skills/why"
+            },
+            {
+              "src": "pstack/.cursor-plugin",
+              "dest": ".agents/.cursor-plugin"
+            },
+            {
+              "src": "pstack/.gitignore",
+              "dest": ".agents/.gitignore"
+            },
+            {
+              "src": "pstack/LICENSE",
+              "dest": ".agents/pstack-LICENSE"
+            },
+            {
+              "src": "pstack/README.md",
+              "dest": ".agents/README.md"
+            },
+            {
+              "src": "pstack/agents",
+              "dest": ".agents/agents"
+            },
+            {
+              "src": "pstack/assets",
+              "dest": ".agents/assets"
+            },
+            {
+              "src": "pstack/automations",
+              "dest": ".agents/automations"
+            },
+            {
+              "src": "pstack/docs",
+              "dest": ".agents/docs"
+            },
+            {
+              "src": "pstack/plugin.json",
+              "dest": ".agents/plugin.json"
+            }
+          ],
+          "invocation": "user",
+          "chain": [
+            "poteto-mode"
+          ],
+          "roles": {
+            "build": [
+              "poteto-mode"
+            ],
+            "test": [
+              "tdd"
+            ],
+            "review": [
+              "poteto-mode",
+              "interrogate"
+            ]
+          },
+          "convention": "flows/pstack/convention.md"
         },
         {
           "id": "frontend-design",

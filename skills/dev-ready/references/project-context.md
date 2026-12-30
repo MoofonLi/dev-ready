@@ -8,7 +8,7 @@ After `uvx dev-ready==1.9.0 init ...` succeeds, replace the placeholder line und
 - **What is being built**: <one-sentence summary of the product or service>
 - **Target users**: <who the application is for>
 - **Sensitive data**: <what accounts, payments, or personal data it handles, or "none beyond standard user login">
-- **Engineering Flow**: `<mattpocock|superpowers|addyosmani>` — <why this flow fits how the developer wants to work>
+- **Engineering Flow**: `<mattpocock|superpowers|addyosmani|pstack>` — <why this flow fits how the developer wants to work>
 - **Review setup**: <tool> builds, <tool> reviews
 - **Design direction**: <selected `frontend-design` / `design-*` reference, or "none selected">; movement: <calm | some movement | lively>
 - **Deployment Route**: <`FastAPI Cloud` | `Docker Compose on a Linux VM` (plus provider if stated) | `unsupported: <platform>` | `undecided`>

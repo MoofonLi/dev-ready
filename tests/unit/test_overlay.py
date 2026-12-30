@@ -1495,7 +1495,7 @@ def test_flow_gap_fill_skills_ship_only_with_their_flow(
             assert f".agents/skills/{skill}/LICENSE" in content
 
 
-@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani", "pstack"])
 def test_start_script_ships_in_every_flow_and_every_first_start_points_to_it(
     tmp_path: Path, flow_id: str
 ) -> None:
@@ -1522,7 +1522,7 @@ def test_start_script_ships_in_every_flow_and_every_first_start_points_to_it(
     assert "docker compose run --rm backend" not in content["README.md"].decode("utf-8")
 
 
-@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani", "pstack"])
 def test_every_flow_sends_the_browser_suite_to_the_test_site(
     tmp_path: Path, flow_id: str
 ) -> None:
@@ -1586,7 +1586,7 @@ def test_no_generated_text_calls_the_settings_file_tracked(tmp_path: Path) -> No
         assert "`.env.example` is tracked" in text, path
 
 
-@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani"])
+@pytest.mark.parametrize("flow_id", ["mattpocock", "superpowers", "addyosmani", "pstack"])
 def test_deploy_skill_ships_in_every_flow_and_disables_model_invocation(
     tmp_path: Path, flow_id: str
 ) -> None:
