@@ -11,7 +11,7 @@ Run update mode when the user asks to update or refresh an existing project's de
    - Read the recorded `"project_name"`, `"flow"`, and `"with"` list.
 3. **Regenerate into a temporary directory at this skill's pinned CLI version.**
    - Create an empty temporary directory outside the project tree (e.g. `mktemp -d`).
-   - Run `uvx dev-ready==1.9.0 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
+   - Run `uvx dev-ready==1.10.0 init <project_name> --dir <temp_dir>/fresh --flow <flow>` (adding `--with <comma-joined with>` when `"with"` is non-empty).
    - Leave out any recorded `with` id that dev-ready no longer offers (such as `webapp-testing`, removed in v1.6): tell the user, and treat its skill directory like any skill missing from the fresh copy.
 4. **Compare and update `.agents/skills/` directory by directory.**
    - For each skill directory in `<temp_dir>/fresh/.agents/skills/<skill>/` and `<project>/.agents/skills/<skill>/`:
@@ -44,4 +44,4 @@ Run update mode when the user asks to update or refresh an existing project's de
    - **A page for every feature** (needs `feature_map.py` from the fresh copy and the `feature_map` layer in the project's `verify_app.py`): write the pages from this app itself. Read its pages and routes, and write `docs/features/<name>.md` for each thing a person can do, in the form the `verify` skill describes, with a `Code` line where the feature has no folder of its own. Never copy the fresh project's own pages: they describe the template. Never overwrite a page that exists: show the diff and ask. Show the user the pages, then run `python3 .agents/skills/verify/scripts/feature_map.py --check --preview` and correct them until it exits `0`. Only then set `"feature_map": true`. When it cannot reach `0`, leave the switch out and say why.
 
    Switches go in the `built_in` block of `.agents/hooks/project-rules.json`: add the block when it is missing, set only the switches the user said yes to, and change nothing else in that file. Never switch on `structure` or `max_file_lines` and never move code: this project has its own layout and may have long files already.
-10. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "1.9.0"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.
+10. **Update `dev_ready_version` in `.dev-ready.json` and clean up.** Set `"dev_ready_version": "1.10.0"` in `<project>/.dev-ready.json` (keeping all other fields intact) and remove `<temp_dir>`.

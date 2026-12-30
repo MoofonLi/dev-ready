@@ -1,6 +1,6 @@
 # ADR-045: pstack ships whole as a router-driven flow, and the interview does not repeat it
 
-- Status: **Accepted** (2026-12-30, Moofon requested the scope in [the spec](../specs/v1.10/fr-106-fr-107-pstack.md)). Implemented for FR-106 and FR-107; not released.
+- Status: **Accepted** (2026-12-30, Moofon requested the scope in [the spec](../specs/v1.10/fr-106-fr-107-pstack.md)). Implemented in v1.10.0 (FR-106 and FR-107).
 - Amends: ADR-024 and ADR-029 (a fourth Engineering Flow, whose Flow Chain has one entry), ADR-035 and ADR-036 (one more recommendation rule; the Scenario Bundle leaves out what the flow covers).
 - Binding: ADR-002, ADR-008, ADR-009, ADR-030, ADR-032, ADR-033, ADR-037, ADR-040, and ADR-044; FR-16.
 

@@ -70,7 +70,7 @@ Active ADRs live in `docs/decisions/`; superseded ADRs are preserved in `docs/de
 | [ADR-042](decisions/adr-042-local-secrets-and-test-only-route.md) | Local settings stay out of Git, and test-only access is off by default | Accepted (2026-12-24); implemented in v1.7.3 |
 | [ADR-043](decisions/adr-043-rules-that-hold-as-a-project-grows.md) | Rules that hold as a project grows: the guard on GitHub, a folder per feature, comments with a reason | Accepted (2026-12-29); implemented in v1.8.0; amended by ADR-044 |
 | [ADR-044](decisions/adr-044-find-it-read-less-fix-the-cause.md) | Find a feature, read less, fix the cause: a page per feature, a shorter `AGENTS.md`, no hidden failures | Accepted (2026-12-29); implemented in v1.9.0 |
-| [ADR-045](decisions/adr-045-pstack-and-no-repeated-helpers.md) | pstack ships whole as a router-driven flow, and the interview does not repeat it | Accepted (2026-12-30); implemented, not released |
+| [ADR-045](decisions/adr-045-pstack-and-no-repeated-helpers.md) | pstack ships whole as a router-driven flow, and the interview does not repeat it | Accepted (2026-12-30); implemented in v1.10.0 |
 
 ## Module Boundary
 
