@@ -652,7 +652,7 @@
     },
     {
       "repo": "addyosmani/agent-skills",
-      "commit": "702dac3bb2282d8c88c003acb15070e21331cd08",
+      "commit": "abeb209c43eb9fff62ab078d48c16d8d11d6257c",
       "license": "MIT",
       "executable": [
         "skills/idea-refine/scripts/idea-refine.sh"
@@ -910,7 +910,7 @@
     },
     {
       "repo": "fastapi/sqlmodel",
-      "commit": "9f5375e2b931751370b93d3effa13ba245e35292",
+      "commit": "7122aa77a962fe9d24364888511e07685f17798d",
       "license": "MIT",
       "paths": [
         {
