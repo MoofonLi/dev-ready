@@ -32,7 +32,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## addyosmani/agent-skills
 
 - License: MIT
-- Pinned Commit: 702dac3bb2282d8c88c003acb15070e21331cd08
+- Pinned Commit: abeb209c43eb9fff62ab078d48c16d8d11d6257c
 - Source: https://github.com/addyosmani/agent-skills
 - Subset: `skills/api-and-interface-design`, `skills/ci-cd-and-automation`, `skills/code-review-and-quality`, `skills/code-simplification`, `skills/debugging-and-error-recovery`, `skills/deprecation-and-migration`, `skills/documentation-and-adrs`, `skills/doubt-driven-development`, `skills/frontend-ui-engineering`, `skills/git-workflow-and-versioning`, `skills/idea-refine`, `skills/incremental-implementation`, `skills/interview-me`, `skills/observability-and-instrumentation`, `skills/performance-optimization`, `skills/planning-and-task-breakdown`, `skills/security-and-hardening`, `skills/shipping-and-launch`, `skills/source-driven-development`, `skills/spec-driven-development`, and `skills/test-driven-development` vendored into `src/dev_ready/templates/claude/skills/`.
 - Notice paths: the upstream `LICENSE` is vendored into each of those twenty-one skill directories and travels with each generated copy. `skills/idea-refine/scripts/idea-refine.sh` keeps its executable mode.
@@ -101,7 +101,7 @@ Copies of these skills written into generated projects may be modified by dev-re
 ## fastapi/sqlmodel
 
 - License: MIT
-- Pinned Commit: 9f5375e2b931751370b93d3effa13ba245e35292
+- Pinned Commit: 7122aa77a962fe9d24364888511e07685f17798d
 - Source: https://github.com/fastapi/sqlmodel
 - Subset: the official `sqlmodel/.agents/skills/sqlmodel` Stack Skill vendored into `src/dev_ready/templates/claude/skills/sqlmodel` and shipped in every generated project (ADR-038); the upstream `LICENSE` is vendored into that directory and travels with the generated copy.
 
